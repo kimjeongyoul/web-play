@@ -1,9 +1,9 @@
 // Bonk Golf: nine silly holes, one drag. Pull back = power + aim, let go = BONK.
-import * as THREE from './vendor/three.module.min.js?v=700dfcc'
-import { TEXT, LANGUAGES } from './text.js?v=700dfcc'
-import { HOLES, THEMES } from './holes.js?v=700dfcc'
-import { audio } from './sound.js?v=700dfcc'
-import { makeCourse, stepBall, preview, launch, CLUBS, ORDER, SURF, R, WATER_Y, CUP_R, moverX, MOVER_H, ellD } from './course.js?v=700dfcc'
+import * as THREE from './vendor/three.module.min.js?v=c6cfe07'
+import { TEXT, LANGUAGES } from './text.js?v=c6cfe07'
+import { HOLES, THEMES } from './holes.js?v=c6cfe07'
+import { audio } from './sound.js?v=c6cfe07'
+import { makeCourse, stepBall, preview, launch, CLUBS, ORDER, SURF, R, WATER_Y, CUP_R, moverX, MOVER_H, ellD } from './course.js?v=c6cfe07'
 
 const Q = new URLSearchParams(location.search)
 const BUILD = '2026-11-28'
@@ -49,8 +49,13 @@ const REGIONS = [
 ]
 const regionOf = (i) => REGIONS.find((r) => i >= r.from && i < r.to) || REGIONS[0]
 // 11-29 user "버디했는데도 별두개래": birdie or better = 3 stars, par = 2, bogey = 1 (was par 1 / birdie 2 / eagle 3)
+// bonus gold stars on top (BALANCE.md): hole in one +2, eagle or better +1 (not with a hole in one), holed from off the green +1 or a putt
+// from LONG_PUTT m or more +1, holed after a bumper / pipe / trampoline / speed arrow on that shot +1. A hole keeps at most 5.
+const LONG_PUTT = 15, MAX_STARS = 5
+const TRICK = { bump: 'bBump', pipe: 'bPipe', pad: 'bPad', boost: 'bBoost' }
 const starsFor = (strokes, par) => strokes <= par - 1 ? 3 : strokes === par ? 2 : strokes === par + 1 ? 1 : 0
 const totalStars = () => save.stars.reduce((a, b) => a + b, 0)
+const starSplit = (arr) => arr.reduce((a, s) => [a[0] + Math.min(3, s || 0), a[1] + Math.max(0, (s || 0) - 3)], [0, 0]) // [three-star part, bonus part]
 const regionOpen = (r) => r.from === 0 || (!!save.cleared[r.from - 1] && totalStars() >= r.need)
 const holeOpen = (i) => regionOpen(regionOf(i)) && (i === regionOf(i).from || !!save.cleared[i - 1])
 const backOpen = () => regionOpen(REGIONS[1])
@@ -816,6 +821,7 @@ function fire() {
 }
 function impact() {
   const d = aimDir(), p = shot.power, putt = shot.club === 'putter', big = putt ? 0.25 : 0.45 + p * 0.55
+  game.shotLie = shot.lie; game.shotDist = dist2(ball.x, ball.z, course.pin[0], course.pin[1]); game.trick = ''
   Object.assign(ball, launch(shot.club, p, shot.lie, d.x, d.z, course.lie(shot.lie)), { t: 0, bounces: 0, hitTree: null, boosted: null, lip: false, dunk: false, rolled: 0 })
   game.strokes++; shot.fromTee = false; shot.carryShown = putt; game.phase = 'fly'; game.pt = 0
   // stage 2: the hit itself, all on this frame
@@ -867,6 +873,7 @@ function stepSwing(dt) {
 }
 // what the ball tells us while it flies
 function ballEvent(name, a, b) {
+  if (TRICK[name]) game.trick = name // the shot that drops counts as a trick shot
   const x = ball.x, y = ball.y, z = ball.z
   if (name === 'wood' || name === 'leaves') mood('wince', 1)
   if (name === 'bounce') {
@@ -896,7 +903,7 @@ function ballEvent(name, a, b) {
   else if (name === 'holed') holed()
 }
 function holed() {
-  const C = course, px = C.pin[0], pz = C.pin[1], py = C.h(px, pz), one = game.strokes === 1, d = game.strokes - C.H.par
+  const C = course, px = C.pin[0], pz = C.pin[1], py = C.h(px, pz), one = game.strokes === 1, d = game.strokes - C.H.par, hole0 = game.hole
   const key = one ? 'hio' : d <= -3 ? 'albatross' : d === -2 ? 'eagle' : d === -1 ? 'birdie' : d === 0 ? 'parR' : d === 1 ? 'bogey' : d === 2 ? 'dbogey' : 'over3'
   game.phase = 'holed'; game.pt = 0; game.result = key; ball.vx = ball.vy = ball.vz = 0; ball.x = px; ball.z = pz; ball.y = py + R
   const good = d <= 0 || one, great = d < 0 || one
@@ -904,17 +911,30 @@ function holed() {
   ring(px, py, pz, 0.6, 5, 0.5, 0xffe14a); game.shake = Math.max(game.shake, ball.dunk ? 0.3 : 0.1)
   if (good) { setTimeout(() => audio.play(great ? 'big' : 'cheer'), 180); for (let k = 0; k < (great ? 3 : 1); k++) setTimeout(() => { for (let i = 0; i < 44; i++) { const a = rnd(0, 6.3), s = rnd(2, 8); spark(px, py + 0.4, pz, Math.cos(a) * s, rnd(9, 18), Math.sin(a) * s, ['#ff4a6a', '#ffe14a', '#4ad2ff', '#7dff6a', '#ffffff', '#b06aff'][i % 6], rnd(0.16, 0.3), rnd(1.2, 2), 12, 1) } audio.play('pop', 1, 1 + k * 0.2) }, k * 260) }
   else { setTimeout(() => audio.play('aw'), 250); mood('sad', 2.4) }
-  if (ball.dunk) pop(t('dunk'), px, py + 3.4, pz, 'gold'); else if (shot.club !== 'putter') pop(t('chipin'), px, py + 3.4, pz, 'gold')
+  if (ball.dunk) pop(t('dunk'), px, py + 3.4, pz, 'gold')
+  const bonus = []
+  if (one) bonus.push(['bHio', 2]); else if (d <= -2) bonus.push(['bEagle', 1])
+  if (!one && game.shotLie !== 'green') bonus.push(['bChip', 1]); else if (game.shotLie === 'green' && game.shotDist >= LONG_PUTT) bonus.push(['bLong', 1])
+  if (game.trick) bonus.push([TRICK[game.trick], 1])
+  game.bonus = bonus
+  // each bonus: a big gold star with its reason, one after another while the ball sits in the cup
+  bonus.forEach(([k, n], i) => setTimeout(() => {
+    if (game.phase !== 'holed' || game.hole !== hole0) return
+    const el = document.createElement('div'); el.className = 'bstar'; el.innerHTML = `<i></i><b>${t(k)}</b><em>+${n}</em>`; el.style.top = `${46 + i * 11}%`; $('float').appendChild(el); setTimeout(() => el.remove(), 1500)
+    audio.play('perfect', 1, 1 + i * 0.12); burst(px, py + 0.6, pz, 40, ['#ffe14a', '#ffb020', '#ffffff'], 9, 12, 0.16, 0.9); ring(px, py, pz, 0.8, 7, 0.5, 0xffb020)
+    game.hitstop = 0.07; flash(0.3); game.punch = Math.max(game.punch, 0.7); buzz([30, 30, 60])
+  }, 650 + i * 520))
   banner(t(key), `${t('hole')} ${game.hole + 1} · ${game.strokes} ${t('stroke')}`, great ? 'great' : good ? 'good' : 'meh', 2.2)
   if (one) { save.hio++; flash(0.5) }
   swing.cheer = good ? 0.01 : 0; swing.done = true
-  finishHole(game.strokes)
+  finishHole(game.strokes, bonus.reduce((a, b) => a + b[1], 0))
 }
-function finishHole(strokes) {
+function finishHole(strokes, extra = 0) {
   game.scores[game.hole - game.first] = strokes
   if (game.hole === 8) save.frontDone = 1
-  const st = starsFor(strokes, course.H.par), was = save.stars[game.hole] || 0
-  game.starsNow = st; game.starsNew = st > was; game.opened = !save.cleared[game.hole] && game.hole + 1 < HOLES.length ? game.hole + 1 : -1
+  const base = starsFor(strokes, course.H.par), st = Math.min(MAX_STARS, base + extra), was = save.stars[game.hole] || 0
+  if (extra) game.bonusTotal = (game.bonusTotal || 0) + (st - base)
+  game.starsNow = st; game.starsBase = base; game.starsNew = st > was; game.opened = !save.cleared[game.hole] && game.hole + 1 < HOLES.length ? game.hole + 1 : -1
   if (st > was) save.stars[game.hole] = st
   save.cleared[game.hole] = 1
   if (!save.bestHoles[game.hole] || strokes < save.bestHoles[game.hole]) save.bestHoles[game.hole] = strokes
@@ -1029,14 +1049,14 @@ function showTitleText() {
   let html = '', next = -1
   for (let i = 0; i < HOLES.length && next < 0; i++) if (holeOpen(i) && !save.cleared[i]) next = i
   for (const r of REGIONS) {
-    const open = regionOpen(r), got = save.stars.slice(r.from, r.to).reduce((a, b) => a + b, 0), n = r.to - r.from
+    const open = regionOpen(r), [got, extra] = starSplit(save.stars.slice(r.from, r.to)), n = r.to - r.from
     const pos = Array.from({ length: n }, (_, k) => { const row = Math.floor(k / 3), c = k % 3; return [row % 2 ? 83 - c * 33 : 17 + c * 33, 16 + row * 33] })
-    html += `<div class="region${open ? '' : ' lock'}" style="--a:${r.bg[0]};--b:${r.bg[1]}"><div class="rHead"><b>${t('r_' + r.id)}</b><span class="rStars"><i class="starIco"></i>${got}/${n * 3}</span></div>`
+    html += `<div class="region${open ? '' : ' lock'}" style="--a:${r.bg[0]};--b:${r.bg[1]}"><div class="rHead"><b>${t('r_' + r.id)}</b><span class="rStars"><i class="starIco"></i>${got}/${n * 3}${extra ? ` <i class="starIco gold"></i>+${extra}` : ''}</span></div>`
     if (!open) html += `<div class="rLock"><i class="lockIco"></i>${t('needHole').replace('{n}', r.from)} · <i class="starIco"></i>${r.need}</div>`
     html += `<div class="path"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pos.map((q) => q.join(',')).join(' ')}"/></svg>`
     for (let k = 0; k < n; k++) {
       const i = r.from + k, ok = holeOpen(i), st = save.stars[i] || 0, cls = !ok ? 'lock' : i === next ? 'next' : save.cleared[i] ? 'done' : ''
-      html += `<button class="node ${cls}" data-h="${i}" style="left:${pos[k][0]}%;top:${pos[k][1]}%"><b>${ok ? i + 1 : '<i class="lockIco"></i>'}</b><span class="st">${[0, 1, 2].map((q) => `<i class="${q < st ? 'on' : ''}"></i>`).join('')}</span><small>${t(HOLES[i].name)}</small></button>`
+      html += `<button class="node ${cls}" data-h="${i}" style="left:${pos[k][0]}%;top:${pos[k][1]}%"><b>${ok ? i + 1 : '<i class="lockIco"></i>'}</b><span class="st">${[0, 1, 2].map((q) => `<i class="${q < st ? 'on' : ''}"></i>`).join('')}${st > 3 ? Array.from({ length: st - 3 }, () => '<i class="on bonus"></i>').join('') : ''}</span><small>${t(HOLES[i].name)}</small></button>`
     }
     html += '</div></div>'
   }
@@ -1223,13 +1243,13 @@ function simulate(dt) {
     const bad = ball.mode === 'water' || ball.mode === 'ob'
     if (game.pt > (bad ? 1.1 : 0.45)) { if (bad) penalty(); else afterShot() }
   }
-  else if (game.phase === 'holed' && game.pt > 2.3) {
+  else if (game.phase === 'holed' && game.pt > 2.3 + (game.result === 'pickup' ? 0 : (game.bonus?.length || 0) * 0.5)) {
     game.phase = 'card'; const H = course.H, key = game.result, sofar = game.scores.reduce((s, v) => s + v, 0), parSofar = HOLES.slice(game.first, game.hole + 1).reduce((s, h) => s + h.par, 0)
     $('hcTitle').textContent = t(key); $('hcTitle').className = scoreCls(game.strokes - H.par)
     $('hcSub').textContent = `${t('hole')} ${game.hole + 1} · ${t('par')} ${H.par} · ${game.strokes} ${t('stroke')}`
     $('hcTotalLabel').textContent = t('total'); $('hcTotal').textContent = `${sofar} (${vsPar(sofar - parSofar)})`
-    const st = game.starsNow || 0, best = save.stars[game.hole] || 0
-    $('hcStars').innerHTML = [0, 1, 2].map((k) => `<i class="${k < st ? 'on' : ''}" style="animation-delay:${0.15 + k * 0.22}s"></i>`).join('')
+    const st = game.starsNow || 0, base = Math.min(3, game.starsBase ?? st), best = save.stars[game.hole] || 0
+    $('hcStars').innerHTML = [0, 1, 2].map((k) => `<i class="${k < base ? 'on' : ''}" style="animation-delay:${0.15 + k * 0.22}s"></i>`).join('') + Array.from({ length: Math.max(0, st - base) }, (_, k) => `<i class="on bonus" style="animation-delay:${0.81 + k * 0.22}s"></i>`).join('')
     $('hcNote').textContent = game.starsNew && best > 0 ? t('newStars') : game.opened >= 0 ? `${t('opened')} ${t('hole')} ${game.opened + 1}` : st ? '' : t('parForStar')
     $('hcNote').classList.toggle('hide', !$('hcNote').textContent)
     $('hcTotal').parentNode.classList.toggle('hide', game.single)
@@ -1296,7 +1316,8 @@ boot()
 // ---------------------------------------------------------------- test hooks (?debug)
 if (DEBUG) window.__dbg = {
   game, shot, ball, save, platform, audio, swing,
-  state: () => ({ state: game.state, phase: game.phase, hole: game.hole, strokes: game.strokes, scores: game.scores.slice(), club: shot.club, lie: shot.lie, ideal: shot.ideal, mode: ball.mode, time: game.time, info: renderer.info.memory }),
+  holeOut: (n, lie = 'rough', dist = 5, trick = '') => { game.strokes = n; game.shotLie = lie; game.shotDist = dist; game.trick = trick; game.phase = 'fly'; holed() }, // ?debug: drop the ball in now (bonus star shots)
+  state: () => ({ bonusTotal: game.bonusTotal || 0, state: game.state, phase: game.phase, hole: game.hole, strokes: game.strokes, scores: game.scores.slice(), club: shot.club, lie: shot.lie, ideal: shot.ideal, mode: ball.mode, time: game.time, info: renderer.info.memory }),
   start: (c) => startRun(c), course: (c) => setCourse(c),
   hole: (i) => { if (game.single || i < game.first || i >= game.last) setCourse(regionOf(i).id); game.scores = []; game.state = 'run'; hideAll(); $('hud').classList.remove('hide'); loadHole(i); game.pt = INTRO },
   wind: (x, z) => { course.wx = x; course.wz = z; syncHud() },
