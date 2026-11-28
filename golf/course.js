@@ -1,4 +1,5 @@
 // Bonk Golf: the rules of the ground and the ball. No drawing here, so the same code plays the shot and previews it.
+export const REACH_PAST = 14 // par 3: full power carries this far past the pin on flat ground
 export const G = 22, R = 0.3, WATER_Y = -0.45, CUP_R = 0.72, CUP_V = 11, WINDK = 0.55
 // carry = flat distance in the air at full power (units = metres on screen). loft in degrees.
 export const CLUBS = {
@@ -54,14 +55,25 @@ export function makeCourse(H) {
     return 'rough'
   }
   // power kept when hitting from a lie: the back nine's long grass holds more (H.rough)
-  const lie = (name) => name === 'rough' && H.rough ? H.rough : SURF[name]?.lie ?? 1
+  // 11-29 user "눈꽃봉우리 한번에 안가 힘최대치가": on a par 3 full power must fly past the pin (uphill greens, island greens), so every club hits harder there
+  let reach = 1 // raised below only where full power falls short of the pin
+  const lie = (name) => (name === 'rough' && H.rough ? H.rough : SURF[name]?.lie ?? 1) * reach
   const B = H.bounds, out = (x, z) => x < B[0] || x > B[1] || z < B[2] || z > B[3]
   // places worth aiming at when the pin is too far: along the fairways and the middle of each island
   const spots = []
   for (const f of fair) for (let i = 0; i < f.pts.length - 1; i++) for (let k = 0; k <= 20; k++) spots.push([f.pts[i][0] + (f.pts[i + 1][0] - f.pts[i][0]) * k / 20, f.pts[i][1] + (f.pts[i + 1][1] - f.pts[i][1]) * k / 20])
   for (const s of land) spots.push([s[0], s[1]])
-  return { H, h, surf, wet, lie, out, pin, green, greenY, landness, fairD, spots, sea, trees: [], time: 0, wx: H.wind[0], wz: H.wind[1],
+  const C = { H, h, surf, wet, lie, out, pin, green, greenY, landness, fairD, spots, sea, trees: [], time: 0, wx: H.wind[0], wz: H.wind[1],
     pads: H.pads || [], boosts: H.boosts || [], movers: H.movers || [], bumpers: H.bumpers || [], pipes: H.pipes || [], belts: H.belts || [], tunnels: H.tunnels || [] }
+  if (H.par === 3) { // a par 3 where the driver at full power (no wind) stops short of the pin gets enough extra that a straight shot can stop by the pin (full power then flies about REACH_PAST past it)
+    const len = Math.hypot(H.pin[0], H.pin[1]), dx = H.pin[0] / len, dz = H.pin[1] / len, wx = C.wx, wz = C.wz; C.wx = C.wz = 0
+    const left = (k) => { reach = k; let m = 1e9 // closest a straight driver stops to the pin at up to 90% power (room for a headwind)
+      for (let p = 0.5; p <= 0.9001; p += 0.02) { const e = preview(C, { x: 0, y: h(0, 0) + R, z: 0 }, 'driver', p, 'fairway', dx, dz).end; m = Math.min(m, e.mode === 'holed' ? 0 : e.mode === 'water' || e.mode === 'ob' ? 1e9 : Math.hypot(e.x - H.pin[0], e.z - H.pin[1])) }
+      return m }
+    let k = 1; if (left(1) > 3) { k = Math.max(1, (len + REACH_PAST) / CLUBS.driver.carry); while (k < 1.6 && left(k) > 3) k += 0.03 }
+    reach = k; C.wx = wx; C.wz = wz; C.reach = k
+  }
+  return C
 }
 export const moverX = (m, t) => m[0] + m[2] * Math.sin((t / m[3]) * Math.PI * 2 + (m[5] || 0))
 export const MOVER_H = 3.4

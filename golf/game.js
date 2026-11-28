@@ -1,9 +1,9 @@
 // Bonk Golf: nine silly holes, one drag. Pull back = power + aim, let go = BONK.
-import * as THREE from './vendor/three.module.min.js?v=e047cb8'
-import { TEXT, LANGUAGES } from './text.js?v=e047cb8'
-import { HOLES, THEMES } from './holes.js?v=e047cb8'
-import { audio } from './sound.js?v=e047cb8'
-import { makeCourse, stepBall, preview, launch, CLUBS, ORDER, SURF, R, WATER_Y, CUP_R, moverX, MOVER_H, ellD } from './course.js?v=e047cb8'
+import * as THREE from './vendor/three.module.min.js?v=700dfcc'
+import { TEXT, LANGUAGES } from './text.js?v=700dfcc'
+import { HOLES, THEMES } from './holes.js?v=700dfcc'
+import { audio } from './sound.js?v=700dfcc'
+import { makeCourse, stepBall, preview, launch, CLUBS, ORDER, SURF, R, WATER_Y, CUP_R, moverX, MOVER_H, ellD } from './course.js?v=700dfcc'
 
 const Q = new URLSearchParams(location.search)
 const BUILD = '2026-11-28'
@@ -17,9 +17,10 @@ const ease = (t) => t * t * (3 - 2 * t)
 const seeded = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 
 // ---------------------------------------------------------------- save + text
-const save = { music: 0.6, sfx: 0.8, shake: 1, vib: 1, lang: '', best: 0, bestHoles: Array(18).fill(0), runs: 0, hio: 0, hint: 0, bestC: { front: 0, back: 0, full: 0 }, course: 'front', frontDone: 0, stars: [], cleared: [] }
+const save = { music: 0.6, sfx: 0.8, shake: 1, vib: 1, lang: '', best: 0, bestHoles: Array(18).fill(0), runs: 0, hio: 0, hint: 0, bestC: { front: 0, back: 0, full: 0 }, course: 'front', frontDone: 0, stars: [], cleared: [], starRule: 0 }
 const SAVE_KEY = 'bonk_golf_v1'
 try { const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (raw && typeof raw === 'object') for (const k in save) if (typeof raw[k] === typeof save[k]) save[k] = raw[k] } catch {}
+if (!save.starRule) { save.stars = save.stars.map((s) => (s ? Math.min(3, s + 1) : s)); save.starRule = 1 } // old stars: par 1 / birdie 2 -> par 2 / birdie 3
 if (!Array.isArray(save.bestHoles)) save.bestHoles = []
 save.bestHoles = Array.from({ length: 18 }, (_, i) => Number(save.bestHoles[i]) || 0)
 // best per course; the old single best was the front nine. Finishing the front nine once opens the back nine.
@@ -42,12 +43,13 @@ const coursePar = (c) => courseHoles(c).reduce((s, h) => s + h.par, 0)
 // total stars reach need (BALANCE.md). Stars per hole: par 1, birdie 2, eagle or better (or a hole in one) 3.
 const REGIONS = [
   { id: 'front', from: 0, to: 9, need: 0, bg: ['#5fc0ff', '#8fdc5a'] },
-  { id: 'back', from: 9, to: 18, need: 6, bg: ['#24306e', '#ff9ab8'] },
-  { id: 'r3', from: 18, to: 27, need: 20, bg: ['#6a2ab8', '#ffb04a'] },
-  { id: 'r4', from: 27, to: 36, need: 34, bg: ['#1a2a6a', '#4ae0ff'] },
+  { id: 'back', from: 9, to: 18, need: 12, bg: ['#24306e', '#ff9ab8'] },
+  { id: 'r3', from: 18, to: 27, need: 36, bg: ['#6a2ab8', '#ffb04a'] },
+  { id: 'r4', from: 27, to: 36, need: 56, bg: ['#1a2a6a', '#4ae0ff'] },
 ]
 const regionOf = (i) => REGIONS.find((r) => i >= r.from && i < r.to) || REGIONS[0]
-const starsFor = (strokes, par) => strokes === 1 || strokes <= par - 2 ? 3 : strokes === par - 1 ? 2 : strokes === par ? 1 : 0
+// 11-29 user "버디했는데도 별두개래": birdie or better = 3 stars, par = 2, bogey = 1 (was par 1 / birdie 2 / eagle 3)
+const starsFor = (strokes, par) => strokes <= par - 1 ? 3 : strokes === par ? 2 : strokes === par + 1 ? 1 : 0
 const totalStars = () => save.stars.reduce((a, b) => a + b, 0)
 const regionOpen = (r) => r.from === 0 || (!!save.cleared[r.from - 1] && totalStars() >= r.need)
 const holeOpen = (i) => regionOpen(regionOf(i)) && (i === regionOf(i).from || !!save.cleared[i - 1])
