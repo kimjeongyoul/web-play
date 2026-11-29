@@ -1,8 +1,8 @@
 // Mochi Baseball: the kids. Round chibi players about 2.5 heads tall, toon shading (three light steps) + a dark outline shell + a rim light.
 // A kid faces +z in its own space (its left hand is +x). Everything is built from a few shared shapes; a team only brings colours.
-import * as THREE from './vendor/three.module.min.js?v=815729f'
+import * as THREE from './vendor/three.module.min.js?v=211d44c'
 export { THREE }
-import { seamPoint } from './grip.js?v=815729f'
+import { seamPoint } from './grip.js?v=211d44c'
 const TOON_STEPS = new THREE.DataTexture(new Uint8Array([165, 218, 255]), 3, 1, THREE.RedFormat)
 TOON_STEPS.minFilter = TOON_STEPS.magFilter = THREE.NearestFilter; TOON_STEPS.needsUpdate = true
 const rimLight = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimK = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);\noutgoingLight += vec3(1.0, 0.97, 0.9) * smoothstep(0.62, 0.95, rimK) * 0.28;\n#include <opaque_fragment>') }
@@ -231,14 +231,14 @@ export const POSE = {
     k.legs[0].rotation.z = 0.3; k.legs[1].rotation.z = -0.3
   },
 }
-// one thin tube along the baseball seam, shared by every ball (about 600 vertices)
-let SEAM_G = null; const SEAM_M = basic(0xd8302a)
+// one flat red band along the baseball seam, shared by every ball (720 vertices)
+let SEAM_G = null; const SEAM_M = basic(0xff2a22, { side: THREE.DoubleSide })
 function seamGeo() {
   if (SEAM_G) return SEAM_G
-  const N = 120, RS = 4, R = 0.0556, r = 0.0062, pos = [], idx = [], P = (i) => new THREE.Vector3().fromArray(seamPoint(i / N * Math.PI * 2))
+  const N = 120, RS = 6, R = 0.0558, r = 0.0026, rw = 0.0085, pos = [], idx = [], P = (i) => new THREE.Vector3().fromArray(seamPoint(i / N * Math.PI * 2)) // a flat band: wide along the ball, thin out of it
   for (let i = 0; i < N; i++) {
     const p = P(i), n = p.clone().normalize(), tg = P(i + 1).sub(P(i - 1)).normalize(), bn = new THREE.Vector3().crossVectors(tg, n)
-    for (let j = 0; j < RS; j++) { const a = j / RS * Math.PI * 2, o = n.clone().multiplyScalar(Math.cos(a) * r).addScaledVector(bn, Math.sin(a) * r); pos.push(p.x * R + o.x, p.y * R + o.y, p.z * R + o.z) }
+    for (let j = 0; j < RS; j++) { const a = j / RS * Math.PI * 2, o = n.clone().multiplyScalar(Math.cos(a) * r).addScaledVector(bn, Math.sin(a) * rw); pos.push(p.x * R + o.x, p.y * R + o.y, p.z * R + o.z) }
     for (let j = 0; j < RS; j++) { const a = i * RS + j, b = i * RS + (j + 1) % RS, c = ((i + 1) % N) * RS + j, d = ((i + 1) % N) * RS + (j + 1) % RS; idx.push(a, c, b, b, c, d) }
   }
   SEAM_G = new THREE.BufferGeometry(); SEAM_G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); SEAM_G.setIndex(idx)

@@ -11,135 +11,185 @@ const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] 
 export const SEAM_AXIS = { four: [0, 0, 1], two: [S2, S2, 0], dot: norm([(SA - SB) * S2, (SA - SB) * S2, SC]) }
 
 // how each pitch spins in flight. w = spin axis in the world (x = catcher's right, y = up, z = towards the plate), rps = turns a second
-// (slowed from the real 20-40 so the eye can follow it), seam = which ball axis lines up with w. Right-handed pitcher: arm side is -x.
+// (slowed from the real 20-40 so the eye can follow it: about 35 degrees a frame at 30 fps, else the seams seem to turn backwards), seam = which ball axis lines up with w. Right-handed pitcher: arm side is -x.
 export const SPIN = {
-  fb: { w: [-1, -0.3, 0.1], rps: 7, seam: 'four' },     // backspin, a little arm-side tilt: it "rises"
-  cv: { w: [1, 0.3, 0.3], rps: 6.5, seam: 'four' },     // topspin: it drops
-  sl: { w: [0.2, 1, 2.2], rps: 6, seam: 'dot' },        // mostly gyro: the axis points at the batter, a red dot shows
-  ch: { w: [-0.6, -0.8, 0.2], rps: 4.5, seam: 'four' }, // less backspin, tilted arm side: it fades and sinks
-  si: { w: [-0.35, -1, 0.1], rps: 6.5, seam: 'two' },   // two-seam, tilted hard to the arm side: it runs in and down
-  ct: { w: [-0.8, 0.45, 0.5], rps: 6.5, seam: 'four' }, // backspin tilted to the glove side, some gyro
+  fb: { w: [-1, -0.3, 0.1], rps: 3.2, seam: 'four' },     // backspin, a little arm-side tilt: it "rises"
+  cv: { w: [1, 0.3, 0.3], rps: 3.2, seam: 'four' },     // topspin: it drops
+  sl: { w: [0.2, 1, 2.2], rps: 3.2, seam: 'dot' },        // mostly gyro: the axis points at the batter, a red dot shows
+  ch: { w: [-0.6, -0.8, 0.2], rps: 2.6, seam: 'four' }, // less backspin, tilted arm side: it fades and sinks
+  si: { w: [-0.35, -1, 0.1], rps: 3.2, seam: 'two' },   // two-seam, tilted hard to the arm side: it runs in and down
+  ct: { w: [-0.8, 0.45, 0.5], rps: 3.2, seam: 'four' }, // backspin tilted to the glove side, some gyro
   fk: { w: [-0.4, -0.3, 0.3], rps: 1.3, seam: 'two' },  // splitter: hardly any spin, it tumbles
   kn: { w: [0.3, 1, 0.2], rps: 0.2, seam: 'four', wob: 1 }, // knuckleball: almost no spin, it wobbles
 }
 
-// ---- the grip picture. The ball is seen the way a pitcher checks his grip: palm turned to his face, fingers over the top,
-// thumb underneath. Right hand: the index finger is on the thumb side (right of the picture), ring finger and pinky on the left.
-// Units: R = the ball's radius, x right, y down, ball centre at 0,0.
-const F = (bx, by, tx, ty, w = 0.27) => ({ bx, by, tx, ty, w })
-// the two looks at the ball: the horseshoe (four-seam family) and the two narrow seams side by side (two-seam family)
-const FOUR_V = [0.44, 0.44, 0.78], TWO_V = [-0.44, 0.44, 0.78]
+// ---- the grip picture, through the pitcher's own eyes (the game camera sits behind the pitcher): you look down at the back of your
+// hand holding the ball, the forearm comes in from the bottom edge, the fingertips point up = towards home plate, index + middle lie
+// over the top of the ball, ring + pinky curl down its side, the thumb is tucked under it. Right hand seen like this: thumb on the LEFT
+// of the picture, pinky on the right; a lefty is the mirror (game.js flips the canvas). Units: R = the ball's radius, x right, y down.
+
+// how the ball is turned: V = the ball's own direction facing you, U = the one pointing up the picture (towards the plate)
+const V4 = [S2, S2, 0], U4 = [S2, -S2, 0] // four-seam look: the fingers run along the ball's equator and cross the horseshoe twice
+const V2 = [0, 0, 1], U2 = [-S2, S2, 0]   // two-seam look: the two narrow seams run up the picture, 0.4 R either side of the middle
+// per pitch: look = [V, U, tip the ball towards the plate, roll the picture], hand = [shift x, shift y (up = ball deeper in the hand), turn],
+// fingers = the fingers on top of the ball: [tip x, tip y, bow] (index first), knuckle = bent fingertips dug in, change = index + thumb make an O
 export const GRIP = {
-  // four-seam: index + middle together, straight across the horseshoe
-  fb: { view: [FOUR_V, 0, Math.PI], fingers: [F(-0.15, -1.3, -0.15, 0.06), F(0.17, -1.3, 0.17, 0.02)], ring: 1, thumb: [0.05, 1.02] },
-  // curve: hand turned, middle finger along the seam, thumb up on the back seam
-  cv: { view: [[-0.66, 0.66, 0.34], 0, 0.7], fingers: [F(0.72, -1.05, -0.5, 0.36), F(0.92, -0.78, -0.12, 0.52)], ring: 0, thumb: [0.3, 0.98] },
-  // slider: fingers together, off centre to the outside (ring finger side), middle finger on the seam
-  sl: { view: [TWO_V, 0, 0.25], fingers: [F(-0.28, -1.3, -0.48, 0.08), F(0.02, -1.3, -0.17, 0.04)], ring: 1, thumb: [0.22, 1.0] },
-  // circle change: index and thumb make an O on the side, middle + ring on top
-  ch: { view: [FOUR_V, 0, Math.PI], fingers: [F(-0.35, -1.25, -0.37, 0.14), F(-0.03, -1.3, -0.02, 0.12)], ring: 0, pinky: 1, circle: [0.6, 0.22], thumb: null },
-  // two-seam / sinker: index + middle right on the two narrow seams
-  si: { view: [TWO_V, 0, 0], fingers: [F(-0.25, -1.3, -0.25, 0.06), F(0.27, -1.3, 0.27, 0.02)], ring: 1, thumb: [0.02, 1.02] },
-  // cutter: the four-seam grip nudged a little off centre
-  ct: { view: [FOUR_V, 0, Math.PI], fingers: [F(-0.33, -1.3, -0.35, 0.07), F(-0.02, -1.3, -0.03, 0.03)], ring: 1, thumb: [0.15, 1.02] },
-  // splitter (forkball): index + middle spread wide on both sides, the ball jammed between
-  fk: { view: [TWO_V, 0, 0], fingers: [F(-0.32, -1.25, -0.9, 0.22, 0.26), F(0.32, -1.25, 0.9, 0.22, 0.26)], ring: 0, thumb: [0.0, 1.02] },
-  // knuckleball: fingertips bent, nails dug into the leather
-  kn: { view: [FOUR_V, 0, Math.PI], fingers: [F(-0.17, -1.3, -0.17, -0.5), F(0.17, -1.3, 0.17, -0.52)], knuckle: 1, ring: 1, thumb: [0.05, 1.02] },
+  // four-seam: index + middle together straight across the horseshoe, ball out in the fingertips
+  fb: { look: [V4, U4, 0, 0], hand: [0, 0, 0], fingers: [[-0.17, -0.54, 0], [0.19, -0.62, 0]] },
+  // curve: middle finger along the long seam, index tight beside it, the hand turned a little
+  cv: { look: [V2, U2, 0.3, -0.35], hand: [0, 0, -0.35], fingers: [[-0.84, -0.12, 0], [-0.58, -0.42, 0]] },
+  // slider: fingers together but off to the outside of the ball, the middle finger riding the right-hand seam
+  sl: { look: [V2, U2, 0, 0.3], hand: [-0.11, 0, 0.3], fingers: [[0.18, -0.42, 0], [0.54, -0.42, 0]] },
+  // circle change: index + thumb close an O on the side, middle + ring over the top, the ball deep in the palm
+  ch: { look: [V4, U4, -0.12, 0], hand: [0.14, -0.28, 0], fingers: [[-0.02, -0.6, 0], [0.38, -0.5, 0]], change: 1 },
+  // two-seam / sinker: index + middle lying right along the two narrow seams
+  si: { look: [V2, U2, 0.22, 0], hand: [0.03, 0, 0], fingers: [[-0.33, -0.52, 0], [0.33, -0.6, 0]] },
+  // cutter: the four-seam grip slid to the outside of the ball
+  ct: { look: [V4, U4, 0, 0], hand: [0.3, 0, 0], fingers: [[0.13, -0.54, 0], [0.49, -0.62, 0]] },
+  // splitter: index + middle spread wide around the outside of the seams, the ball wedged between them
+  fk: { look: [V2, U2, 0, 0], hand: [0.14, -0.14, 0], fingers: [[-0.84, -0.32, -0.2], [0.86, -0.4, 0.2]] },
+  // knuckleball: fingertips bent, the nails dug into the leather just behind the horseshoe
+  kn: { look: [V4, U4, 0.2, 0], hand: [0, 0, 0], fingers: [[-0.19, -0.36, 0], [0.19, -0.42, 0]], knuckle: 1 },
 }
 
-const INK = '#2b2438', SKIN = '#ffdcc6', SKIN_D = '#f3bfa0', NAIL = '#fff4ee', SEAM = '#e8453c', SEAM_D = '#b8282a', LEATHER = '#fffdf6'
+const INK = '#2b2438', SKIN = '#ffd9bf', SKIN_D = '#eeb08f', SKIN_L = '#fff1e6', NAIL = '#ffeef0', SEAM = '#e8453c', SEAM_D = '#b8282a', LEATHER = '#fffdf6', BAND = '#ff5d6c'
 const SEAM_N = 240, seamPts = []
 for (let i = 0; i < SEAM_N; i++) seamPts.push(seamPoint(i / SEAM_N * Math.PI * 2, [0, 0, 0]))
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-// screen frame for a view: ball axis `ax` lies left-right on the picture, `phi` turns the ball about it, `roll` tilts the picture
-function frame([ax, phi, roll]) {
-  if (Array.isArray(ax)) { const V = norm(ax), A0 = norm(cross([0, 0, 1], V).some((x) => Math.abs(x) > 0.1) ? cross([0, 0, 1], V) : cross([1, 0, 0], V)); ax = A0; phi = 0; return frameAV(A0, V, roll) }
-  const A = SEAM_AXIS[ax], t = Math.abs(A[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], e1 = norm(cross(A, t)), e2 = cross(A, e1)
-  const V = [0, 1, 2].map((i) => Math.cos(phi) * e1[i] + Math.sin(phi) * e2[i]), U = cross(V, A)
-  return frameAV(A, V, roll)
-}
-function frameAV(A, V, roll) {
-  const U = cross(V, A), c = Math.cos(roll), s = Math.sin(roll)
-  return (p) => { const x = dot(p, A), y = -dot(p, U); return [x * c - y * s, x * s + y * c, dot(p, V)] }
+// ball direction -> picture [x right, y down, z towards you]
+function looker([V, U, tip, roll]) {
+  const c = Math.cos(tip), s = Math.sin(tip), V1 = norm(V.map((v, i) => c * v + s * U[i])), U1 = norm(U.map((u, i) => c * u - s * V[i])), Rt = cross(U1, V1)
+  const cr = Math.cos(roll), sr = Math.sin(roll)
+  return (p) => { const x = dot(p, Rt), y = -dot(p, U1); return [x * cr - y * sr, x * sr + y * cr, dot(p, V1)] }
 }
 
-function capsule(g, x0, y0, x1, y1, w, fill, lw) {
-  g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = w + lw * 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke()
-  g.strokeStyle = fill; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke()
+// a finger (or thumb, or arm) outline through points with widths: one side up, a round end, the other side back
+function tube(pts, ws) {
+  const n = pts.length, L = [], Q = []
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l
+    const w = ws[i] / 2; L.push([pts[i][0] - dy * w, pts[i][1] + dx * w]); Q.push([pts[i][0] + dy * w, pts[i][1] - dx * w])
+  }
+  const p = new Path2D(), [ex, ey] = pts[n - 1], [px, py] = pts[n - 2], th = Math.atan2(ey - py, ex - px)
+  smooth(p, L, true); p.arc(ex, ey, ws[n - 1] / 2, th + Math.PI / 2, th - Math.PI / 2, true); smooth(p, Q.reverse(), false); p.closePath()
+  return p
 }
-function nail(g, x, y, ang, w, lw) {
-  g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = NAIL; g.strokeStyle = SKIN_D; g.lineWidth = lw * 0.6
-  g.beginPath(); g.ellipse(-w * 0.12, 0, w * 0.26, w * 0.3, 0, 0, Math.PI * 2); g.fill(); g.stroke(); g.restore()
+function smooth(p, q, first) {
+  if (first) p.moveTo(q[0][0], q[0][1]); else p.lineTo(q[0][0], q[0][1])
+  for (let i = 1; i < q.length - 1; i++) p.quadraticCurveTo(q[i][0], q[i][1], (q[i][0] + q[i + 1][0]) / 2, (q[i][1] + q[i + 1][1]) / 2)
+  p.lineTo(q[q.length - 1][0], q[q.length - 1][1])
 }
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 
 // draws one grip into a square of `size` px at (ox, oy)
 export function drawGrip(g, type, size, ox = 0, oy = 0) {
-  const d = GRIP[type] || GRIP.fb, R = size * 0.31, cx = ox + size * 0.5, cy = oy + size * 0.56, lw = Math.max(1.5, size * 0.022)
+  const d = GRIP[type] || GRIP.fb, R = size * 0.3, cx = ox + size * 0.47, cy = oy + size * 0.36, lw = Math.max(1, size * 0.013)
   const P = (x, y) => [cx + x * R, cy + y * R]
-  g.save(); g.lineJoin = 'round'
-  // palm behind the ball (top), the thumb's root down the right side
-  g.fillStyle = SKIN; g.strokeStyle = INK; g.lineWidth = lw * 2
-  g.beginPath(); g.ellipse(cx, cy - R * 1.32, R * 0.98, R * 0.58, 0, 0, Math.PI * 2); g.stroke(); g.fill()
-  if (d.thumb || d.circle) { const [x0, y0] = P(0.82, -0.85), [x1, y1] = P(1.0, 0.25); capsule(g, x0, y0, x1, y1, R * 0.36, SKIN, lw) }
-  if (d.ring === 0 && !d.pinky) { const [x0, y0] = P(-0.78, -1.05), [x1, y1] = P(-0.98, -0.25); capsule(g, x0, y0, x1, y1, R * 0.3, SKIN_D, lw) } // tucked fingers
-  // the ball
+  // the hand's own points, shifted / turned for this grip
+  const [hx, hy, hr] = d.hand, hc = Math.cos(hr), hs = Math.sin(hr)
+  const H = (x, y) => { const u = x - 0.2, v = y - 1.4; return P(0.2 + u * hc - v * hs + hx, 1.4 + u * hs + v * hc + hy) }
+  const S = (u) => u * R
+  g.save(); g.beginPath(); g.rect(ox, oy, size, size); g.clip(); g.lineJoin = 'round'; g.lineCap = 'round'
+  // skin with a shadow side (bottom right) and a lit side; the outline can be kept off the back of the hand
+  const skin = (path, keepOff) => {
+    g.save(); if (keepOff) g.clip(keepOff, 'evenodd'); g.strokeStyle = INK; g.lineWidth = lw * 2.2; g.stroke(path); g.restore()
+    // a finger's shade stops where it joins the back of the hand, so no band shows across its root
+    g.fillStyle = SKIN; g.fill(path); g.save(); if (keepOff) g.clip(keepOff, 'evenodd')
+    g.fillStyle = SKIN_D; g.fill(path); g.clip(path); g.translate(-S(0.07), -S(0.06)); g.fillStyle = SKIN; g.fill(path); g.restore()
+  }
+  const crease = (x, y, ang, w) => { g.strokeStyle = SKIN_D; g.lineWidth = lw; g.beginPath(); g.arc(x, y, w, ang + Math.PI / 2 - 0.7, ang + Math.PI / 2 + 0.7); g.stroke() }
+
+  // forearm from the bottom edge
+  const arm = tube([H(0.12, 2.9), H(0.12, 1.5)], [S(0.94), S(0.94)]); skin(arm)
+  // the thumb, tucked under the ball (only its side shows, bottom left)
+  const thumb = d.change ? tube([H(-0.3, 1.4), H(-0.74, 1.16), H(-0.96, 0.86), H(-0.94, 0.58)], [S(0.42), S(0.39), S(0.36), S(0.34)])
+    : tube([H(-0.3, 1.4), H(-0.7, 1.24), H(-0.86, 0.94), H(-0.58, 0.62)], [S(0.42), S(0.39), S(0.36), S(0.33)])
+  if (!d.change) { skin(thumb); const [kx, ky] = H(-0.78, 1.12); crease(kx, ky, -0.6, S(0.12)) }
+
+  // the ball, its seams turned to this grip
   const grd = g.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R)
-  grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.75, LEATHER); grd.addColorStop(1, '#ece4d6')
+  grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.7, LEATHER); grd.addColorStop(1, '#e6dccb')
   g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill()
-  // seams: the real curve turned to this grip's view; a line + V stitches, fading at the rim
-  const f = frame(d.view), pts = seamPts.map((p) => f(p))
-  g.lineCap = 'round'
+  const f = looker(d.look), pts = seamPts.map((p) => f(p))
   for (let i = 0; i < SEAM_N; i++) {
     const a = pts[i], b = pts[(i + 1) % SEAM_N]; if (a[2] <= 0 || b[2] <= 0) continue
-    g.globalAlpha = Math.min(1, a[2] * 3); g.strokeStyle = SEAM; g.lineWidth = R * 0.05
+    g.globalAlpha = Math.min(1, a[2] * 3); g.strokeStyle = SEAM; g.lineWidth = R * 0.075
     g.beginPath(); g.moveTo(cx + a[0] * R, cy + a[1] * R); g.lineTo(cx + b[0] * R, cy + b[1] * R); g.stroke()
   }
   g.lineWidth = Math.max(1, R * 0.045); g.strokeStyle = SEAM_D
   for (let i = 0; i < SEAM_N; i += 5) {
     const a = pts[i], b = pts[(i + 2) % SEAM_N]; if (a[2] <= 0.05 || b[2] <= 0.05) continue
     let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l
-    const h = R * 0.1 * Math.min(1, a[2] * 2 + 0.3), x = cx + a[0] * R, y = cy + a[1] * R
+    const h = R * 0.12 * Math.min(1, a[2] * 2 + 0.3), x = cx + a[0] * R, y = cy + a[1] * R
     g.globalAlpha = Math.min(1, a[2] * 3)
     g.beginPath(); g.moveTo(x - ty * h - tx * h * 0.7, y + tx * h - ty * h * 0.7); g.lineTo(x, y); g.lineTo(x + ty * h - tx * h * 0.7, y - tx * h - ty * h * 0.7); g.stroke()
   }
-  g.globalAlpha = 1
-  g.strokeStyle = INK; g.lineWidth = lw * 2; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke()
-  // the ring finger (and pinky) curled on the left side
-  if (d.ring) { const [x0, y0] = P(-0.72, -1.05), [x1, y1] = P(-0.9, -0.02); capsule(g, x0, y0, x1, y1, R * 0.27, SKIN, lw) }
-  if (d.pinky) { const [x0, y0] = P(-0.72, -1.0), [x1, y1] = P(-0.96, -0.18); capsule(g, x0, y0, x1, y1, R * 0.24, SKIN, lw) }
-  // circle change: index + thumb close into an O on the right side
-  if (d.circle) {
-    const [x, y] = P(d.circle[0], d.circle[1]), r = R * 0.25
-    g.strokeStyle = INK; g.lineWidth = R * 0.2 + lw * 2; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke()
-    g.strokeStyle = SKIN; g.lineWidth = R * 0.2; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke()
-    g.strokeStyle = SKIN_D; g.lineWidth = lw; g.beginPath(); g.arc(x, y, r, 0.2, 1.1); g.stroke() // where the tips meet
-    const [x0, y0] = P(0.55, -1.15), [x1, y1] = P(d.circle[0] + 0.05, d.circle[1] - 0.25); capsule(g, x0, y0, x1, y1, R * 0.26, SKIN, lw) // index coming down into the O
+  g.globalAlpha = 1; g.strokeStyle = INK; g.lineWidth = lw * 1.8; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke()
+
+  // the hand's parts: back of the hand, curled ring + pinky, the working fingers
+  const MCP = [H(-0.26, 1.0), H(0.1, 0.96), H(0.44, 1.0), H(0.74, 1.1)]
+  const back = new Path2D(), bk = [H(-0.5, 1.06), H(-0.46, 1.4), H(-0.34, 1.78), H(0.6, 1.78), H(0.9, 1.4), H(0.96, 1.12), H(0.76, 0.9), H(0.44, 0.84), H(0.1, 0.8), H(-0.26, 0.84)]
+  smooth(back, bk.concat([bk[0], bk[1]]), true); back.closePath()
+  const keepOff = new Path2D(); keepOff.rect(ox - size, oy - size, size * 3, size * 3); keepOff.addPath(back)
+  const curl = (b, dx, dy, w) => { const e = [b[0] + S(dx), b[1] + S(dy)]; return { path: tube([b, lerp(b, e, 0.5), e], [S(w), S(w), S(w * 0.96)]), b, e, w: S(w) } }
+  const curled = [curl(MCP[3], 0.2, -0.22, 0.3)]; if (!d.change) curled.unshift(curl(MCP[2], 0.22, -0.32, 0.35)) // for the change the ring finger is on top
+  const work = d.fingers.map(([tx, ty, bow], i) => {
+    const b = MCP[d.change ? i + 1 : i], e = P(tx, ty)
+    if (d.knuckle) { // bent: up to the middle knuckle, then the fingertip turns down into the ball (a short stub beyond the knuckle)
+      const k = lerp(b, e, 0.84), l = Math.hypot(e[0] - k[0], e[1] - k[1]) || 1, t = [k[0] + (e[0] - k[0]) / l * S(0.2), k[1] + (e[1] - k[1]) / l * S(0.2)]
+      return { pts: [b, lerp(b, k, 0.5), k], ws: [S(0.4), S(0.41), S(0.44)], k, e: t, tip: tube([k, t], [S(0.32), S(0.3)]) }
+    }
+    const m1 = lerp(b, e, 0.4), m2 = lerp(b, e, 0.74); m1[0] += S(bow); m2[0] += S(bow * 0.7)
+    return { pts: [b, m1, m2, e], ws: [S(0.4), S(0.385), S(0.36), S(0.33)] }
+  })
+  work.forEach((w) => { w.path = tube(w.pts, w.ws) })
+  // circle change: the index curls over the left side and comes back down to meet the thumb tip, the hole of the O in between
+  const index = d.change ? tube([MCP[0], H(-0.34, 0.4), H(-0.62, 0.1), H(-0.9, 0.26)], [S(0.4), S(0.37), S(0.35), S(0.33)]) : null
+
+  // their soft shadow on the ball
+  g.save(); g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip(); g.translate(S(0.09), S(0.1)); g.fillStyle = 'rgba(120,80,60,.22)'
+  for (const w of work) { g.fill(w.path); if (w.tip) g.fill(w.tip) } for (const c of curled) g.fill(c.path); if (index) g.fill(index); g.restore()
+
+  skin(back)
+  for (const c of curled) { skin(c.path, keepOff); const a = Math.atan2(c.e[1] - c.b[1], c.e[0] - c.b[0]); crease(c.e[0] - Math.cos(a) * c.w * 0.1, c.e[1] - Math.sin(a) * c.w * 0.1, a + Math.PI, c.w * 0.28) }
+  if (d.change) {
+    const [hx2, hy2] = H(-0.64, 0.46); g.fillStyle = 'rgba(120,80,60,.3)'; g.beginPath(); g.ellipse(hx2, hy2, S(0.17), S(0.2), 0.3, 0, Math.PI * 2); g.fill() // the hole
+    skin(thumb, keepOff); const [tx, ty] = H(-0.92, 0.66); nailAt(g, tx, ty, -Math.PI / 2 - 0.25, S(0.34), lw)
+    skin(index, keepOff); const [ix, iy] = H(-0.86, 0.26); nailAt(g, ix, iy, Math.PI * 0.85, S(0.33), lw)
+    const [kx, ky] = H(-0.58, 0.14); crease(kx, ky, -Math.PI / 2 - 0.6, S(0.11))
   }
-  // index + middle (or the two working fingers)
-  for (const fi of d.fingers) {
-    const [x0, y0] = P(fi.bx, fi.by), [x1, y1] = P(fi.tx, fi.ty), w = fi.w * R, ang = Math.atan2(y1 - y0, x1 - x0)
-    capsule(g, x0, y0, x1, y1, w, SKIN, lw)
-    if (d.knuckle) { // bent: a big knuckle at the top, the nail dug in just below it
-      g.fillStyle = SKIN; g.strokeStyle = INK; g.lineWidth = lw * 2; const [kx, ky] = P(fi.tx, fi.ty - 0.3)
-      g.beginPath(); g.arc(kx, ky, w * 0.62, 0, Math.PI * 2); g.stroke(); g.fill()
-      g.strokeStyle = SKIN_D; g.lineWidth = lw; g.beginPath(); g.arc(kx, ky - w * 0.05, w * 0.3, 0.3, Math.PI - 0.3); g.stroke()
-      nail(g, x1, y1 + w * 0.1, -Math.PI / 2, w, lw)
-      g.strokeStyle = SEAM_D; g.lineWidth = lw; g.beginPath(); g.moveTo(x1 - w * 0.3, y1 + w * 0.42); g.quadraticCurveTo(x1, y1 + w * 0.62, x1 + w * 0.3, y1 + w * 0.42); g.stroke()
+  for (const w of work) {
+    if (w.tip) { // the turned-down fingertip: only a shaded sliver shows past the knuckle, the nail is dug into the leather out of sight
+      g.strokeStyle = INK; g.lineWidth = lw * 2.2; g.stroke(w.tip); g.fillStyle = SKIN_D; g.fill(w.tip)
+
+    }
+    skin(w.path, keepOff)
+    const n = w.pts.length, e = w.pts[n - 1], q = w.pts[n - 2], ang = Math.atan2(e[1] - q[1], e[0] - q[0]), we = w.ws[n - 1]
+    // a highlight down the lit side
+    g.save(); g.clip(w.path); g.strokeStyle = SKIN_L; g.globalAlpha = 0.85; g.lineWidth = we * 0.2
+    const h0 = lerp(w.pts[0], e, 0.3), h1 = lerp(w.pts[0], e, 0.8), ox3 = Math.sin(ang) * we * 0.22, oy3 = -Math.cos(ang) * we * 0.22
+    g.beginPath(); g.moveTo(h0[0] + ox3, h0[1] + oy3); g.lineTo(h1[0] + ox3, h1[1] + oy3); g.stroke(); g.restore()
+    if (w.tip) { // the middle knuckle, sticking up: a shiny round bump with the folds of a bent finger behind it
+      g.fillStyle = SKIN_L; g.globalAlpha = 0.7; g.beginPath(); g.ellipse(e[0] - S(0.05), e[1] + S(0.02), we * 0.16, we * 0.24, ang, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1
+      for (const t of [0.13, 0.2]) crease(e[0] - Math.cos(ang) * S(t + 0.06), e[1] - Math.sin(ang) * S(t + 0.06), ang + Math.PI, we * (0.34 - t))
     } else {
-      // knuckle crease halfway, the nail at the tip
-      const mx = x0 + (x1 - x0) * 0.55, my = y0 + (y1 - y0) * 0.55
-      g.strokeStyle = SKIN_D; g.lineWidth = lw; g.beginPath(); g.arc(mx, my, w * 0.32, ang + Math.PI / 2 - 0.9, ang + Math.PI / 2 + 0.9); g.stroke()
-      nail(g, x1, y1, ang, w, lw)
+      for (const t of [0.5, 0.75]) { const [x, y] = lerp(w.pts[0], e, t); crease(x, y, ang + Math.PI, we * 0.32) }
+      nailAt(g, e[0] - Math.cos(ang) * we * 0.2, e[1] - Math.sin(ang) * we * 0.2, ang, we, lw)
     }
   }
-  // the thumb tip under the ball
-  if (d.thumb) { // from the side of the palm, round under the ball to the tip
-    const [x0, y0] = P(1.0, 0.2), [qx, qy] = P(0.95, d.thumb[1] + 0.05), [x1, y1] = P(d.thumb[0], d.thumb[1]), w = R * 0.32
-    for (const [c, ww] of [[INK, w + lw * 2], [SKIN, w]]) { g.strokeStyle = c; g.lineWidth = ww; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(qx, qy, x1, y1); g.stroke() }
-    nail(g, x1, y1, Math.atan2(y1 - qy, x1 - qx), w, lw)
-  }
+  // knuckle bumps on the back of the hand
+  g.strokeStyle = SKIN_D; g.lineWidth = lw
+  for (let i = 0; i < 4; i++) { const [x, y] = MCP[i], s = i === 3 ? 0.11 : 0.14; g.beginPath(); g.arc(x, y + S(0.17), S(s), Math.PI + 0.5, -0.5); g.stroke() }
+  // a sweatband at the wrist
+  const [b0x, b0y] = H(0.12, 1.9), band = new Path2D(); band.roundRect(-S(0.52), -S(0.17), S(1.04), S(0.34), S(0.1))
+  g.save(); g.translate(b0x, b0y); g.rotate(hr); g.fillStyle = BAND; g.strokeStyle = INK; g.lineWidth = lw * 2.2; g.stroke(band); g.fill(band)
+  g.fillStyle = '#fff'; g.fillRect(-S(0.5), -S(0.02), S(1.0), S(0.07)); g.restore()
   g.restore()
+}
+// a fingernail: a rounded shell just short of the tip, pointing along `ang`
+function nailAt(g, x, y, ang, w, lw) {
+  g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = NAIL; g.strokeStyle = SKIN_D; g.lineWidth = lw * 0.8
+  g.beginPath(); g.roundRect(-w * 0.3, -w * 0.29, w * 0.5, w * 0.58, w * 0.26); g.fill(); g.stroke()
+  g.strokeStyle = '#fff'; g.lineWidth = lw * 0.8; g.beginPath(); g.moveTo(-w * 0.16, -w * 0.14); g.lineTo(w * 0.06, -w * 0.14); g.stroke(); g.restore()
 }

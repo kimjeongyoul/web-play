@@ -1,14 +1,14 @@
 // Mochi Baseball: drawing, feel, cameras, the flow of a match, screens, settings, the portal bridge. The rules live in sim.js.
-import { makeVoxelKid } from './voxel.js?v=815729f'
-import { THREE, makeKid, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=815729f'
-import { buildStadium } from './stadium.js?v=815729f'
-import { K, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, extend, fenceR } from './sim.js?v=815729f'
-import { TEAMS, LEAGUES, MINE, rivalSide, mySide } from './teams.js?v=815729f'
-import { TEXT, LANGS } from './text.js?v=815729f'
-import { audio } from './sound.js?v=815729f'
-import { drawGrip, SPIN, SEAM_AXIS } from './grip.js?v=815729f'
+import { makeVoxelKid } from './voxel.js?v=211d44c'
+import { THREE, makeKid, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=211d44c'
+import { buildStadium } from './stadium.js?v=211d44c'
+import { K, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, extend, fenceR } from './sim.js?v=211d44c'
+import { TEAMS, LEAGUES, MINE, rivalSide, mySide } from './teams.js?v=211d44c'
+import { TEXT, LANGS } from './text.js?v=211d44c'
+import { audio } from './sound.js?v=211d44c'
+import { drawGrip, SPIN, SEAM_AXIS } from './grip.js?v=211d44c'
 
-const BUILD = '815729f'
+const BUILD = '211d44c'
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug'), TURBO = Math.max(1, +Q.get('turbo') || 1) // ?turbo=6: the check tool plays six times faster
 // the kids' look: 'round' (live default) or 'voxel'; ?chars=voxel / ?chars=round overrides it (2026-11-29 the user is choosing)
 const CHARS_DEFAULT = 'round', CHARS = Q.get('chars') === 'voxel' || Q.get('chars') === 'round' ? Q.get('chars') : CHARS_DEFAULT
@@ -387,7 +387,8 @@ function stepFlight(dt) {
   const p = fl.pitch; fl.t += dt
   const u = fl.t / p.T; pitchPos(p, Math.min(u, U_END), bp); ball.set(bp[0], bp[1], bp[2])
   const C = defSet.field.C; C.mx = lerp(C.mx, p.cx, 0.2); C.my = lerp(C.my, p.cy - K.ZY, 0.2)
-  if (fl.t < p.T + 0.02 && Math.random() < 0.7) spark(ball.x, ball.y, ball.z, 0, 0, 0, 0.16, 0.035, 0xffffff, 0)
+  // the tail: from behind my own pitcher it would sit between the eye and the ball, so there it is small and just under the ball (the seams stay readable)
+  if (fl.t < p.T + 0.02 && Math.random() < 0.7) { if (fl.mine) spark(ball.x, ball.y - 0.07, ball.z, 0, 0, 0, 0.1, 0.018, 0xffffff, 0); else spark(ball.x, ball.y, ball.z, 0, 0, 0, 0.16, 0.035, 0xffffff, 0) }
   if (fl.mine) {
     const ai = fl.ai
     if (ai.swing && !fl.swung && fl.t >= p.T - 0.05) { fl.swung = true; offSet.bat.sw = 0; audio.play('whoosh', 0.7) }
@@ -621,7 +622,7 @@ function animate(dt, raw) {
   }
   // ball: bigger when far so it reads, a soft shadow under it
   if (ballG.visible) {
-    ballG.position.copy(ball); const d = ball.distanceTo(camera.position); ballG.scale.setScalar(Math.max(1, Math.min(3.4, d / 8)))
+    ballG.position.copy(ball); const d = ball.distanceTo(camera.position); ballG.scale.setScalar(Math.max(1.3, Math.min(3.4, d / 8))) // never tiny: the seams must read near the plate too
     if (fl && fl.pitch && game.phase === 'flight') spinBall(dt); else if (game.phase !== 'call' || foul) { ballG.rotation.x += dt * 20; ballG.rotation.z += dt * 9 }
     ballShadow.visible = true; ballShadow.position.set(ball.x, 0.025, ball.z); const s = Math.max(0.06, 0.16 - ball.y * 0.004) * ballG.scale.x; ballShadow.scale.set(s, 1, s)
   } else ballShadow.visible = false
@@ -769,11 +770,15 @@ boot()
 
 if (DEBUG) window.__dbg = {
   game, save, platform, audio, cam, stadium, K, TEAMS, kids, mySet, aim, camera, ballG, ball,
-  get M() { return M }, get fl() { return fl }, get pl() { return pl }, get rv() { return rv }, get rvSet() { return rvSet }, get runners() { return runners },
+  pMesh, get M() { return M }, get fl() { return fl }, get pl() { return pl }, get rv() { return rv }, get rvSet() { return rvSet }, get runners() { return runners },
   startRun, endRun, toMap, showTitle, swing, throwPitch, startGauge, stopGauge, aimAt, startPlay, beginHalf, batterUp, setPhase, camMode, fireworks, banner, selectType,
   auto(on = true, skill = 0.7) { game.auto = on; game.skill = skill },
   // put the game into the player's at-bat right now (pictures)
   toBat() { M.half = 1; M.outs = 0; beginHalf() },
   hit(v = 33, a = 28, th = 4, cls = 'perfect') { fl = fl || { pitch: makePitch('fb', 13, 0, K.ZY), e: 0 }; ball.set(0, 0.9, -0.3); startPlay({ v, a, th, cls }, cls) },
   renders: () => renderer.info.render,
+  // one frame by hand while frozen (platform.paused): the spin pictures step the pitch 30 ms at a time
+  pitchAs(ty) { const o = fl.pitch; fl.pitch = makePitch(ty, rv.pit.v, o.cx, o.cy, rv.pit.brk, undefined, rv.pit.hand) }, // force the rival's next pitch (pictures)
+  renderNow() { renderer.render(scene, camera) },
+  step(dt = 0.03) { simulate(dt); animate(dt, dt); renderer.render(scene, camera) },
 }
