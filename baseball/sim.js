@@ -236,19 +236,44 @@ export function starsOf(m) {
 }
 
 // ---------------------------------------------------------------- the player's pitch + a stand-in player (autoplay check, balance runs)
-// m = release error: 0 = let go right on the ring .. 1 = far off. The ball lands in a circle around the target that grows with m.
-export function throwAt(tx, ty, m, ctrl, rnd = Math.random) { const r = (0.03 + m * 0.4) * (1.3 - 0.5 * ctrl) * Math.sqrt(rnd()), a = rnd() * Math.PI * 2; return [tx + Math.cos(a) * r, Math.max(0.15, ty + Math.sin(a) * r)] }
-export const qualityOf = (m) => m < 0.12 ? 1 : Math.max(0, 1 - m * 1.4)
+// The pitch gauge: after aiming, a needle sweeps a bar (u 0..1, back and forth) and the player taps to stop it.
+// gold = half width of the gold middle per pitch type (bar units), green = half width of the green part, the rest is red.
+// sweep = seconds for the needle to cross the bar once, per league; it gets faster by `inning` every inning.
+export const GAUGE = { gold: { fb: 0.075, ch: 0.062, sl: 0.052, cv: 0.045 }, green: 0.24, sweep: [0.95, 0.8, 0.66], inning: 0.06, bonus: { v: 1.03, brk: 1.12 } }
+export const gaugeSweep = (lg, inning) => GAUGE.sweep[Math.max(0, Math.min(2, lg | 0))] * Math.pow(1 - GAUGE.inning, Math.max(0, inning - 1))
+export const needleAt = (t, sweep) => { const x = (t / sweep) % 2; return x < 1 ? x : 2 - x }
+// where the needle stopped -> { cls: 'perfect' | 'good' | 'miss', m: release error 0..1 }
+export function gaugeResult(u, type) {
+  const d = Math.abs(u - 0.5), g = GAUGE.gold[type] || GAUGE.gold.fb
+  if (d <= g) return { cls: 'perfect', m: 0 }
+  if (d <= GAUGE.green) return { cls: 'good', m: 0.08 + 0.3 * (d - g) / (GAUGE.green - g) }
+  return { cls: 'miss', m: 0.5 + 0.5 * Math.min(1, (d - GAUGE.green) / (0.5 - GAUGE.green)) }
+}
+// m = release error: 0 = gold (the ball goes exactly where aimed) .. 1 = far off. A small miss lands in a circle around the target;
+// a big miss (m >= 0.5) either drifts away out of the zone or hangs over the middle (a meatball), half and half.
+export function throwAt(tx, ty, m, ctrl, rnd = Math.random) {
+  if (m <= 0) return [tx, ty]
+  if (m >= 0.5) {
+    if (rnd() < 0.5) return [tx + (0 - tx) * 0.75 + (rnd() - 0.5) * 0.12, Math.max(0.15, ty + (K.ZY - ty) * 0.75 + (rnd() - 0.5) * 0.12)]
+    let a = Math.atan2(ty - K.ZY, tx); if (Math.hypot(tx, ty - K.ZY) < 0.05) a = rnd() * Math.PI * 2
+    a += (rnd() - 0.5) * 1.2; const r = (0.16 + m * 0.3) * (1.3 - 0.5 * ctrl)
+    return [tx + Math.cos(a) * r, Math.max(0.15, ty + Math.sin(a) * r)]
+  }
+  const r = (0.03 + m * 0.4) * (1.3 - 0.5 * ctrl) * Math.sqrt(rnd()), a = rnd() * Math.PI * 2; return [tx + Math.cos(a) * r, Math.max(0.15, ty + Math.sin(a) * r)]
+}
+// how hard the pitch is to hit (aiSwing): gold gets a little extra
+export const qualityOf = (m) => m <= 0 ? 1.25 : m < 0.12 ? 1 : Math.max(0, 1 - m * 1.4)
 const gauss = (rnd) => (rnd() + rnd() + rnd() + rnd() - 2) * 1.73
-// skill 0..1: how well the stand-in plays (1 = a practised player)
-export function botPitch(bat, lastType, strikes, skill, rnd = Math.random) {
+// skill 0..1: how well the stand-in plays (1 = a practised player). u = where it stops the gauge needle (a slower sweep is easier)
+export function botPitch(bat, lastType, strikes, skill, rnd = Math.random, sweep = GAUGE.sweep[0]) {
   let type = TYPES[Math.floor(rnd() * 4)]; if (type === lastType && rnd() < 0.7) type = TYPES[(TYPES.indexOf(type) + 1 + Math.floor(rnd() * 3)) % 4]
   const cold = [], cw = K.ZW / 3, chh = K.ZH / 3
   bat.heat.forEach((h, i) => { if (h < 0) cold.push(i) })
   let c = cold.length && rnd() < 0.5 + skill * 0.4 ? cold[Math.floor(rnd() * cold.length)] : Math.floor(rnd() * 9)
   let tx = -K.ZW / 2 + cw * (c % 3 + 0.5), ty = K.ZY + K.ZH / 2 - chh * (Math.floor(c / 3) + 0.5)
   if (strikes === 2 && rnd() < 0.35) { ty = K.ZY - K.ZH / 2 - 0.1; tx = (rnd() - 0.5) * 0.5 } // waste pitch low
-  return { type, tx, ty, m: Math.min(1, Math.abs(gauss(rnd)) * (0.45 - skill * 0.27)) }
+  const err = gauss(rnd) * (0.11 - skill * 0.07) * (GAUGE.sweep[0] / sweep) * (rnd() < 0.08 ? 3 : 1) // now and then a sloppy tap
+  return { type, tx, ty, u: Math.max(0, Math.min(1, 0.5 + err)) }
 }
 // -> null (take) or the timing error e (s)
 export function botSwing(pitch, strikes, skill, rnd = Math.random) {

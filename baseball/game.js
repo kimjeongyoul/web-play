@@ -1,12 +1,12 @@
 // Mochi Baseball: drawing, feel, cameras, the flow of a match, screens, settings, the portal bridge. The rules live in sim.js.
-import { THREE, makeKid, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=7a490bf'
-import { buildStadium } from './stadium.js?v=7a490bf'
-import { K, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, botSwing, extend, fenceR } from './sim.js?v=7a490bf'
-import { TEAMS, LEAGUES, MINE, rivalSide, mySide } from './teams.js?v=7a490bf'
-import { TEXT, LANGS } from './text.js?v=7a490bf'
-import { audio } from './sound.js?v=7a490bf'
+import { THREE, makeKid, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=642f00c'
+import { buildStadium } from './stadium.js?v=642f00c'
+import { K, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, extend, fenceR } from './sim.js?v=642f00c'
+import { TEAMS, LEAGUES, MINE, rivalSide, mySide } from './teams.js?v=642f00c'
+import { TEXT, LANGS } from './text.js?v=642f00c'
+import { audio } from './sound.js?v=642f00c'
 
-const BUILD = '7a490bf'
+const BUILD = '642f00c'
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug'), TURBO = Math.max(1, +Q.get('turbo') || 1) // ?turbo=6: the check tool plays six times faster
 const $ = (id) => document.getElementById(id)
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a)
@@ -130,6 +130,8 @@ const retIn = new THREE.Mesh(RINGG, zMat(0xffffff, 0.95)); retIn.scale.setScalar
 const retDot = new THREE.Mesh(new THREE.CircleGeometry(0.02, 16), zMat(0xff4a6a, 1)); retDot.renderOrder = 8
 const retOut = new THREE.Mesh(RINGG, zMat(0xffe14a, 0.9)); retOut.renderOrder = 7
 reticle.add(retIn, retDot, retOut)
+const landMark = new THREE.Group(); landMark.visible = false; scene.add(landMark) // where my pitch really goes
+const landRing = new THREE.Mesh(RINGG, zMat(0xffd84a, 1)); landRing.scale.setScalar(0.06); landRing.renderOrder = 8; landMark.add(landRing, new THREE.Mesh(new THREE.CircleGeometry(0.03, 16), zMat(0xffffff, 0.9)))
 const impact = new THREE.Mesh(RINGG, zMat(0xffffff, 0)); impact.renderOrder = 9; scene.add(impact); let impactT = 9
 
 // sparks: one pool for dust, bat sparks, the ball's tail, confetti and fireworks
@@ -220,11 +222,11 @@ function selectType(ty) { aim.type = ty; save.type = ty; $('pitches').querySelec
 // ---------------------------------------------------------------- a match
 const aim = { on: false, x: 0, y: K.ZY, t: 0, type: 'fb', last: '', rep: 0 }
 let fl = null, pl = null, runners = [], foul = null
-const PITCH_UI = { up: 1, aim: 1, mywind: 1, flight: 1, call: 1 }
+const PITCH_UI = { up: 1, aim: 1, flight: 1, call: 1 }
 function setPhase(p) {
   game.phase = p; game.pt = 0; game.skip = false
   const mine = !!M && M.half === 0 && !!PITCH_UI[p] // the pitch buttons and the hot/cold key only while the player is on the mound
-  $('pitches').classList.toggle('hide', !mine); $('legend').classList.toggle('hide', !mine); $('who').classList.toggle('hide', p === 'intro' || p === 'end')
+  $('pitches').classList.toggle('hide', !mine); $('gauge').classList.toggle('hide', p !== 'gauge' && p !== 'mywind'); $('legend').classList.toggle('hide', !mine); $('who').classList.toggle('hide', p === 'intro' || p === 'end')
 }
 const faceTo = (k, x, z) => { const dx = x - k.root.position.x, dz = z - k.root.position.z; if (dx * dx + dz * dz > 0.0004) k.root.rotation.y = Math.atan2(dx, dz) }
 
@@ -234,7 +236,7 @@ function startRun(idx = save.sel) {
   rv = rivalSide(idx); rvSet = makeSet(rv.look, rv); M = newMatch(rv, me)
   stadium.setTheme(rv.theme, rv.look)
   hideAll(); $('hud').classList.remove('hide'); setupHud(); updateHud(); hint('')
-  game.state = 'run'; game.freeMore = true; game.np = [0, 0]; game.no = [0, 0]; game.prevOuts = 0; game.t0 = game.time; aim.last = ''; aim.rep = 0; timers.length = 0; fl = pl = foul = null
+  game.state = 'run'; game.freeMore = true; game.np = [0, 0]; game.no = [0, 0]; game.gs = { perfect: 0, good: 0, miss: 0 }; game.prevOuts = 0; game.t0 = game.time; aim.last = ''; aim.rep = 0; timers.length = 0; fl = pl = foul = null
   setSides(); camMode('intro'); setPhase('intro')
   card(`${MINE.abbr}  ${t('vs')}  ${rv.abbr}`, teamName(idx)); audio.play('intro'); stadium.cheer = 0.6
   audio.unlock(); applyVolume(); last = performance.now()
@@ -267,7 +269,7 @@ function batterIn() {
   setVariant(k, b.v, b.no); k.root.visible = true; k.root.position.set(-1.12, 0, 0.05); k.root.rotation.y = Math.PI / 2; k.job = 'bat'; k.sw = -1; setMood(k, 'focus')
   runners = []; for (const r of offSet.run) r.root.visible = false
   M.bases.forEach((rb, i) => { if (rb) addRunner(rb, i + 1) })
-  resetField(); ballG.visible = false; ballShadow.visible = false; ring.visible = false; reticle.visible = false
+  resetField(); ballG.visible = false; ballShadow.visible = false; ring.visible = false; reticle.visible = false; landMark.visible = false
   if (M.half === 0) b.heat.forEach((h, i) => { heat[i].material.color.set(h > 0 ? 0xff4a3a : h < 0 ? 0x3a9bff : 0xffffff); heat[i].material.opacity = h ? 0.6 : 0.08 })
   $('who').textContent = t('batter', { n: b.i + 1 })
   ump.call = 0; aim.on = false
@@ -301,30 +303,53 @@ function applyMoves(moves) {
 }
 
 // ---- the player pitches
+const AIM_LIFT = 64
 function aimAt(clientX, clientY, touch) {
+  if (touch) clientY -= AIM_LIFT // the marker sits above the finger, so the finger never hides where it aims
   const v = new THREE.Vector3(clientX / innerWidth * 2 - 1, -(clientY / innerHeight) * 2 + 1, 0.5).unproject(camera).sub(camera.position), s = -camera.position.z / v.z
   aim.x = Math.max(-K.ZW / 2 - 0.3, Math.min(K.ZW / 2 + 0.3, camera.position.x + v.x * s))
-  aim.y = Math.max(K.ZY - K.ZH / 2 - 0.3, Math.min(K.ZY + K.ZH / 2 + 0.3, camera.position.y + v.y * s + (touch ? 0.14 : 0)))
+  aim.y = Math.max(K.ZY - K.ZH / 2 - 0.3, Math.min(K.ZY + K.ZH / 2 + 0.3, camera.position.y + v.y * s))
 }
-const ringScale = () => 2 - 1.6 * ((aim.t / PITCH[aim.type].per) % 1)
 function stepAim(dt) {
-  if (game.auto) { if (game.pt > 0.25) { const p = botPitch(batterOf(M), aim.last, M.strikes, game.skill); aim.type = p.type; throwPitch(p.tx, p.ty, p.m) } return }
-  reticle.visible = aim.on
-  if (!aim.on) return
-  aim.t += dt; const s = ringScale(), good = Math.abs(s - 1) < 0.075
-  reticle.position.set(aim.x, aim.y, -0.02); retOut.scale.setScalar(0.085 * s); retOut.material.color.set(good ? 0x7dff8a : 0xffe14a); retIn.material.color.set(good ? 0x7dff8a : 0xffffff)
-  if (good && !aim.ticked) { aim.ticked = true; audio.play('tick') } else if (!good) aim.ticked = false
+  if (game.auto) { if (game.pt > 0.25) { const p = botPitch(batterOf(M), aim.last, M.strikes, game.skill, Math.random, gaugeSweep(rv.lg, M.inning)); aim.type = p.type; aim.x = p.tx; aim.y = p.ty; aim.botU = p.u; startGauge() } return }
+  reticle.visible = aim.on; landMark.visible = false
+  if (aim.on) { aim.t += dt; reticle.position.set(aim.x, aim.y, -0.02); retOut.scale.setScalar(0.11); retOut.material.color.set(0xffe14a); retIn.material.color.set(0xffffff) }
 }
-function throwPitch(tx, ty, m) {
-  const b = batterOf(M); aim.on = false; reticle.visible = false; hint('')
+// let go of the aim -> the needle sweeps the bar until a tap stops it (or it stops by itself after a while)
+function startGauge() {
+  aim.on = false; aim.g = { t: 0, sweep: gaugeSweep(rv.lg, M.inning), u: 0, prev: 0 }
+  reticle.visible = true; reticle.position.set(aim.x, aim.y, -0.02); retOut.scale.setScalar(0.11)
+  const g = GAUGE.gold[aim.type]; $('gaugeGold').style.left = (50 - g * 100) + '%'; $('gaugeGold').style.width = (g * 200) + '%'
+  $('gaugeGreen').style.left = (50 - GAUGE.green * 100) + '%'; $('gaugeGreen').style.width = (GAUGE.green * 200) + '%'
+  $('gauge').className = 'gauge'; $('needle').style.left = '0%'
+  setPhase('gauge'); hint(save.tutPitch < 2 ? 'hintGauge' : '')
+  const P = defSet.field.P; P.w = -1
+}
+function stepGauge(dt) {
+  const g = aim.g; g.t += dt; g.prev = g.u; g.u = needleAt(g.t, g.sweep); $('needle').style.left = (g.u * 100) + '%'
+  if (game.auto && aim.botU !== undefined && g.t > 0.15 && (g.prev - aim.botU) * (g.u - aim.botU) <= 0) return stopGauge(aim.botU)
+  if (g.t > g.sweep * 4) stopGauge(g.u) // nobody tapped
+}
+function stopGauge(u = aim.g.u) {
+  if (game.phase !== 'gauge') return
+  aim.botU = undefined; $('needle').style.left = (u * 100) + '%'
+  const r = gaugeResult(u, aim.type); $('gauge').className = 'gauge ' + r.cls
+  if (game.gs) game.gs[r.cls]++
+  throwPitch(aim.x, aim.y, r)
+}
+function throwPitch(tx, ty, r) {
+  if (typeof r === 'number') r = { cls: r <= 0 ? 'perfect' : r < 0.5 ? 'good' : 'miss', m: r } // old callers (__dbg)
+  const b = batterOf(M), gold = r.cls === 'perfect'; aim.on = false; hint(''); reticle.visible = false; landMark.visible = false
   aim.rep = aim.type === aim.last ? aim.rep + 1 : 0; aim.last = aim.type
-  const [cx, cy] = throwAt(tx, ty, m, MINE.pit.ctrl), p = makePitch(aim.type, MINE.pit.v * rnd(0.98, 1.03), cx, cy, MINE.pit.brk, 0.2), q = qualityOf(m)
-  fl = { pitch: p, t: 0, mine: true, ai: aiSwing(b, p, q, aim.rep, M.strikes), q, done: false, tx, ty }
-  if (q >= 1) { audio.play('lock'); banner(t('perfect'), 'good', '', 0.6); if (save.tutPitch < 9) { save.tutPitch++; writeSave() } }
+  const [cx, cy] = throwAt(tx, ty, r.m, MINE.pit.ctrl), p = makePitch(aim.type, MINE.pit.v * rnd(0.98, 1.03) * (gold ? GAUGE.bonus.v : 1), cx, cy, MINE.pit.brk * (gold ? GAUGE.bonus.brk : 1), 0.2), q = qualityOf(r.m)
+  fl = { pitch: p, t: 0, mine: true, ai: aiSwing(b, p, q, aim.rep, M.strikes), q, done: false, tx, ty, cls: r.cls, gold }
+  landMark.position.set(cx, cy, -0.015); landRing.material.color.set(gold ? 0xffd84a : r.cls === 'good' ? 0x7dff8a : 0xff5a5a)
+  banner(t(gold ? 'perfect' : r.cls === 'good' ? 'good' : 'miss'), (gold ? 'good' : r.cls === 'good' ? 'cool' : 'bad') + ' gw', '', 0.7) // under the gauge, away from the thumb
+  if (gold) { audio.play('lock'); if (save.tutPitch < 9) { save.tutPitch++; writeSave() } }
   // wind-up: a short cut to my pitcher throwing, then back behind the ball
   const P = defSet.field.P; P.root.visible = true; P.w = 0.3; setMood(P, 'focus'); camMode('mound'); audio.play('whoosh', 0.5); game.np[0]++; setPhase('mywind')
 }
-function myRelease() { defSet.field.P.root.visible = false; camMode('pov'); audio.play('throw'); ballG.visible = true; setPhase('flight') }
+function myRelease() { defSet.field.P.root.visible = false; reticle.visible = true; landMark.visible = true; camMode('pov'); audio.play('throw'); ballG.visible = true; setPhase('flight') }
 // ---- the rival pitches
 function startWindup() { fl = { pitch: aiPitch(rv.pit, M.balls, M.strikes), t: 0, mine: false, swung: false, done: false }; defSet.field.P.w = 0; setPhase('windup'); if (save.tutBat < 3) hint('hintBat') }
 function release() {
@@ -365,7 +390,7 @@ function stepFlight(dt) {
     }
   }
   if (u >= U_END) { // in the mitt
-    ring.visible = false; C.pop = 1; audio.play('pop', fl.swung ? 1 : 0.85); burst(ball.x, ball.y, ball.z, 6, [0xffffff, 0xf0e0c0], 1.5, 0.5, 0.035, 0.3, 3); ballG.visible = false
+    ring.visible = false; C.pop = fl.gold && !fl.swung ? 1.6 : 1; audio.play('pop', fl.swung ? 1 : 0.85); if (fl.gold && !fl.swung) { flash(); burst(ball.x, ball.y, ball.z, 14, [0xffd84a, 0xffffff], 2.4, 0.8, 0.04, 0.4, 3); game.shake = 0.05 } burst(ball.x, ball.y, ball.z, 6, [0xffffff, 0xf0e0c0], 1.5, 0.5, 0.035, 0.3, 3); ballG.visible = false
     const strike = fl.swung || inZone(p.cx, p.cy)
     callPitch(strike ? 'strike' : 'ball', fl.swung)
   }
@@ -396,7 +421,7 @@ function callPitch(what, swung) {
 }
 function runsBanner(n) { updateHud(M.half); stadium.cheer = Math.max(stadium.cheer, M.half ? 0.9 : 0.3); if (M.half === 1) audio.play('cheer', 0.8) }
 function afterCall() {
-  foul = null; ballG.visible = false
+  foul = null; ballG.visible = false; landMark.visible = false
   if (game.callRes) return endPA()
   offSet.bat.sw = -1
   if (M.half === 1) startWindup(); else { setPhase('aim'); if (save.tutPitch < 2) hint('hintPitch') }
@@ -417,7 +442,7 @@ function startPlay(L, cls) {
   applyMoves(res.moves)
   // contact: stop, flash, shake, sparks, the crack
   const big = cls === 'perfect' || play.kind === 'hr'
-  ring.visible = false; reticle.visible = false; hint('')
+  ring.visible = false; reticle.visible = false; landMark.visible = false; hint('')
   if (game.turbo === 1 && !game.auto) { game.hitstop = big ? 0.1 : cls === 'good' ? 0.06 : 0.03; if (big) { game.slow = 0.3; game.slowT = 0.5 } }
   game.shake = big ? 0.16 : cls === 'good' ? 0.08 : 0.035; if (big) flash(); buzz(big ? 90 : 30)
   audio.play(big ? 'crackBig' : 'crack', cls === 'weak' ? 0.6 : 1, cls === 'weak' ? 0.8 : 1)
@@ -489,7 +514,7 @@ function endPA() {
   batterUp()
 }
 function endMatch() {
-  setPhase('end'); hint(''); $('speed').classList.remove('on'); updateHud(); hideCard(); ring.visible = false; reticle.visible = false; ballG.visible = false; ballShadow.visible = false
+  setPhase('end'); hint(''); $('speed').classList.remove('on'); updateHud(); hideCard(); ring.visible = false; reticle.visible = false; landMark.visible = false; ballG.visible = false; ballShadow.visible = false
   for (const s of [mySet, rvSet]) for (const k of s.all) k.root.visible = false
   ump.root.visible = false; for (const h of heat) h.visible = false
   const win = M.result === 'win', show = [mySet.bat, ...mySet.run.slice(0, 3)]
@@ -529,6 +554,7 @@ function simulate(dt) {
     case 'half': if (game.pt > 1.5 || (skip && game.pt > 0.3)) { hideCard(); setPhase('up') } break
     case 'up': if (game.pt > 0.45) { if (M.half === 1) startWindup(); else { setPhase('aim'); if (save.tutPitch < 2) hint('hintPitch') } } break
     case 'aim': stepAim(dt); break
+    case 'gauge': stepGauge(dt); break
     case 'mywind': defSet.field.P.w = 0.3 + game.pt / 0.3 * 0.42; if (game.pt >= 0.3) myRelease(); break
     case 'windup': defSet.field.P.w = game.pt / 0.78 * 0.7; if (game.pt >= 0.78) release(); break
     case 'flight': stepFlight(dt); break
@@ -564,7 +590,7 @@ function animate(dt, raw) {
     ballShadow.visible = true; ballShadow.position.set(ball.x, 0.025, ball.z); const s = Math.max(0.06, 0.16 - ball.y * 0.004) * ballG.scale.x; ballShadow.scale.set(s, 1, s)
   } else ballShadow.visible = false
   impactT += raw; if (impactT < 0.3) { impact.visible = true; impact.scale.setScalar(0.1 + impactT * 5); impact.material.opacity = 0.9 * (1 - impactT / 0.3); impact.lookAt(camera.position) } else impact.visible = false
-  zone.visible = game.state === 'run' && (game.phase === 'up' || game.phase === 'aim' || game.phase === 'windup' || game.phase === 'flight' || game.phase === 'call' || game.phase === 'half')
+  zone.visible = game.state === 'run' && (game.phase === 'up' || game.phase === 'aim' || game.phase === 'gauge' || game.phase === 'windup' || game.phase === 'flight' || game.phase === 'call' || game.phase === 'half')
   if (ring.visible) ring.lookAt(camera.position.x, ring.position.y, camera.position.z)
   if (game.slowT > 0) { game.slowT -= raw; if (game.slowT <= 0) game.slow = 1 }
   game.shake *= Math.exp(-9 * raw)
@@ -576,17 +602,18 @@ const view = $('view')
 view.addEventListener('pointerdown', (e) => {
   audio.unlock(); if (game.state !== 'run' || game.auto) return
   if (game.phase === 'flight' && fl && !fl.mine) swing()
+  else if (game.phase === 'gauge') { if (aim.g.t > 0.12) stopGauge() }
   else if (game.phase === 'aim') { aim.on = true; aim.t = 0; aim.id = e.pointerId; aimAt(e.clientX, e.clientY, e.pointerType === 'touch'); try { view.setPointerCapture(e.pointerId) } catch {} }
   else if (game.phase !== 'windup' && game.phase !== 'play' && game.phase !== 'up') game.skip = true
   else if (game.phase === 'play' && pl && pl.t > 1.2) { pl.t = Math.max(pl.t, Math.max(pl.play.tEnd, pl.tB + 0.25) - 0.05); for (const r of runners) if (!r.out) r.s = Math.max(r.s, r.to - 0.05) }
 })
 view.addEventListener('pointermove', (e) => { if (aim.on && game.phase === 'aim' && e.pointerId === aim.id) aimAt(e.clientX, e.clientY, e.pointerType === 'touch') })
-const letGo = (e) => { if (!aim.on || game.phase !== 'aim' || game.state !== 'run' || e.pointerId !== aim.id) return; const m = Math.min(1, Math.abs(ringScale() - 1) / 0.6); throwPitch(aim.x, aim.y, aim.t < 0.08 ? 1 : m) }
+const letGo = (e) => { if (!aim.on || game.phase !== 'aim' || game.state !== 'run' || e.pointerId !== aim.id) return; startGauge() }
 view.addEventListener('pointerup', letGo); view.addEventListener('pointercancel', () => { aim.on = false })
 $('pitches').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.unlock(); audio.play('click'); selectType(b.dataset.type); writeSave() } })
 addEventListener('keydown', (e) => {
   if (game.state !== 'run') { if (e.code === 'Escape' && game.state === 'pause') resumeRun(); return }
-  if (e.code === 'Space') { e.preventDefault(); if (game.phase === 'flight') swing(); else game.skip = true }
+  if (e.code === 'Space') { e.preventDefault(); if (game.phase === 'flight') swing(); else if (game.phase === 'gauge') stopGauge(); else game.skip = true }
   else if (e.code === 'Escape' || e.code === 'KeyP') pauseRun()
   else if (/^Digit[1-4]$/.test(e.code)) selectType(TYPES[+e.code.slice(5) - 1])
 })
@@ -706,7 +733,7 @@ boot()
 if (DEBUG) window.__dbg = {
   game, save, platform, audio, cam, stadium, K, TEAMS, kids, mySet, aim,
   get M() { return M }, get fl() { return fl }, get pl() { return pl }, get rv() { return rv }, get rvSet() { return rvSet }, get runners() { return runners },
-  startRun, endRun, toMap, showTitle, swing, throwPitch, startPlay, beginHalf, batterUp, setPhase, camMode, fireworks, banner, selectType,
+  startRun, endRun, toMap, showTitle, swing, throwPitch, startGauge, stopGauge, aimAt, startPlay, beginHalf, batterUp, setPhase, camMode, fireworks, banner, selectType,
   auto(on = true, skill = 0.7) { game.auto = on; game.skill = skill },
   // put the game into the player's at-bat right now (pictures)
   toBat() { M.half = 1; M.outs = 0; beginHalf() },
