@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="build" content="c6cfe07">
+<meta name="build" content="0316040">
 <title>Bonk Golf</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=c6cfe07">
-<link rel="modulepreload" href="vendor/three.module.min.js?v=c6cfe07">
-<link rel="modulepreload" href="game.js?v=c6cfe07">
-<link rel="modulepreload" href="course.js?v=c6cfe07">
-<link rel="modulepreload" href="holes.js?v=c6cfe07">
-<link rel="modulepreload" href="text.js?v=c6cfe07">
-<link rel="modulepreload" href="sound.js?v=c6cfe07">
+<link rel="stylesheet" href="style.css?v=0316040">
+<link rel="modulepreload" href="vendor/three.module.min.js?v=0316040">
+<link rel="modulepreload" href="game.js?v=0316040">
+<link rel="modulepreload" href="course.js?v=0316040">
+<link rel="modulepreload" href="holes.js?v=0316040">
+<link rel="modulepreload" href="text.js?v=0316040">
+<link rel="modulepreload" href="sound.js?v=0316040">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -43,6 +43,7 @@
 
 <section id="title" class="screen clear hide">
   <div class="mapTop"><div class="logo">BONK<br><span>GOLF</span></div><div class="starBox"><i class="starIco"></i><b id="starTotal">0</b></div></div>
+  <div id="rTabs"></div>
   <div id="mapScroll"><div id="regions"></div></div>
   <div class="mapBar"><button class="go" id="playBtn"></button></div>
   <button class="round" id="setBtn" aria-label="Settings"><span class="ico-gear"></span></button>
@@ -79,7 +80,7 @@
 <script>
 (function () {
   var started = false
-  function go() { if (started) return; started = true; var s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=c6cfe07'; document.body.appendChild(s) }
+  function go() { if (started) return; started = true; var s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=0316040'; document.body.appendChild(s) }
   // The portal bridge is only loaded inside a portal (an iframe) or with ?bridge: a plain web address never reaches Playgama.
   var want = /[?&]bridge/.test(location.search) || (window.self !== window.top && !/[?&]nobridge/.test(location.search))
   if (!want) { window.__noBridge = true; go(); return }

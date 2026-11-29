@@ -130,6 +130,17 @@ body:has(#pause:not(.hide)) #holeCard, body:has(#panel:not(.hide)) #holeCard { v
 #title { justify-content: flex-start; gap: 0; padding: calc(8px + var(--sat)) 0 0; }
 #title .logo { margin: 0; font-size: clamp(30px, 8vmin, 54px); }
 .mapTop { width: 100%; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 2px 64px 6px; flex: none; }
+/* region tabs: four buttons under the logo, the current one raised and lit */
+#rTabs { width: 100%; max-width: 548px; display: flex; gap: 8px; padding: 6px 14px 8px 20px; flex: none; }
+.rTab { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center; padding: 5px 4px 5px 10px; border: 3px solid var(--ink); border-radius: 14px; background: linear-gradient(170deg, var(--a), var(--b)); box-shadow: 0 3px 0 var(--ink); color: #fff; }
+.rTab b { position: absolute; left: -7px; top: -7px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); color: var(--ink); border: 2.5px solid var(--ink); font-size: .95em; }
+.rTab small { max-width: 100%; font-size: .74em; line-height: 1.1; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rTab em { max-width: 100%; overflow: hidden; font-style: normal; font-size: .68em; line-height: 1.1; white-space: nowrap; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
+.rTab em .lockIco { background-color: transparent; margin-right: 2px; filter: invert(1); }
+.rTab.lock { filter: saturate(.35) brightness(.8); }
+.rTab.cur { transform: translateY(-2px); box-shadow: 0 5px 0 var(--ink), 0 0 0 3px var(--sun); }
+.rTab.cur b { background: var(--sun); }
+.rTab:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .starBox { display: flex; align-items: center; gap: 6px; background: var(--paper); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); padding: 4px 14px; font-size: 1.35em; }
 .starIco { display: inline-block; width: 1em; height: 1em; background: var(--sun); clip-path: polygon(50% 0, 62% 35%, 100% 37%, 70% 60%, 80% 98%, 50% 76%, 20% 98%, 30% 60%, 0 37%, 38% 35%); vertical-align: -0.12em; }
 .lockIco { display: inline-block; width: .8em; height: .95em; position: relative; vertical-align: -0.1em; background: linear-gradient(var(--ink), var(--ink)) bottom / 100% 58% no-repeat; }
@@ -207,6 +218,9 @@ body:has(#pause:not(.hide)) #holeCard, body:has(#panel:not(.hide)) #holeCard { v
   #title { flex-direction: column; flex-wrap: nowrap; padding: 4px 0 0; }
   #title .logo { width: auto; font-size: clamp(24px, 8vh, 36px); line-height: .9; }
   .mapTop { padding: 0 64px 2px; }
+  #rTabs { max-width: 640px; padding-bottom: 4px; }
+  .rTab { padding: 2px 6px 3px; }
+  .rTab b { width: 20px; height: 20px; }
   #mapScroll { padding-bottom: 76px; }
   .path { padding-bottom: 40%; }
   .node b { width: 42px; height: 42px; font-size: 1.1em; border-width: 3px; box-shadow: 0 3px 0 var(--ink); }

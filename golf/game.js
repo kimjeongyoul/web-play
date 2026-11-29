@@ -1,9 +1,9 @@
 // Bonk Golf: nine silly holes, one drag. Pull back = power + aim, let go = BONK.
-import * as THREE from './vendor/three.module.min.js?v=c6cfe07'
-import { TEXT, LANGUAGES } from './text.js?v=c6cfe07'
-import { HOLES, THEMES } from './holes.js?v=c6cfe07'
-import { audio } from './sound.js?v=c6cfe07'
-import { makeCourse, stepBall, preview, launch, CLUBS, ORDER, SURF, R, WATER_Y, CUP_R, moverX, MOVER_H, ellD } from './course.js?v=c6cfe07'
+import * as THREE from './vendor/three.module.min.js?v=0316040'
+import { TEXT, LANGUAGES } from './text.js?v=0316040'
+import { HOLES, THEMES } from './holes.js?v=0316040'
+import { audio } from './sound.js?v=0316040'
+import { makeCourse, stepBall, preview, launch, CLUBS, ORDER, SURF, R, WATER_Y, CUP_R, moverX, MOVER_H, ellD } from './course.js?v=0316040'
 
 const Q = new URLSearchParams(location.search)
 const BUILD = '2026-11-28'
@@ -974,7 +974,7 @@ function setCourse(c) { game.course = c; game.single = false; game.first = COURS
 // one hole from the map
 function startHole(i) {
   if (!holeOpen(i)) { audio.play('aw'); toast(t('locked')); return }
-  game.course = regionOf(i).id; game.single = true; game.first = i; game.last = i + 1
+  game.course = regionOf(i).id; game.lastPlayed = i; game.single = true; game.first = i; game.last = i + 1
   audio.unlock(); audio.music(true)
   game.state = 'run'; game.time = 0; game.scores = []; game.freeMull = true
   hideAll(); $('hud').classList.remove('hide'); platform.message('gameplay_started'); platform.track('hole_start', { hole: i + 1 })
@@ -1061,6 +1061,10 @@ function showTitleText() {
     html += '</div></div>'
   }
   $('regions').innerHTML = html
+  // region tabs: one per region, the one being played (or the next hole's) lit; a locked one shows the stars it needs
+  const cur = regionOf(game.lastPlayed ?? (next >= 0 ? next : 0)).id
+  $('rTabs').innerHTML = REGIONS.map((r, k) => { const open = regionOpen(r), [got] = starSplit(save.stars.slice(r.from, r.to))
+    return `<button class="rTab${open ? '' : ' lock'}${r.id === cur ? ' cur' : ''}" data-r="${k}" style="--a:${r.bg[0]};--b:${r.bg[1]}"><b>${k + 1}</b><small>${t('rt_' + r.id)}</small><em>${open ? `<i class="starIco"></i>${got}/${(r.to - r.from) * 3}` : `<i class="lockIco"></i><i class="starIco"></i>${r.need}`}</em></button>` }).join('')
   const nx = $('regions').querySelector('.node.next'); if (nx) requestAnimationFrame(() => { const sc = $('mapScroll'); sc.scrollTop = Math.max(0, nx.offsetTop + nx.closest('.region').offsetTop - sc.clientHeight * 0.45) })
 }
 // full rounds: each open region's nine, and 18 once the back nine is open
@@ -1140,6 +1144,8 @@ function renderPause() {
   volumeSliders(host); langRow(host, renderPause)
 }
 $('playBtn').addEventListener('click', () => { audio.unlock(); audio.play('click'); showRounds() })
+$('rTabs').addEventListener('click', (e) => { const b = e.target.closest('.rTab'); if (!b) return; audio.unlock(); audio.play('click')
+  const reg = $('regions').children[Number(b.dataset.r)], sc = $('mapScroll'); if (reg) sc.scrollTo({ top: reg.offsetTop - 6, behavior: 'smooth' }) })
 $('regions').addEventListener('click', (e) => { const b = e.target.closest('.node'); if (b) { audio.unlock(); startHole(Number(b.dataset.h)) } })
 $('retryBtn').addEventListener('click', retryHole)
 $('mapBtn').addEventListener('click', () => { audio.play('click'); toMap() })
