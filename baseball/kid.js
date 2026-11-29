@@ -1,6 +1,6 @@
 // Mochi Baseball: the kids. Round chibi players about 2.5 heads tall, toon shading (three light steps) + a dark outline shell + a rim light.
 // A kid faces +z in its own space (its left hand is +x). Everything is built from a few shared shapes; a team only brings colours.
-import * as THREE from './vendor/three.module.min.js?v=642f00c'
+import * as THREE from './vendor/three.module.min.js?v=94b2675'
 export { THREE }
 const TOON_STEPS = new THREE.DataTexture(new Uint8Array([165, 218, 255]), 3, 1, THREE.RedFormat)
 TOON_STEPS.minFilter = TOON_STEPS.magFilter = THREE.NearestFilter; TOON_STEPS.needsUpdate = true
@@ -33,7 +33,7 @@ const DARK = basic(0x2a1e30), WHITE_B = basic(0xffffff), PINK = basic(0xff8f9a, 
 const IRISES = [0x5b3f8c, 0x2f7fd0, 0x3f9c5a, 0x9c5a2f].map((c) => basic(c))
 const WOOD = toon(0xe7b46a), LEATHER = toon(0xa5612f), SHOE = toon(0x333a4d), WHITE_T = toon(0xffffff), GEAR = toon(0x39425a)
 const numTex = {}
-function numberTexture(n, color) {
+export function numberTexture(n, color) {
   const key = n + ':' + color; if (numTex[key]) return numTex[key]
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; const g = cv.getContext('2d')
   g.font = '900 84px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
@@ -143,6 +143,7 @@ function extras(k, head, cap, M) {
 }
 // one kid body shows any of the nine: skin, hair colour and style, eye colour, back number
 export function setVariant(k, v, no) {
+  if (k.setVariant) return k.setVariant(v, no) // voxel kids bring their own
   const s = SKINS[v % 4], h = HAIRS[(v >> 2) % 6], style = (v >> 5) % 4
   for (const m of k.skin) m.material = s
   for (const m of k.hair) m.material = h
