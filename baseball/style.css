@@ -49,15 +49,22 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; padding: 0 }
 .speed.on { opacity: 1; transform: none }
 .hint { position: absolute; left: 50%; bottom: calc(118px + var(--sab)); transform: translateX(-50%); background: #2b2438; border: 2px solid #fff; border-radius: 16px; padding: 8px 14px; font-size: 15px; text-align: center; width: max-content; max-width: calc(100vw - 24px); animation: bob 1s ease-in-out infinite alternate }
 @keyframes bob { to { transform: translateX(-50%) translateY(-5px) } }
-.pitches { position: absolute; left: 8px; right: 8px; bottom: calc(12px + var(--sab)); display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; pointer-events: auto }
-.pitches button { height: 62px; border-radius: 16px; background: #fff; color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; overflow: hidden }
-.pitches button i { width: 30px; height: 18px; display: block; position: relative }
-.pitches button i::before { content: ''; position: absolute; left: 0; right: 6px; top: 8px; height: 0; border-top: 4px solid var(--ink); border-radius: 4px }
-.pitches button i::after { content: ''; position: absolute; right: 0; top: 4px; width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 3px solid var(--pink) }
-.pitches button.cv i::before { border-radius: 50%; height: 12px; top: 0; border-top-color: var(--ink); border-right: 4px solid var(--ink); right: 8px } .pitches button.cv i::after { top: 9px }
-.pitches button.sl i::before { transform: rotate(14deg); transform-origin: left } .pitches button.sl i::after { top: 9px }
+.pitches { position: absolute; left: 8px; right: 8px; bottom: calc(10px + var(--sab)); display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; pointer-events: auto } /* 8 pitches: two rows of four */
+.pitches button { --c: var(--pink); height: 50px; border-radius: 14px; background: #fff; color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink), inset 0 -6px 0 var(--c); font-size: 13px; line-height: 1; white-space: nowrap; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; overflow: hidden; padding: 0 2px 4px }
+.pitches button i { width: 30px; height: 20px; display: block; position: relative; flex: none; transform: scale(.75); transform-origin: 50% 0; margin-bottom: -1px } /* the drawn ball path reaches 25px down: scaled it stays inside */
+.pitches button i::before { content: ''; position: absolute; left: 0; right: 6px; top: 7px; height: 0; border-top: 4px solid var(--ink); border-radius: 4px }
+.pitches button i::after { content: ''; position: absolute; right: 0; top: 3px; width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 3px solid var(--c) }
+.pitches button.fb { --c: #ff5b4a } .pitches button.cv { --c: #8a5cf0 } .pitches button.sl { --c: #3b8cff } .pitches button.ch { --c: #2fbf6a }
+.pitches button.si { --c: #ff9a2a } .pitches button.ct { --c: #19b3c4 } .pitches button.fk { --c: #e8438f } .pitches button.kn { --c: #c9a227 }
+.pitches button.cv i::before { border-radius: 50%; height: 12px; top: 0; border-top-color: var(--ink); border-right: 4px solid var(--ink); right: 8px } .pitches button.cv i::after { top: 8px }
+.pitches button.sl i::before { transform: rotate(14deg); transform-origin: left } .pitches button.sl i::after { top: 8px }
 .pitches button.ch i::before { border-top-style: dotted }
-.pitches button.sel { background: var(--go); transform: translateY(-4px); box-shadow: 0 8px 0 var(--ink) }
+.pitches button.si i::before { transform: rotate(-12deg); transform-origin: right; right: 9px } .pitches button.si i::after { top: 6px; right: 1px }
+.pitches button.ct i::before { right: 9px } .pitches button.ct i::after { top: 5px; right: -2px }
+.pitches button.fk i::before { right: 12px; top: 3px } .pitches button.fk i::after { top: 7px; right: 2px }
+.pitches button.kn i::before { border-top-style: dashed }
+.pitches button.sel { background: var(--go); transform: translateY(-3px); box-shadow: 0 7px 0 var(--ink), inset 0 -6px 0 var(--c) }
+#hud:has(.pitches:not(.hide)) .hint { bottom: calc(128px + var(--sab)) }
 .gauge { position: absolute; left: 18px; right: 18px; top: calc(178px + var(--sat)); height: 40px; pointer-events: none } /* top: a thumb never sits there; the stop tap works anywhere */
 #banner.gw { top: calc(226px + var(--sat)) } #banner.gw b { font-size: min(38px, 10vw) }
 .gbar { position: absolute; inset: 0; border: 4px solid var(--ink); border-radius: 14px; background: #ff6b6b; box-shadow: 0 4px 0 var(--ink); overflow: hidden }
@@ -164,9 +171,9 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; padding: 0 }
   .gauge { left: auto; right: 16px; width: 280px; top: calc(62px + var(--sat)) }
   #banner.gw { top: calc(108px + var(--sat)); left: auto; right: 16px; width: 280px } #banner.gw b { font-size: 32px }
   #hud .top { right: auto; width: 300px }
-  .pitches { left: auto; right: 12px; width: 190px; grid-template-columns: repeat(2, 1fr); bottom: calc(10px + var(--sab)) }
-  .pitches button { height: 50px }
-  .hint { bottom: calc(14px + var(--sab)) }
+  .pitches { left: auto; right: 12px; width: 320px; grid-template-columns: repeat(4, 1fr); bottom: calc(10px + var(--sab)) }
+  .pitches button { height: 46px; font-size: 12px }
+  .hint { bottom: calc(14px + var(--sab)) } #hud:has(.pitches:not(.hide)) .hint { bottom: calc(14px + var(--sab)); left: calc(50% - 170px) } /* clear of the pitch buttons on the right */
   #banner { top: 22% }
   .speed { top: calc(8px + var(--sat)); font-size: 15px }
   .resBox { max-width: 600px; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px 14px; padding-top: 12px }
@@ -183,8 +190,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; padding: 0 }
   #banner.gw { top: 118px; left: 0; right: 0; width: auto } #banner.gw b { font-size: 44px }
   #hud .top { width: 380px }
   .pitches { width: 420px; grid-template-columns: repeat(4, 1fr); right: 50%; transform: translateX(50%) }
-  .pitches button { height: 62px; font-size: 14px }
-  .hint { bottom: 14px } #hud:has(.pitches:not(.hide)) .hint { bottom: 96px }
+  .pitches button { height: 52px; font-size: 14px }
+  .hint { bottom: 14px } #hud:has(.pitches:not(.hide)) .hint { bottom: 138px; left: 50% }
   #banner b { font-size: 64px } #banner.hr b { font-size: 84px }
   .resBox { max-width: 400px; flex-direction: column; flex-wrap: nowrap }
   .resBox h2 { margin: -34px 0 0; font-size: 40px }

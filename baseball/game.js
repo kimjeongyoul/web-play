@@ -1,13 +1,13 @@
 // Mochi Baseball: drawing, feel, cameras, the flow of a match, screens, settings, the portal bridge. The rules live in sim.js.
-import { makeVoxelKid } from './voxel.js?v=94b2675'
-import { THREE, makeKid, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=94b2675'
-import { buildStadium } from './stadium.js?v=94b2675'
-import { K, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, extend, fenceR } from './sim.js?v=94b2675'
-import { TEAMS, LEAGUES, MINE, rivalSide, mySide } from './teams.js?v=94b2675'
-import { TEXT, LANGS } from './text.js?v=94b2675'
-import { audio } from './sound.js?v=94b2675'
+import { makeVoxelKid } from './voxel.js?v=cdf4144'
+import { THREE, makeKid, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=cdf4144'
+import { buildStadium } from './stadium.js?v=cdf4144'
+import { K, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, extend, fenceR } from './sim.js?v=cdf4144'
+import { TEAMS, LEAGUES, MINE, rivalSide, mySide } from './teams.js?v=cdf4144'
+import { TEXT, LANGS } from './text.js?v=cdf4144'
+import { audio } from './sound.js?v=cdf4144'
 
-const BUILD = '94b2675'
+const BUILD = 'cdf4144'
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug'), TURBO = Math.max(1, +Q.get('turbo') || 1) // ?turbo=6: the check tool plays six times faster
 // the kids' look: 'round' (live default) or 'voxel'; ?chars=voxel / ?chars=round overrides it (2026-11-29 the user is choosing)
 const CHARS_DEFAULT = 'round', CHARS = Q.get('chars') === 'voxel' || Q.get('chars') === 'round' ? Q.get('chars') : CHARS_DEFAULT
@@ -618,7 +618,7 @@ addEventListener('keydown', (e) => {
   if (game.state !== 'run') { if (e.code === 'Escape' && game.state === 'pause') resumeRun(); return }
   if (e.code === 'Space') { e.preventDefault(); if (game.phase === 'flight') swing(); else if (game.phase === 'gauge') stopGauge(); else game.skip = true }
   else if (e.code === 'Escape' || e.code === 'KeyP') pauseRun()
-  else if (/^Digit[1-4]$/.test(e.code)) selectType(TYPES[+e.code.slice(5) - 1])
+  else if (/^Digit[1-8]$/.test(e.code)) selectType(TYPES[+e.code.slice(5) - 1])
 })
 
 // ---------------------------------------------------------------- screens
