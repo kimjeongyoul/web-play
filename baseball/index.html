@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="build" content="ab8a1a9">
+<meta name="build" content="7a490bf">
 <title>Mochi Baseball</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=ab8a1a9">
-<link rel="modulepreload" href="vendor/three.module.min.js?v=ab8a1a9">
-<link rel="modulepreload" href="game.js?v=ab8a1a9">
-<link rel="modulepreload" href="kid.js?v=ab8a1a9">
-<link rel="modulepreload" href="stadium.js?v=ab8a1a9">
-<link rel="modulepreload" href="sim.js?v=ab8a1a9">
-<link rel="modulepreload" href="teams.js?v=ab8a1a9">
-<link rel="modulepreload" href="text.js?v=ab8a1a9">
-<link rel="modulepreload" href="sound.js?v=ab8a1a9">
+<link rel="stylesheet" href="style.css?v=7a490bf">
+<link rel="modulepreload" href="vendor/three.module.min.js?v=7a490bf">
+<link rel="modulepreload" href="game.js?v=7a490bf">
+<link rel="modulepreload" href="kid.js?v=7a490bf">
+<link rel="modulepreload" href="stadium.js?v=7a490bf">
+<link rel="modulepreload" href="sim.js?v=7a490bf">
+<link rel="modulepreload" href="teams.js?v=7a490bf">
+<link rel="modulepreload" href="text.js?v=7a490bf">
+<link rel="modulepreload" href="sound.js?v=7a490bf">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -77,7 +77,7 @@
 <script>
 (function () {
   var started = false
-  function go() { if (started) return; started = true; var s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=ab8a1a9'; document.body.appendChild(s) }
+  function go() { if (started) return; started = true; var s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=7a490bf'; document.body.appendChild(s) }
   // The portal bridge is only loaded inside a portal (an iframe) or with ?bridge: a plain web address never reaches Playgama.
   var want = /[?&]bridge/.test(location.search) || (window.self !== window.top && !/[?&]nobridge/.test(location.search))
   if (!want) { window.__noBridge = true; go(); return }

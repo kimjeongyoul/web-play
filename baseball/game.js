@@ -1,12 +1,12 @@
 // Mochi Baseball: drawing, feel, cameras, the flow of a match, screens, settings, the portal bridge. The rules live in sim.js.
-import { THREE, makeKid, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=ab8a1a9'
-import { buildStadium } from './stadium.js?v=ab8a1a9'
-import { K, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, botSwing, extend, fenceR } from './sim.js?v=ab8a1a9'
-import { TEAMS, LEAGUES, MINE, rivalSide, mySide } from './teams.js?v=ab8a1a9'
-import { TEXT, LANGS } from './text.js?v=ab8a1a9'
-import { audio } from './sound.js?v=ab8a1a9'
+import { THREE, makeKid, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=7a490bf'
+import { buildStadium } from './stadium.js?v=7a490bf'
+import { K, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, botSwing, extend, fenceR } from './sim.js?v=7a490bf'
+import { TEAMS, LEAGUES, MINE, rivalSide, mySide } from './teams.js?v=7a490bf'
+import { TEXT, LANGS } from './text.js?v=7a490bf'
+import { audio } from './sound.js?v=7a490bf'
 
-const BUILD = 'ab8a1a9'
+const BUILD = '7a490bf'
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug'), TURBO = Math.max(1, +Q.get('turbo') || 1) // ?turbo=6: the check tool plays six times faster
 const $ = (id) => document.getElementById(id)
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a)
@@ -160,11 +160,13 @@ function camMode(mode, snap = true) { cam.mode = mode; cam.snap = snap }
 function stepCamera(dt) {
   const P = portrait
   switch (cam.mode) {
-    case 'bat': cam.tp.set(-0.2, 1.8, 5.4); cam.tl.set(-0.12, 1.05, -6); cam.tf = P ? 58 : 34; cam.rate = 6; break
-    case 'pov': cam.tp.set(-0.2, 1.55, -5.6); cam.tl.set(-0.2, 0.95, 0.5); cam.tf = P ? 52 : 33; cam.rate = 6; break
+    // portrait looks a little up in 'bat' and 'cele' (the park's scoreboard stays below the score boxes); 'cele' never backs up past the backstop
+    case 'bat': cam.tp.set(0.14, 1.95, 5.4); cam.tl.set(0.1, P ? 1.9 : 1.0, -6); cam.tf = P ? 58 : 34; cam.rate = 6; break
+    case 'pov': cam.tp.set(-0.3, 1.55, -5.6); cam.tl.set(-0.3, 0.95, 0.5); cam.tf = P ? 52 : 33; cam.rate = 6; break
+    case 'mound': cam.tp.set(1.9, 1.3, -4.6); cam.tl.set(0, P ? 1.25 : 0.8, -9.2); cam.tf = P ? 50 : 44; cam.rate = 6; break // my pitcher throws: seen from the front, face and all
     case 'play': { const d = Math.hypot(ball.x, ball.z); cam.tp.set(ball.x * 0.55, 3.6 + ball.y * 0.5 + d * 0.13, ball.z * 0.55 + 8.5); cam.tl.set(ball.x, Math.max(0.6, ball.y), ball.z); cam.tf = P ? 62 : 40; cam.rate = 4.5; break }
-    case 'cele': cam.tp.set(cam.focus.x + 0.4, 1.3, cam.focus.z + (P ? 3.6 + cam.n * 1.15 : 3.8)); cam.tl.set(cam.focus.x, 1.12, cam.focus.z); cam.tf = P ? 50 : 34; cam.rate = 5; break
-    case 'intro': { const k = sat(game.pt / 2.2), e = k * k * (3 - 2 * k); cam.tp.set(lerp(-16, 0.3, e), lerp(13, 1.8, e), lerp(16, 5.4, e)); cam.tl.set(0, 1.05, lerp(-14, -6, e)); cam.tf = P ? 60 : 38; cam.rate = 30; break }
+    case 'cele': { const d = P ? 3.2 + cam.n * 0.85 : 4.6; cam.tp.set(cam.focus.x + d * 0.5, 1.3, cam.focus.z + d * 0.9) } cam.tl.set(cam.focus.x, P ? 2.0 : 1.5, cam.focus.z); cam.tf = P ? 50 + cam.n * 3.5 : 34; cam.rate = 5; break
+    case 'intro': { const k = sat(game.pt / 2.2), e = k * k * (3 - 2 * k); cam.tp.set(lerp(-5, 0.14, e), lerp(7.5, 1.95, e), lerp(6.5, 5.4, e)); cam.tl.set(0, 1.05, lerp(-14, -6, e)); cam.tf = P ? 60 : 38; cam.rate = 30; break }
   }
   if (cam.snap) { cam.pos.copy(cam.tp); cam.look.copy(cam.tl); cam.fov = cam.tf; cam.snap = false }
   else { const k = 1 - Math.exp(-cam.rate * dt); cam.pos.lerp(cam.tp, k); cam.look.lerp(cam.tl, 1 - Math.exp(-cam.rate * 1.6 * dt)); cam.fov = lerp(cam.fov, cam.tf, k) }
@@ -174,6 +176,21 @@ function stepCamera(dt) {
 }
 
 // ---------------------------------------------------------------- HUD helpers
+// the stadium scoreboard hides while it would sit behind a HUD box (letters on letters)
+const sbV = new THREE.Vector3(); let hudRects = [], hudAt = -1e9
+function boardClear(pad) {
+  const now = performance.now(), W = innerWidth, H = innerHeight
+  if (now - hudAt > 250) { hudAt = now; hudRects = [...document.querySelectorAll('#hud .top > *, #hud .count > *, #legend')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0) }
+  camera.updateMatrixWorld(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9
+  for (let i = 0; i < 4; i++) {
+    sbV.set(i & 1 ? 9.8 : -9.8, i & 2 ? 4.2 : -4.2, 0.6); stadium.sb.localToWorld(sbV)
+    if (sbV.clone().applyMatrix4(camera.matrixWorldInverse).z > -0.1) return true
+    sbV.project(camera); const x = (sbV.x + 1) / 2 * W, y = (1 - sbV.y) / 2 * H
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+  }
+  for (const r of hudRects) if (x0 < r.right + pad && x1 > r.left - pad && y0 < r.bottom + pad && y1 > r.top - pad) return false
+  return true
+}
 function banner(text, cls = '', sub = '', dur = 0.9) { const b = $('banner'); $('bannerText').textContent = text; $('bannerSub').textContent = sub; b.className = ''; void b.offsetWidth; b.style.setProperty('--dur', dur + 's'); b.className = 'show ' + cls }
 function card(title, sub, off) { const c = $('card'); $('cardTitle').textContent = title; $('cardSub').textContent = sub; c.className = off ? 'off' : ''; void c.offsetWidth }
 const hideCard = () => $('card').classList.add('hide')
@@ -203,7 +220,7 @@ function selectType(ty) { aim.type = ty; save.type = ty; $('pitches').querySelec
 // ---------------------------------------------------------------- a match
 const aim = { on: false, x: 0, y: K.ZY, t: 0, type: 'fb', last: '', rep: 0 }
 let fl = null, pl = null, runners = [], foul = null
-const PITCH_UI = { up: 1, aim: 1, flight: 1, call: 1 }
+const PITCH_UI = { up: 1, aim: 1, mywind: 1, flight: 1, call: 1 }
 function setPhase(p) {
   game.phase = p; game.pt = 0; game.skip = false
   const mine = !!M && M.half === 0 && !!PITCH_UI[p] // the pitch buttons and the hot/cold key only while the player is on the mound
@@ -239,7 +256,7 @@ function resetField() {
   defSet.field.P.root.visible = M.half === 1; defSet.field.C.root.visible = M.half === 0 // and the catcher would hide the ball from the batter's camera
 }
 function beginHalf() {
-  setSides(); hideCard()
+  setSides(); hideCard(); hint('')
   const mine = M.half === 0, ex = M.inning > K.INNINGS
   card(t(mine ? 'defTitle' : 'offTitle', { n: M.inning }), ex ? t('extra') : t(mine ? 'defSub' : 'offSub'), !mine)
   camMode(mine ? 'pov' : 'bat'); audio.play(mine ? 'intro' : 'charge'); if (!mine) stadium.cheer = 0.7
@@ -247,7 +264,7 @@ function beginHalf() {
 }
 function batterIn() {
   const b = batterOf(M), k = offSet.bat
-  setVariant(k, b.v, b.no); k.root.visible = true; k.root.position.set(-0.98, 0, 0.05); k.root.rotation.y = Math.PI / 2; k.job = 'bat'; k.sw = -1; setMood(k, 'focus')
+  setVariant(k, b.v, b.no); k.root.visible = true; k.root.position.set(-1.12, 0, 0.05); k.root.rotation.y = Math.PI / 2; k.job = 'bat'; k.sw = -1; setMood(k, 'focus')
   runners = []; for (const r of offSet.run) r.root.visible = false
   M.bases.forEach((rb, i) => { if (rb) addRunner(rb, i + 1) })
   resetField(); ballG.visible = false; ballShadow.visible = false; ring.visible = false; reticle.visible = false
@@ -304,8 +321,10 @@ function throwPitch(tx, ty, m) {
   const [cx, cy] = throwAt(tx, ty, m, MINE.pit.ctrl), p = makePitch(aim.type, MINE.pit.v * rnd(0.98, 1.03), cx, cy, MINE.pit.brk, 0.2), q = qualityOf(m)
   fl = { pitch: p, t: 0, mine: true, ai: aiSwing(b, p, q, aim.rep, M.strikes), q, done: false, tx, ty }
   if (q >= 1) { audio.play('lock'); banner(t('perfect'), 'good', '', 0.6); if (save.tutPitch < 9) { save.tutPitch++; writeSave() } }
-  audio.play('throw'); ballG.visible = true; game.np[0]++; setPhase('flight')
+  // wind-up: a short cut to my pitcher throwing, then back behind the ball
+  const P = defSet.field.P; P.root.visible = true; P.w = 0.3; setMood(P, 'focus'); camMode('mound'); audio.play('whoosh', 0.5); game.np[0]++; setPhase('mywind')
 }
+function myRelease() { defSet.field.P.root.visible = false; camMode('pov'); audio.play('throw'); ballG.visible = true; setPhase('flight') }
 // ---- the rival pitches
 function startWindup() { fl = { pitch: aiPitch(rv.pit, M.balls, M.strikes), t: 0, mine: false, swung: false, done: false }; defSet.field.P.w = 0; setPhase('windup'); if (save.tutBat < 3) hint('hintBat') }
 function release() {
@@ -440,7 +459,7 @@ function stepPlay(dt) {
 }
 function playBanner() {
   const p = pl.play, r = pl.res, mine = pl.mineBat, sub = r.runs ? t('runs', { n: r.runs }) : ''
-  if (p.kind === 'hr') { banner(t(pl.slam ? 'slam' : 'hr'), 'hr', sub, 2.4); if (!mine) { audio.play('aw') } }
+  if (p.kind === 'hr') { banner(t(pl.slam ? 'slam' : 'hr'), 'hr', sub, 1.3); if (!mine) { audio.play('aw') } }
   else if (p.kind === 'hit') { banner(t(p.sub === 'infield' ? 'safe' : ['single', 'double', 'triple'][p.n - 1]), mine ? 'good' : 'bad', sub, 1); audio.play(mine ? 'hit' : 'aw'); if (mine) { stadium.cheer = 0.7 + p.n * 0.15; audio.play('cheer', 0.7) } }
   else {
     const sac = r.runs > 0 && p.sub === 'fly'
@@ -470,14 +489,14 @@ function endPA() {
   batterUp()
 }
 function endMatch() {
-  setPhase('end'); hint(''); updateHud(); hideCard(); ring.visible = false; reticle.visible = false; ballG.visible = false; ballShadow.visible = false
+  setPhase('end'); hint(''); $('speed').classList.remove('on'); updateHud(); hideCard(); ring.visible = false; reticle.visible = false; ballG.visible = false; ballShadow.visible = false
   for (const s of [mySet, rvSet]) for (const k of s.all) k.root.visible = false
   ump.root.visible = false; for (const h of heat) h.visible = false
   const win = M.result === 'win', show = [mySet.bat, ...mySet.run.slice(0, 3)]
-  show.forEach((k, i) => { setVariant(k, me.lineup[[3, 0, 2, 4][i]].v, me.lineup[[3, 0, 2, 4][i]].no); k.root.visible = true; k.root.position.set((i - 1.5) * 0.78, 0, 0.9 + (i % 2) * 0.4); k.root.rotation.y = -(i - 1.5) * 0.12; k.job = win ? 'cheer' : 'sad'; k.t = i * 0.6; setMood(k, win ? 'happy' : 'sad'); if (k.bat) k.bat.visible = false })
+  show.forEach((k, i) => { setVariant(k, me.lineup[[3, 0, 2, 4][i]].v, me.lineup[[3, 0, 2, 4][i]].no); k.root.visible = true; k.root.position.set((i - 1.5) * 0.7, 0, 0.9 + (i % 2) * 0.4); k.root.rotation.y = -(i - 1.5) * 0.12; k.job = win ? 'cheer' : 'sad'; k.t = i * 0.6; setMood(k, win ? 'happy' : 'sad'); if (k.bat) k.bat.visible = false })
   cam.focus.set(0, 0, 1); cam.n = 4; camMode('cele')
   if (win) { fireworks(7); confetti(0, 3.4, 1.5, 70); stadium.cheer = 1.4; audio.play('roar'); audio.play('win') } else audio.play('lose')
-  if (M.mercy) banner(t('mercy'), win ? 'hr' : 'bad', '', 1.6)
+  if (M.mercy) banner(t('mercy'), win ? 'hr top' : 'bad top', '', 1.6)
 }
 function endRun(done = true) {
   if (game.state !== 'run' && game.state !== 'pause') return
@@ -510,6 +529,7 @@ function simulate(dt) {
     case 'half': if (game.pt > 1.5 || (skip && game.pt > 0.3)) { hideCard(); setPhase('up') } break
     case 'up': if (game.pt > 0.45) { if (M.half === 1) startWindup(); else { setPhase('aim'); if (save.tutPitch < 2) hint('hintPitch') } } break
     case 'aim': stepAim(dt); break
+    case 'mywind': defSet.field.P.w = 0.3 + game.pt / 0.3 * 0.42; if (game.pt >= 0.3) myRelease(); break
     case 'windup': defSet.field.P.w = game.pt / 0.78 * 0.7; if (game.pt >= 0.78) release(); break
     case 'flight': stepFlight(dt); break
     case 'call': if (foul) { foul.vy -= K.G * dt; ball.x += foul.vx * dt; ball.y = Math.max(0.05, ball.y + foul.vy * dt); ball.z += foul.vz * dt } stepRunners(dt, 1.6); if (game.pt > game.callDur || (skip && game.pt > 0.3)) afterCall(); break
@@ -532,7 +552,7 @@ function animate(dt, raw) {
       case 'reach': POSE.reach(k, dt, 1); break
       case 'throw': POSE.throw(k, dt, k.w); break
       case 'bat': { if (k.sw >= 0) k.sw += dt; const s = k.sw < 0 ? -1 : k.sw < 0.05 ? k.sw / 0.05 * 0.42 : Math.min(1, 0.42 + (k.sw - 0.05) / 0.26 * 0.58); POSE.bat(k, dt, s); break }
-      case 'pitch': { let w = k.w; if (game.phase === 'flight' && fl && !fl.mine) w = Math.min(1, 0.7 + fl.t / 0.3 * 0.3); else if (game.phase !== 'windup') w = -1; POSE.pitch(k, dt, w); break }
+      case 'pitch': { let w = k.w; if (game.phase === 'flight' && fl && !fl.mine) w = Math.min(1, 0.7 + fl.t / 0.3 * 0.3); else if (game.phase !== 'windup' && game.phase !== 'mywind') w = -1; POSE.pitch(k, dt, w); break }
       case 'crouch': k.pop = Math.max(0, k.pop - dt * 5); POSE.crouch(k, dt, -k.mx, k.my, k.pop); break
       case 'ump': if (k.call > 0) k.call = Math.min(1.2, k.call + dt / 0.9); if (k.call >= 1.2) k.call = 0; POSE.ump(k, dt, Math.min(1, k.call)); break
       default: POSE.idle(k, dt)
@@ -548,7 +568,7 @@ function animate(dt, raw) {
   if (ring.visible) ring.lookAt(camera.position.x, ring.position.y, camera.position.z)
   if (game.slowT > 0) { game.slowT -= raw; if (game.slowT <= 0) game.slow = 1 }
   game.shake *= Math.exp(-9 * raw)
-  stepParts(dt); stadium.update(dt, camera.position); stepCamera(raw)
+  stepParts(dt); stadium.update(dt, camera.position); stepCamera(raw); stadium.sb.visible = boardClear(stadium.sb.visible ? 3 : 14)
 }
 
 // ---------------------------------------------------------------- input
@@ -621,7 +641,7 @@ function showResult(s, old) {
   const row = (name, l, tot, cls) => `<div class="${cls}"><span class="n" style="${cls ? '' : 'background:' + name[1]}">${name[0]}</span>${Array.from({ length: n }, (_, i) => `<span>${cls ? i + 1 : l[i] ?? '-'}</span>`).join('')}<span class="${cls ? '' : 'r'}">${tot}</span></div>`
   const tb = $('resTable'); tb.style.setProperty('--n', n)
   tb.innerHTML = row(['', ''], [], 'R', 'h') + row([rv.abbr, hex(rv.look.cap)], M.line[0], M.score[0], '') + row([MINE.abbr, hex(MINE.look.cap)], M.line[1], M.score[1], '')
-  $('resStars').innerHTML = ['starWin', 'star3', 'starShut'].map((k, i) => `<div class="${i < s.stars ? 'on' : ''}" style="--d:${0.25 + i * 0.25}s"><i class="s"></i>${t(k)}</div>`).join('')
+  $('resStars').innerHTML = ['starWin', 'star3', 'starShut'].map((k, i) => `<div class="${i < s.stars ? 'on' : ''}${i === s.stars - 1 ? ' cur' : ''}" style="--d:${0.25 + i * 0.25}s"><i class="s"></i><small>${t(k)}</small></div>`).join('')
   $('resGold').innerHTML = [['slam', 'gSlam'], ['kside', 'gKside'], ['walkoff', 'gWalkoff']].map(([k, key]) => `<span class="${s.gold.includes(k) ? 'on' : ''}">${t(key)}</span>`).join('')
   for (let i = 0; i < s.stars; i++) setTimeout(() => audio.play('star', 1, 1 + i * 0.12), 250 + i * 250)
   if (s.gold.length) setTimeout(() => audio.play('gold'), 1100)

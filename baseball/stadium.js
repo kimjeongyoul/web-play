@@ -1,7 +1,7 @@
 // Mochi Baseball: the ballpark. Field picture painted once on a canvas, chalk and bases as meshes, a wall all the way round,
 // stands with a crowd that jumps, a scoreboard that shows the real line score, light towers, and four kinds of weather.
-import { THREE, basic, lam, toon, tp, BOX, CYL, BALL_S } from './kid.js?v=ab8a1a9'
-import { K, BASES, fenceR } from './sim.js?v=ab8a1a9'
+import { THREE, basic, lam, toon, tp, BOX, CYL, BALL_S } from './kid.js?v=7a490bf'
+import { K, BASES, fenceR } from './sim.js?v=7a490bf'
 
 const THEMES = {
   day: { sky: ['#2f8ff0', '#9fdcff', '#e6f7ff'], hemi: [0xffffff, 0x8fbf7a, 1.55], sun: [0xfff4dc, 1.7], fog: [0xcfeeff, 120, 420], grass: 0xffffff, crowd: 1, glow: 0 },
@@ -101,7 +101,7 @@ export function buildStadium(scene) {
   // scoreboard beyond centre field
   const sbCv = document.createElement('canvas'); sbCv.width = 512; sbCv.height = 224
   const sbTex = new THREE.CanvasTexture(sbCv); sbTex.colorSpace = THREE.SRGBColorSpace
-  const sb = new THREE.Group(); sb.position.set(0, 17.4, -(fenceR(0) + 15)); scene.add(sb)
+  const sb = new THREE.Group(); sb.position.set(0, 17.4, -(fenceR(0) + 15)); scene.add(sb); st.sb = sb
   sb.add(tp(BOX, lam(0x2a3350), 0, 0, 0, 21, 9.6, 1.2, 0)); const face = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 8.4), basic(0xffffff, { map: sbTex, fog: false })); face.position.z = 0.62; sb.add(face)
   for (const s of [-1, 1]) sb.add(tp(BOX, lam(0x39425a), 8 * s, -7.5, -0.2, 0.9, 6, 0.9, 0))
   // light towers: bright panels, a soft halo at night
