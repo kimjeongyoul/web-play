@@ -365,8 +365,16 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; padding: 0 }
 .trStats h3 { margin: 0; font-size: 19px } .trStats .sr { display: flex; flex-direction: column; gap: 2px } .trStats .sr small { font-size: 13px; font-weight: 700; white-space: nowrap } .trStats .sr small em { font-style: normal; color: #d33 }
 .trStats .sr span { position: relative; height: 12px; border-radius: 6px; background: #e6dcc6; border: 2px solid var(--ink); overflow: hidden } .trStats .sr span i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pink); transition: width .7s cubic-bezier(.2, .8, .3, 1) }
 .trStats.bat .sr span i { background: var(--sky) } .trStats .sr span s { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--ink); opacity: .5 }
-.trTabs { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; border: 3px solid var(--ink); border-radius: 12px; overflow: hidden; pointer-events: auto }
+.trTabs { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr; border: 3px solid var(--ink); border-radius: 12px; overflow: hidden; pointer-events: auto }
 .trTabs button { height: 36px; font-size: 16px; background: #fff; color: var(--ink) } .trTabs button + button { border-left: 3px solid var(--ink) } .trTabs button.on { background: var(--go) }
 #tapFinger { position: fixed; z-index: 11; width: 46px; height: 60px; margin: -6px 0 0 -14px; pointer-events: none; opacity: 0; transition: opacity .08s }
 #tapFinger.on { opacity: 1; animation: tapPress .32s ease-in-out infinite alternate } #tapFinger svg { width: 100%; height: 100%; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)) }
 @keyframes tapPress { from { transform: translateY(14px) scale(1.08) } to { transform: translateY(0) scale(1) } }
+
+/* 12-05 the shop: four item cards in a row, pips for the Lv, the gear part of a stat bar in gold */
+.trCards.shop { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.tcard.gear { --c: var(--go) } .tcard.gear .sv { font-size: 10px; white-space: normal; justify-content: center; flex-wrap: wrap; gap: 0 3px } .tcard.gear .sv em { font-size: 12px; color: #c47f00 }
+.tcard .pips { display: flex; gap: 3px } .tcard .pips i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--ink); background: #fff } .tcard .pips i.on { background: #f2c14e }
+.tcard.gear.g3 { background: linear-gradient(#fff8d6, var(--panel)) }
+.trStats.shop { gap: 3px } .trStats.shop .sr span { height: 9px } .trStats.shop .sr span b { position: absolute; top: 0; bottom: 0; background: #f2c14e } .trStats.shop .sr small em { color: #c47f00 }
+.tcard.gear.max > :not(.cost) { opacity: 1; filter: none } .tcard.gear.max .cost { background: #f2c14e }

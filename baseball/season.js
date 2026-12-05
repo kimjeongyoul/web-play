@@ -1,7 +1,7 @@
 // Mochi Baseball: a season per league (2026-12-05 사용자 "약간 리그같은게 있을까 그래야 영상찍을때도 9이닝 붙으면 좋겟는데" → 1).
 // Me + the league's 4 teams play each other once (4 games each). My game = the first result against that team on the map (3 innings);
 // the other games play themselves as I go. After my 4 games the top two meet in a 9-inning final. Values: BALANCE.md '시즌'.
-import { TEAMS } from './teams.js?v=9bf9af2'
+import { TEAMS } from './teams.js?v=2628966'
 
 export const SEASON = { FINAL_INN: 9, BEAT: 0.1, CAP: [0.2, 0.8], prize: (lg) => 60 + 40 * lg, hard: (n) => Math.max(0.8, 1 - 0.05 * (n - 1)) }
 export const lgTeams = (lg) => TEAMS.map((t, i) => (t.lg === lg ? i : -1)).filter((i) => i >= 0)

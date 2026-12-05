@@ -1,8 +1,8 @@
 // Mochi Baseball: the kids. Round chibi players about 2.5 heads tall, toon shading (three light steps) + a dark outline shell + a rim light.
 // A kid faces +z in its own space (its left hand is +x). Everything is built from a few shared shapes; a team only brings colours.
-import * as THREE from './vendor/three.module.min.js?v=9bf9af2'
+import * as THREE from './vendor/three.module.min.js?v=2628966'
 export { THREE }
-import { seamPoint } from './grip.js?v=9bf9af2'
+import { seamPoint } from './grip.js?v=2628966'
 const TOON_STEPS = new THREE.DataTexture(new Uint8Array([165, 218, 255]), 3, 1, THREE.RedFormat)
 TOON_STEPS.minFilter = TOON_STEPS.magFilter = THREE.NearestFilter; TOON_STEPS.needsUpdate = true
 const rimLight = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimK = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);\noutgoingLight += vec3(1.0, 0.97, 0.9) * smoothstep(0.62, 0.95, rimK) * 0.28;\n#include <opaque_fragment>') }
@@ -64,7 +64,7 @@ export function makeKid(M, role = 'field') {
     const g = new THREE.Group(); g.position.set(0.115 * s, 0.4, 0)
     g.add(tp(LEG, M.pants, 0, -0.15, 0, 1, 1, 1, 1, 0.085, 0.165, 0.085))
     g.add(tp(CYL, M.trim, 0, -0.27, 0, 0.088, 0.06, 0.088, 0))
-    g.add(tp(BALL_S, SHOE, 0, -0.345, 0.045, 0.105, 0.075, 0.16))
+    g.add(k.shoe = tp(BALL_S, SHOE, 0, -0.345, 0.045, 0.105, 0.075, 0.16)); (k.shoes ||= []).push(k.shoe)
     body.add(g); return g
   })
   // pear body in the jersey, a belt, a trim stripe down the front, the number on the back
@@ -101,8 +101,8 @@ export function makeKid(M, role = 'field') {
   const cap = k.cap = new THREE.Group(); head.add(cap)
   cap.add(tp(DOME, M.cap, 0, 0.07, -0.005, RX + 0.03, 0.31, RZ + 0.03))
   { const brim = tp(BALL_S, M.cap, 0, 0.1, 0.36, 0.25, 0.028, 0.2); brim.rotation.x = 0.12; cap.add(brim) }
-  cap.add(tp(BALL_S, M.trim, 0, 0.385, -0.005, 0.045, 0.028, 0.045, 0.7))
-  cap.add(tp(BALL_S, WHITE_T, 0, 0.21, 0.335, 0.085, 0.07, 0.03, 0))
+  cap.add(k.capBtn = tp(BALL_S, M.trim, 0, 0.385, -0.005, 0.045, 0.028, 0.045, 0.7))
+  cap.add(k.capFront = tp(BALL_S, WHITE_T, 0, 0.21, 0.335, 0.085, 0.07, 0.03, 0))
   extras(k, head, cap, M)
   if (role === 'catcher' || role === 'ump') { // a face guard: a ring and a bar
     const cage = new THREE.Mesh(RING, GEAR); cage.scale.set(0.27, 0.23, 0.18); cage.position.set(0, -0.06, 0.3); head.add(cage)
@@ -146,6 +146,17 @@ function extras(k, head, cap, M) {
   if (x === 'crown') { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, c = tp(CONE, toon(0xffe27a), Math.sin(a) * 0.15, 0.45, Math.cos(a) * 0.15 - 0.005, 0.05, 0.14, 0.05, 1, 0.05, 0.07, 0.05); add(c) } const b = new THREE.Mesh(RING, toon(0xffe27a)); b.rotation.x = Math.PI / 2; b.scale.set(0.16, 0.16, 0.35); b.position.set(0, 0.385, -0.005); add(b) }
 }
 // one kid body shows any of the nine: skin, hair colour and style, eye colour, back number
+// 12-05 the shop: what my team wears shows the Lv bought (0 = the plain look). gear = { bat, cap, glove, spikes } Lv 0..3
+const GOLD = 0xf2c14e, SILVER = 0xd5dbe6
+const GEAR_LOOK = { bat: [null, 0x2f3340, SILVER, GOLD], glove: [null, 0xc0392b, 0x2b2b33, GOLD], spikes: [null, 0xe8453c, SILVER, GOLD], cap: [null, 0xffd23f, SILVER, GOLD] }
+const gearMats = {}; const gearMat = (c) => (gearMats[c] ||= toon(c))
+export function wearGear(k, gear = {}) {
+  const lk = (n) => GEAR_LOOK[n][gear[n] || 0]
+  if (k.bat) for (const m of k.bat.children) m.material = lk('bat') ? gearMat(lk('bat')) : WOOD
+  if (k.glove) { const m = lk('glove') ? gearMat(lk('glove')) : LEATHER; k.glove.material = m; for (const c of k.glove.children) if (c.material !== OUT) c.material = m }
+  if (k.shoes) for (const m of k.shoes) m.material = lk('spikes') ? gearMat(lk('spikes')) : SHOE
+  if (k.capFront) { k.capFront.material = lk('cap') ? gearMat(lk('cap')) : WHITE_T; k.capBtn.material = gear.cap >= 2 ? gearMat(lk('cap')) : k.M.trim }
+}
 export function setVariant(k, v, no) {
   if (k.setVariant) return k.setVariant(v, no) // voxel kids bring their own
   const s = SKINS[v % 4], h = HAIRS[(v >> 2) % 6], style = (v >> 5) % 4

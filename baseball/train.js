@@ -1,7 +1,7 @@
 // Mochi Baseball: the training ground's rules (no drawing): the six drills, how a stat grows, what a session costs, the coins a match pays,
 // and how the trained stats change the match. The game, tools/balance.mjs and tools/check.mjs share it. Every number is in BALANCE.md '훈련'.
 // P = training points of a stat (0..50), the screen shows 50 + P (50 at the start, 100 at the end); f = P / 50 is what the rules use.
-import { K, PITCH, inZone } from './sim.js?v=9bf9af2'
+import { K, PITCH, inZone } from './sim.js?v=2628966'
 export const STATS = ['cmd', 'vel', 'brk', 'con', 'pow', 'eye']
 export const PMAX = 50
 // one drill = one stat. arm = a throwing drill (the arm rests after it). n = balls, max = best score, medal = gold / silver / bronze scores
@@ -27,7 +27,14 @@ export const TR = {
 }
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 export const fresh = () => Object.fromEntries(STATS.map((s) => [s, 0]))
-export const fOf = (P, s) => clamp(((P && P[s]) || 0) / PMAX, 0, 1)
+// 12-05 the shop (사용자 "코인으로 뭐하는데?" -> 1 장비 상점): four items, three Lv each; a Lv adds P to its stats on top of training (past PMAX too)
+export const GEAR = { bat: ['pow', 'con'], cap: ['eye'], glove: ['cmd', 'brk'], spikes: ['vel'] }
+export const GEAR_KEYS = Object.keys(GEAR)
+export const GEAR_LV = { add: 4, max: 3, cost: [120, 300, 600] } // Lv n = +4n P; values: BALANCE.md '상점'
+export const gearCost = (lv) => GEAR_LV.cost[lv] // the price of the next Lv (lv = owned now), undefined at MAX
+export function gearP(P, gear) { const o = { ...P }; for (const k of GEAR_KEYS) for (const s of GEAR[k]) o[s] = (o[s] || 0) + GEAR_LV.add * ((gear && gear[k]) || 0); return o }
+export const gearAdd = (gear, s) => GEAR_KEYS.reduce((a, k) => a + (GEAR[k].includes(s) ? GEAR_LV.add * ((gear && gear[k]) || 0) : 0), 0)
+export const fOf = (P, s) => clamp(((P && P[s]) || 0) / PMAX, 0, 1 + GEAR_LV.add * GEAR_LV.max / PMAX)
 export const meanF = (P) => STATS.reduce((a, s) => a + fOf(P, s), 0) / STATS.length
 export const shown = (P, s) => 50 + Math.round((P && P[s]) || 0)
 // stars: { teamId: n } and the team list -> the P cap now (league 2 opens with a star on the last league 1 team, league 3 on the last league 2 team)

@@ -1,20 +1,20 @@
 // Mochi Baseball: drawing, feel, cameras, the flow of a match, screens, settings, the portal bridge. The rules live in sim.js.
-import { makeVoxelKid } from './voxel.js?v=9bf9af2'
-import { numberTextures, THREE, makeKid, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=9bf9af2'
-import { buildStadium } from './stadium.js?v=9bf9af2'
-import { K, ZONE, useZone, zoneScale, platoon, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, botGaugeU, extend, fenceR } from './sim.js?v=9bf9af2'
-import { TEAMS, LEAGUES, MINE, rivalSide, mySide, myLineup, lineupOf } from './teams.js?v=9bf9af2'
-import { STATS, PMAX, DRILLS, DRILL_KEYS, TR, fresh, meanF, capOf, medalOf, gainOf, grow, costOf, matchCoins, nextDrill, levelOf, LV, SIDE_STATS, sidesOf, trainedPit, trainedLineup, winKOf, ringOf, eyeOf, kingsTrain,
-  bullpenMitt, bullpenSweep, scoreMitt, LT, ltSweep, ltScore, ltNext, spinType, spinSweep, spinMitt, SPIN_GREEN, scoreSpin, tossPitch, scoreToss, bpPitch, bpScore, BP_FLAGS, TRACK_PIT, trackDot, scoreTrack } from './train.js?v=9bf9af2'
-import { TEXT, LANGS } from './text.js?v=9bf9af2'
-import { autoHalf, AUTO_SKILL } from './auto.js?v=9bf9af2'
-import { SEASON, newSeason, recordMine, table, regularDone, myPlace, finalOf } from './season.js?v=9bf9af2'
-import { audio } from './sound.js?v=9bf9af2'
-import { drawGrip, drawThrow, drawBreak, SPIN, SEAM_AXIS } from './grip.js?v=9bf9af2'
-import { NOTES } from './notes.js?v=9bf9af2'
-import { GOALS, ST0, BOARDS, LOCAL_BOARD } from './goals.js?v=9bf9af2'
+import { makeVoxelKid } from './voxel.js?v=2628966'
+import { numberTextures, THREE, makeKid, wearGear, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=2628966'
+import { buildStadium } from './stadium.js?v=2628966'
+import { K, ZONE, useZone, zoneScale, platoon, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, botGaugeU, extend, fenceR } from './sim.js?v=2628966'
+import { TEAMS, LEAGUES, MINE, rivalSide, mySide, myLineup, lineupOf } from './teams.js?v=2628966'
+import { STATS, PMAX, DRILLS, DRILL_KEYS, TR, fresh, meanF, capOf, medalOf, gainOf, grow, costOf, matchCoins, nextDrill, levelOf, LV, SIDE_STATS, sidesOf, trainedPit, trainedLineup, winKOf, ringOf, eyeOf, kingsTrain, GEAR, GEAR_KEYS, GEAR_LV, gearCost, gearP, gearAdd,
+  bullpenMitt, bullpenSweep, scoreMitt, LT, ltSweep, ltScore, ltNext, spinType, spinSweep, spinMitt, SPIN_GREEN, scoreSpin, tossPitch, scoreToss, bpPitch, bpScore, BP_FLAGS, TRACK_PIT, trackDot, scoreTrack } from './train.js?v=2628966'
+import { TEXT, LANGS } from './text.js?v=2628966'
+import { autoHalf, AUTO_SKILL } from './auto.js?v=2628966'
+import { SEASON, newSeason, recordMine, table, regularDone, myPlace, finalOf } from './season.js?v=2628966'
+import { audio } from './sound.js?v=2628966'
+import { drawGrip, drawThrow, drawBreak, SPIN, SEAM_AXIS } from './grip.js?v=2628966'
+import { NOTES } from './notes.js?v=2628966'
+import { GOALS, ST0, BOARDS, LOCAL_BOARD } from './goals.js?v=2628966'
 
-const BUILD = '9bf9af2'
+const BUILD = '2628966'
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug'), TURBO = Math.max(1, +Q.get('turbo') || 1) // ?turbo=6: the check tool plays six times faster
 // the kids' look: 'round' (live default) or 'voxel'; ?chars=voxel / ?chars=round overrides it (2026-11-29 the user is choosing)
 const CHARS_DEFAULT = 'round', CHARS = Q.get('chars') === 'voxel' || Q.get('chars') === 'round' ? Q.get('chars') : CHARS_DEFAULT
@@ -33,7 +33,9 @@ save.best = Object.fromEntries(DRILL_KEYS.map((k) => [k, Math.max(0, Math.floor(
 // 12-05 roles: '' = not picked yet (a new player gets the pick screen), 'pit' | 'bat' | 'both'. An older save played both: it stays 'both'.
 // xp per player (train.js LV); the old one hexagon needs no moving: the pitcher's three stats and the batter's three never mixed
 if (!['pit', 'bat', 'both'].includes(save.role)) save.role = (+save.runs || +save.drills) ? 'both' : ''
-save.xp = { pit: Math.max(0, Math.floor(+(save.xp && save.xp.pit) || 0)), bat: Math.max(0, Math.floor(+(save.xp && save.xp.bat) || 0)) }; save.trTab = save.trTab === 'bat' ? 'bat' : 'pit'
+save.xp = { pit: Math.max(0, Math.floor(+(save.xp && save.xp.pit) || 0)), bat: Math.max(0, Math.floor(+(save.xp && save.xp.bat) || 0)) }; save.trTab = ['bat', 'shop'].includes(save.trTab) ? save.trTab : 'pit'
+// 12-05 the shop: Lv 0..3 per item (train.js GEAR)
+save.gear = Object.fromEntries(GEAR_KEYS.map((k) => [k, Math.max(0, Math.min(GEAR_LV.max, Math.floor(+(save.gear && save.gear[k]) || 0)))]))
 save.armRest = !!save.armRest; save.trDone = Array.isArray(save.trDone) ? save.trDone.filter((k) => DRILLS[k]) : []; save.drills = +save.drills || 0
 // goals (goals.js): counters and the goals whose coins were taken
 save.st = Object.fromEntries(Object.keys(ST0).map((k) => [k, Math.max(0, Math.floor(+(save.st && save.st[k]) || 0))])); save.goals = save.goals && typeof save.goals === 'object' ? save.goals : {}
@@ -131,10 +133,13 @@ function makeSet(look, side) {
 }
 function dropSet(set) { for (const k of set.all) { scene.remove(k.root); kids.splice(kids.indexOf(k), 1); k.num?.material.dispose() } for (const n of ['cap', 'jersey', 'trim', 'pants']) set.M[n].dispose() }
 const me = mySide(), mySet = makeSet(MINE.look, me)
+const wearMine = () => { for (const k of mySet.all) wearGear(k, save.gear) }; wearMine()
+// what my players play with: training + the shop's items (train.js gearP). The Kings follow training only (kingsTrain)
+const playP = () => gearP(save.train, save.gear)
 // the trained stats in a match (train.js): my pitcher (speed, control, break, a wider gold) and my nine's power, set before every match and drill
-const myBase = myLineup(); let myPit = trainedPit(MINE.pit, save.train)
+const myBase = myLineup(); let myPit = trainedPit(MINE.pit, playP())
 // tired = a pitching drill came right before this match with no rest day between (train.js TR.tired)
-function applyTraining(tired = false) { myPit = trainedPit(MINE.pit, save.train, tired); trainedLineup(myBase, save.train).forEach((b, i) => { me.lineup[i].pow = b.pow }) }
+function applyTraining(tired = false) { const P = playP(); myPit = trainedPit(MINE.pit, P, tired); trainedLineup(myBase, P).forEach((b, i) => { me.lineup[i].pow = b.pow }) }
 const trCap = () => capOf(save.stars, TEAMS, Q.has('all'))
 let rv = null, rvSet = null, M = null, defSet = null, offSet = null
 const ump = addKid(teamMats(UMP_LOOK), 'ump'); ump.root.position.set(1.0, 0, 1.9); ump.root.rotation.y = Math.PI; ump.job = 'ump'; ump.call = 0
@@ -311,11 +316,11 @@ function startRun(idx = save.sel, fin = false) {
   idx = Math.max(0, Math.min(TEAMS.length - 1, idx | 0)); game.team = idx; game.final = fin
   if (rvSet) dropSet(rvSet)
   // the Kings train with me; my eye shows a late ring earlier, my contact widens the timing windows
-  rv = kingsTrain(rivalSide(idx), save.train); rv.ring = ringOf(rv.ring, save.train); rv.win *= winKOf(save.train); applyTraining(save.armRest); drill = null; $('hud').classList.remove('drill')
+  rv = kingsTrain(rivalSide(idx), save.train); rv.ring = ringOf(rv.ring, playP()); rv.win *= winKOf(playP()); applyTraining(save.armRest); drill = null; $('hud').classList.remove('drill')
   rv.win *= SEASON.hard(seasonOf(rv.lg).n) // a later season is a little harder
   rvSet = makeSet(rv.look, rv); M = newMatch(rv, me, fin ? SEASON.FINAL_INN : undefined)
   // 12-05 roles: the half the player did not pick plays itself (auto.js), as a fair stand-in a little under a good player
-  game.role = save.role || 'both'; game.ao = [{ skill: AUTO_SKILL, pit: myPit }, { skill: AUTO_SKILL, eye: eyeOf(save.train), winK: 1 }] // rv.win already has my contact in it
+  game.role = save.role || 'both'; game.ao = [{ skill: AUTO_SKILL, pit: myPit }, { skill: AUTO_SKILL, eye: eyeOf(playP()), winK: 1 }] // rv.win already has my contact in it
   stadium.setTheme(rv.theme, rv.look)
   hideAll(); $('hud').classList.remove('hide'); setupHud(); updateHud(); hint('')
   game.state = 'run'; game.freeMore = true; game.cyc = new Set(); game.x2 = false; game.np = [0, 0]; game.no = [0, 0]; game.gs = { perfect: 0, good: 0, miss: 0 }; game.prevOuts = 0; game.t0 = game.time; aim.last = ''; aim.rep = 0; timers.length = 0; fl = pl = foul = null
@@ -382,7 +387,7 @@ function batterIn() {
   resetField(); ballG.visible = false; ballShadow.visible = false; ring.visible = false; reticle.visible = false; landMark.visible = false
   if (M.half === 0) b.heat.forEach((h, i) => { heat[i].material.color.set(h > 0 ? 0xff4a3a : h < 0 ? 0x3a9bff : 0xffffff); heat[i].material.opacity = h ? 0.6 : 0.08 })
   $('who').textContent = t('batter', { n: b.i + 1 }) + (b.hand === 'L' ? ' · ' + t('vsL') : '') + ' · ' + (b.cm || 135) + 'cm'
-  if (M.half === 1 && !drill) $('who').insertAdjacentHTML('beforeend', `<small class="wp">${t('ss_pow')} ${50 + save.train.pow}</small>`)
+  if (M.half === 1 && !drill) $('who').insertAdjacentHTML('beforeend', `<small class="wp">${t('ss_pow')} ${50 + playP().pow}</small>`)
   if (M.half === 0 && aim.type) showGrip(aim.type)
   ump.call = 0; aim.on = false
 }
@@ -483,7 +488,7 @@ function startWindup() {
   fl = { pitch, t: 0, mine: false, swung: false, done: false }; defSet.field.P.w = 0; if (!drill) setMood(defSet.field.P, game.np[1] >= TIRED_N ? 'tired' : 'focus'); setPhase('windup'); if (save.tutBat < 3) hint('hintBat') }
 function release() {
   setPhase('flight'); audio.play('throw'); ballG.visible = true; game.np[1]++
-  if (game.auto) { const e = botSwing(fl.pitch, drill ? (drill.key === 'track' ? 0 : 2) : M.strikes, game.skill, Math.random, drill ? 0 : eyeOf(save.train)); fl.autoAt = e === null ? -1 : fl.pitch.T + e }
+  if (game.auto) { const e = botSwing(fl.pitch, drill ? (drill.key === 'track' ? 0 : 2) : M.strikes, game.skill, Math.random, drill ? 0 : eyeOf(playP())); fl.autoAt = e === null ? -1 : fl.pitch.T + e }
 }
 function swing() {
   if (!fl || fl.mine || fl.swung || game.phase !== 'flight') return
@@ -990,7 +995,7 @@ function startDrill(key, force = false) {
   if (why) { audio.play('deny'); toast(t(why === 'tr_rest' ? 'tr_rest_t' : why)); return }
   const D = DRILLS[key], base = rivalSide(0)
   hideAll(); if (rvSet) dropSet(rvSet)
-  rv = { ...base, id: 'practice', abbr: 'PRC', look: PRACTICE, boss: false, theme: 'day', traits: [], ring: key === 'track' ? 0 : 9, win: winKOf(save.train), pit: key === 'track' ? { ...TRACK_PIT, hand: 'R' } : { ...base.pit, hand: 'R' } }
+  rv = { ...base, id: 'practice', abbr: 'PRC', look: PRACTICE, boss: false, theme: 'day', traits: [], ring: key === 'track' ? 0 : 9, win: winKOf(playP()), pit: key === 'track' ? { ...TRACK_PIT, hand: 'R' } : { ...base.pit, hand: 'R' } }
   applyTraining(); rvSet = makeSet(rv.look, rv); M = newMatch(rv, me); stadium.setTheme('day', rv.look)
   drill = { key, D, i: 0, score: 0, cost: force ? 0 : drillCost(key), ltD: LT.d0, d: LT.d0, tx: 0, ty: K.ZY, q: null, pend: null, toss: null, dot: 0, mate: null }
   M.half = D.side === 'bat' ? 1 : 0; M.at[1] = DRILL_BAT
@@ -1118,7 +1123,9 @@ const HUB_ICON = {
 // 12-05: the player of the open tab as a card: Lv, his three stats as bars (the cap as a dashed line), velocity in km/h for the pitcher (mock ④)
 const kmOf = (P) => Math.round(trainedPit(MINE.pit, P).v * 10)
 function drawStats(P, side = save.trTab) {
-  const cap = 50 + trCap(), L = levelOf(save.xp[side]), box = $('trStats'); box.className = 'trStats ' + side
+  const box = $('trStats'); box.className = 'trStats ' + side
+  if (side === 'shop') { box.innerHTML = `<h3>${t('gearTitle')}</h3>` + STATS.map((st) => { const a = gearAdd(save.gear, st), b = save.train[st]; return `<div class="sr"><small>${t('st_' + st)} ${50 + b + a}${a ? ` <em>+${a}</em>` : ''}</small><span><i style="width:${50 + b}%"></i><b style="left:${50 + b}%;width:${a}%"></b></span></div>` }).join(''); return }
+  const cap = 50 + trCap(), L = levelOf(save.xp[side])
   box.innerHTML = `<h3>${t(side === 'pit' ? 'roleP' : 'roleB')} Lv.${L.lv}</h3>` + SIDE_STATS[side].map((st) => `<div class="sr"><small id="sl_${st}">${statLabel(st, P)}</small><span><i id="sb_${st}" style="width:${50 + P[st]}%"></i>${cap < 100 ? `<s style="left:${cap}%"></s>` : ''}</span></div>`).join('')
 }
 const statLabel = (st, P, from) => `${t('st_' + st)} ${50 + Math.round(P[st])}` + (st === 'vel' ? ` <em>${from !== undefined ? kmOf({ ...P, vel: from }) + ' → ' : ''}${kmOf(P)} ${t('kmh')}</em>` : '')
@@ -1128,11 +1135,36 @@ function statTween(stat, from, to) {
 }
 // drill scores in their own units: long toss and batting practice in metres, the rest in points
 const drillUnit = (k, v) => k === 'bp' || k === 'longtoss' ? `${v} m` : t('pts', { v })
-const sideNext = (P, armRest, cap, side = save.trTab) => { const D0 = { ...P }; for (const st of STATS) if (!SIDE_STATS[side].includes(st)) D0[st] = PMAX; return nextDrill(D0, armRest, cap) }
+const sideNext = (P, armRest, cap, side = save.trTab) => { const D0 = { ...P }; for (const st of STATS) if (!(SIDE_STATS[side] || STATS).includes(st)) D0[st] = PMAX; return nextDrill(D0, armRest, cap) }
+// 12-05 the shop: an item card = its icon, name Lv, what the next Lv adds, three pips, the price (or MAX)
+const GEAR_ICON = {
+  bat: '<svg viewBox="0 0 36 30"><path d="M6 26 L28 5" stroke="#2b2438" stroke-width="8" stroke-linecap="round"/><path d="M6 26 L28 5" stroke="#e7b46a" stroke-width="4" stroke-linecap="round"/></svg>',
+  cap: '<svg viewBox="0 0 36 30"><path d="M6 20 Q6 5 18 5 Q30 5 30 20 Z" fill="#ff6b7d" stroke="#2b2438" stroke-width="3" stroke-linejoin="round"/><path d="M18 20 H34 Q34 25 26 25 H18 Z" fill="#ff6b7d" stroke="#2b2438" stroke-width="3" stroke-linejoin="round"/><circle cx="17" cy="13" r="3.5" fill="#fff"/></svg>',
+  glove: '<svg viewBox="0 0 36 30"><path d="M9 27 Q4 18 6 10 Q8 4 12 7 L13 4 Q16 1 18 4 L20 3 Q23 2 24 6 L26 6 Q29 7 28 12 L31 13 Q34 16 30 21 Q26 28 17 28 Z" fill="#a5612f" stroke="#2b2438" stroke-width="3" stroke-linejoin="round"/><path d="M12 16 Q18 12 24 16" fill="none" stroke="#2b2438" stroke-width="2"/></svg>',
+  spikes: '<svg viewBox="0 0 36 30"><path d="M4 21 L5 9 Q10 7 14 11 Q22 15 30 16 Q34 17 33 22 Z" fill="#333a4d" stroke="#2b2438" stroke-width="3" stroke-linejoin="round"/><path d="M7 25 V22 M14 25 V22 M21 25 V22 M28 25 V22" stroke="#2b2438" stroke-width="3" stroke-linecap="round"/><path d="M15 12 L18 9 M19 14 L22 11" stroke="#fff" stroke-width="2"/></svg>',
+}
+function gearCard(g) {
+  const lv = save.gear[g], cost = gearCost(lv), max = lv >= GEAR_LV.max, poor = !max && save.coins < cost
+  const add = GEAR[g].map((st) => t('st_' + st)).join(' · ') + ` <em>+${GEAR_LV.add}</em>`
+  return `<button class="tcard gear g${lv} ${poor ? 'poor' : ''} ${max ? 'max' : ''}" data-g="${g}">${GEAR_ICON[g]}<b>${t('g_' + g)}${lv ? ` Lv.${lv}` : ''}</b><span class="sv">${max ? GEAR[g].map((st) => t('st_' + st)).join(' · ') + ` <em>+${GEAR_LV.add * lv}</em>` : add}</span><span class="pips">${[1, 2, 3].map((n) => `<i class="${n <= lv ? 'on' : ''}"></i>`).join('')}</span><span class="cost">${max ? 'MAX' : `<i class="coin"></i>${cost}`}</span></button>`
+}
+function buyGear(g) {
+  const lv = save.gear[g], cost = gearCost(lv)
+  if (lv >= GEAR_LV.max) { audio.play('deny'); toast('MAX'); return }
+  if (save.coins < cost) { audio.play('deny'); toast(t('poor')); return }
+  save.coins -= cost; save.gear[g] = lv + 1; writeSave(); wearMine(); applyTraining(save.armRest)
+  platform.track('gear_buy', { item: g, lv: lv + 1, coins: cost })
+  $('trCoins').textContent = save.coins; drawStats(save.train); renderCards(); toast(`${t('g_' + g)} Lv.${lv + 1}`, true)
+  const k = mySet.bat; k.job = 'cheer'; k.t = 0; setMood(k, 'wow'); confetti(0, 2.2, 0.9, 36); audio.play('star', 1, 1.25)
+  setTimeout(() => { if (game.state !== 'hub') return; k.job = 'idle'; setMood(k, 'happy') }, 2000)
+}
 function renderCards() {
   const side = save.trTab, nx = sideNext(save.train, save.armRest, trCap()), cap = trCap()
   $('trRest').classList.toggle('hide', !save.armRest); $('trRest').innerHTML = `<i class="ice"></i>${t('rest')}`
-  $('trCards').innerHTML = `<div class="trTabs">${['pit', 'bat'].map((x) => `<button data-s="${x}" class="${x === side ? 'on' : ''}">${t(x === 'pit' ? 'roleP' : 'roleB')}</button>`).join('')}</div>` + DRILL_KEYS.filter((k) => DRILLS[k].side === side).map((k) => {
+  $('trCards').classList.toggle('shop', side === 'shop')
+  const tabs = `<div class="trTabs">${['pit', 'bat', 'shop'].map((x) => `<button data-s="${x}" class="${x === side ? 'on' : ''}">${t(x === 'pit' ? 'roleP' : x === 'bat' ? 'roleB' : 'shop')}</button>`).join('')}</div>`
+  if (side === 'shop') { $('trCards').innerHTML = tabs + GEAR_KEYS.map(gearCard).join(''); return }
+  $('trCards').innerHTML = tabs + DRILL_KEYS.filter((k) => DRILLS[k].side === side).map((k) => {
     const D = DRILLS[k], p = save.train[D.stat], why = drillBlock(k), cost = drillCost(k), full = p >= cap
     const cls = ['tcard', D.side, k === nx ? 'next' : '', why === 'tr_rest' ? 'rest' : '', why === 'poor' ? 'poor' : '', full ? 'max' : ''].join(' ')
     return `<button class="${cls}" data-k="${k}" data-next="${t('tr_next')}">${why === 'tr_rest' ? '<i class="ice"></i>' : ''}${HUB_ICON[k]}<b>${t('tr_' + k)}</b><span class="sv">${t('st_' + D.stat)} <em>${50 + p}</em></span><span class="bar"><i style="width:${50 + p}%"></i>${cap < PMAX ? `<s style="left:${50 + cap}%"></s>` : ''}</span><span class="tbst"><i class="tmd ${save.best[k] ? medalOf(k, save.best[k]) || 'none' : 'none'}"></i>${t('tr_best')} ${save.best[k] ? drillUnit(k, save.best[k]) : '–'}</span><span class="cost">${full ? t('tr_max') + (cap < PMAX ? ' ' + (50 + cap) : '') : cost ? `<i class="coin"></i>${cost}` : t('free')}</span></button>`
@@ -1152,7 +1184,7 @@ function showHub(res) {
   for (const st of [mySet, rvSet]) if (st) for (const k of st.all) k.root.visible = false
   ump.root.visible = false; ballG.visible = ring.visible = reticle.visible = landMark.visible = false; for (const h of heat) h.visible = false
   stadium.setTheme('day', MINE.look); stadium.cheer = 0.2
-  const k = mySet.bat, b = me.lineup[DRILL_BAT]; setVariant(k, b.v, b.no); k.root.visible = true; k.root.position.set(0, 0, 0.9); k.root.rotation.y = 0.3; k.root.scale.setScalar(1 + 0.12 * meanF(save.train)); k.job = 'idle'; setMood(k, 'happy'); if (k.bat) k.bat.visible = false
+  const k = mySet.bat, b = me.lineup[DRILL_BAT]; setVariant(k, b.v, b.no); k.root.visible = true; k.root.position.set(0, 0, 0.9); k.root.rotation.y = 0.3; k.root.scale.setScalar(1 + 0.12 * meanF(save.train)); k.job = 'idle'; setMood(k, 'happy'); if (k.bat) k.bat.visible = save.trTab === 'shop'
   cam.focus.set(0, 0, 0.9); camMode('hub')
   $('trTitle').textContent = t('tr_ground'); $('trPlay').textContent = t('play'); $('trCoins').textContent = save.coins
   const P = { ...save.train }; if (res) P[res.stat] = res.before
@@ -1174,7 +1206,7 @@ function showPop(res) {
   setTimeout(() => { if (game.state !== 'hub') return; statTween(res.stat, res.before, res.after); const k = mySet.bat; k.job = 'cheer'; k.t = 0; setMood(k, 'wow'); confetti(0, 2.2, 0.9, 36); audio.play('star', 1, 1.25) }, 750)
   setTimeout(() => { if (game.state !== 'hub') return; const k = mySet.bat; k.job = 'idle'; setMood(k, 'happy') }, 2700)
 }
-$('trCards').addEventListener('click', (e) => { const tb = e.target.closest('.trTabs button'); if (tb) { audio.play('click'); save.trTab = tb.dataset.s; writeSave(); drawStats(save.train); renderCards(); return } const c = e.target.closest('.tcard'); if (!c) return; audio.unlock(); const k = c.dataset.k, why = drillBlock(k); if (why) { audio.play('deny'); toast(t(why === 'tr_rest' ? 'tr_rest_t' : why)); return } audio.play('click'); startDrill(k) })
+$('trCards').addEventListener('click', (e) => { const tb = e.target.closest('.trTabs button'); if (tb) { audio.play('click'); save.trTab = tb.dataset.s; writeSave(); drawStats(save.train); renderCards(); if (mySet.bat.bat) mySet.bat.bat.visible = save.trTab === 'shop'; return } const c = e.target.closest('.tcard'); if (!c) return; audio.unlock(); if (c.dataset.g) { buyGear(c.dataset.g); return } const k = c.dataset.k, why = drillBlock(k); if (why) { audio.play('deny'); toast(t(why === 'tr_rest' ? 'tr_rest_t' : why)); return } audio.play('click'); startDrill(k) })
 // a rest day: the arm recovers for free (a batting drill or a match does it too)
 $('trRest').addEventListener('click', () => { audio.unlock(); audio.play('click'); save.armRest = false; writeSave(); renderCards(); toast(t('rest_tip')); const k = mySet.bat; k.job = 'cheer'; k.t = 0; setTimeout(() => { if (game.state === 'hub') k.job = 'idle' }, 1200) })
 $('trBack').addEventListener('click', () => { audio.play('click'); showTitle() })
@@ -1342,7 +1374,7 @@ if (DEBUG) window.__dbg = {
   pMesh, get M() { return M }, get fl() { return fl }, get pl() { return pl }, get rv() { return rv }, get rvSet() { return rvSet }, get runners() { return runners },
   startRun, endRun, toMap, showTitle, swing, throwPitch, startGauge, stopGauge, aimAt, startPlay, beginHalf, batterUp, setPhase, camMode, fireworks, banner, selectType,
   auto(on = true, skill = 0.7) { game.auto = on; game.skill = skill },
-  startDrill, showHub, get drill() { return drill },
+  startDrill, showHub, get drill() { return drill }, get myPit() { return myPit }, playP,
   ranks, renderGoals, renderRank, goalsNews, showResult, renderer, numberTextures,
   // put the game into the player's at-bat right now (pictures)
   toBat() { M.half = 1; M.outs = 0; beginHalf() },
