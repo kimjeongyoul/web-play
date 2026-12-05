@@ -1,8 +1,8 @@
 // Mochi Baseball: the kids. Round chibi players about 2.5 heads tall, toon shading (three light steps) + a dark outline shell + a rim light.
 // A kid faces +z in its own space (its left hand is +x). Everything is built from a few shared shapes; a team only brings colours.
-import * as THREE from './vendor/three.module.min.js?v=8bd5893'
+import * as THREE from './vendor/three.module.min.js?v=6ef8498'
 export { THREE }
-import { seamPoint } from './grip.js?v=8bd5893'
+import { seamPoint } from './grip.js?v=6ef8498'
 const TOON_STEPS = new THREE.DataTexture(new Uint8Array([165, 218, 255]), 3, 1, THREE.RedFormat)
 TOON_STEPS.minFilter = TOON_STEPS.magFilter = THREE.NearestFilter; TOON_STEPS.needsUpdate = true
 const rimLight = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimK = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);\noutgoingLight += vec3(1.0, 0.97, 0.9) * smoothstep(0.62, 0.95, rimK) * 0.28;\n#include <opaque_fragment>') }
@@ -157,16 +157,16 @@ export function setVariant(k, v, no) {
 }
 export function setMood(k, mood) {
   if (k.mood === mood) return; k.mood = mood
-  const f = k.face, joy = mood === 'happy', m = k.masked ? '' : mood === 'happy' ? 'open' : mood === 'sad' ? 'frown' : mood === 'wow' ? 'o' : mood === 'focus' ? 'flat' : 'smile'
+  const f = k.face, joy = mood === 'happy', m = k.masked ? '' : mood === 'happy' ? 'open' : mood === 'sad' ? 'frown' : mood === 'wow' || mood === 'tired' ? 'o' : mood === 'focus' ? 'flat' : 'smile'
   f.eyes.forEach((e) => { e.visible = !joy }); f.joy.forEach((j) => { j.visible = joy })
   for (const n in f.mouths) f.mouths[n].visible = n === m
-  const tilt = mood === 'focus' ? -0.35 : mood === 'sad' ? 0.4 : mood === 'wow' ? 0 : 0.08, lift = mood === 'wow' ? 0.035 : mood === 'focus' ? -0.03 : 0
+  const tilt = mood === 'focus' ? -0.35 : mood === 'sad' || mood === 'tired' ? 0.4 : mood === 'wow' ? 0 : 0.08, lift = mood === 'wow' ? 0.035 : mood === 'focus' ? -0.03 : 0
   f.brows.forEach((b, i) => { b.children[0].rotation.z = tilt * (i ? 1 : -1); b.children[0].position.y = lift })
 }
 // blink + reset: call every frame before a pose
 function base(k, dt) {
   k.t += dt
-  if (k.mood !== 'happy') { k.blink -= dt; if (k.blink < 0) { k.blinkT = 0.12; k.blink = 1.5 + Math.random() * 3 } if (k.blinkT > 0) k.blinkT -= dt; const s = k.blinkT > 0 ? 0.12 : k.mood === 'wow' ? 1.15 : 1; for (const e of k.face.eyes) e.scale.y = s }
+  if (k.mood !== 'happy') { k.blink -= dt; if (k.blink < 0) { k.blinkT = 0.12; k.blink = 1.5 + Math.random() * 3 } if (k.blinkT > 0) k.blinkT -= dt; const s = k.blinkT > 0 ? 0.12 : k.mood === 'wow' ? 1.15 : k.mood === 'tired' ? 0.45 : 1; for (const e of k.face.eyes) e.scale.y = s }
   k.body.position.set(0, 0, 0); k.body.rotation.set(0, 0, 0); k.torso.rotation.set(0, 0, 0); k.torso.position.set(0, 0.38, 0); k.head.rotation.set(0, 0, 0)
   for (const l of k.legs) { l.rotation.set(0, 0, 0); l.position.y = 0.4 }
 }
@@ -187,6 +187,10 @@ export const POSE = {
   },
   cheer(k, dt) { base(k, dt); const j = Math.abs(Math.sin(k.t * 9)); k.body.position.y = j * 0.2; aim(k, 0, 0.45, 1, 0.1, 1.1); aim(k, 1, -0.45, 1, 0.1, 1.1); k.head.rotation.x = -0.15; k.legs[0].rotation.z = 0.2 * j; k.legs[1].rotation.z = -0.2 * j },
   sad(k, dt) { base(k, dt); k.torso.rotation.x = 0.3; k.head.rotation.x = 0.35; aim(k, 0, 0.2, -1, 0.15); aim(k, 1, -0.2, -1, 0.15) },
+  // 12-05 the show (TODO 다음 3). w 0..1: a dive (flies flat, glove out, lands on the belly), a jump catch at the wall, a slide into home
+  dive(k, dt, w) { base(k, dt); const a = ease(w * 1.8), air = Math.sin(sat(w * 1.4) * Math.PI); k.body.rotation.x = a * 1.35; k.body.position.y = 0.12 + air * 0.32 - a * 0.1; k.body.position.z = a * 0.5; k.head.rotation.x = -a * 0.9; aim(k, 0, 0.15, 0.1, 1, 1.2); aim(k, 1, -0.3, -0.1, 0.8, 1.05); k.legs[0].rotation.x = a * 0.5; k.legs[1].rotation.x = a * 0.8 },
+  leap(k, dt, w) { base(k, dt); const j = Math.sin(sat(w) * Math.PI); k.body.position.y = j * 0.85; k.head.rotation.x = -0.5; aim(k, 0, 0.1, 1, 0.15, 1.25); aim(k, 1, -0.4, 0.2, -0.2); k.legs[0].rotation.x = -0.9 * j; k.legs[1].rotation.x = 0.3 * j },
+  slide(k, dt, w) { base(k, dt); const a = ease(w * 2.5); k.body.rotation.x = -a * 1.1; k.body.position.y = -a * 0.22; k.head.rotation.x = a * 0.6; k.legs[0].rotation.x = -a * 1.4; k.legs[1].rotation.x = -a * 1.0; aim(k, 0, 0.6, 0.6, -0.3, 1.1); aim(k, 1, -0.6, 0.6, -0.3, 1.1) },
   // glove up for a catch
   reach(k, dt, up = 1) { base(k, dt); aim(k, 0, 0.2, 0.3 + up * 0.7, 0.6, 1.15); aim(k, 1, -0.35, -0.8, 0.2); k.head.rotation.x = -0.3 * up },
   // throw: w 0..1

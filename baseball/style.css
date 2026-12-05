@@ -116,6 +116,11 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; padding: 0 }
 #card { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 12; background: var(--ink); border: 4px solid #fff; border-radius: 22px; padding: 14px 26px; text-align: center; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 8px 0 rgba(0, 0, 0, .3); animation: cardIn .3s cubic-bezier(.2, 1.5, .4, 1); width: max-content; max-width: calc(100vw - 24px); pointer-events: none }
 #card b { font-size: 34px; color: var(--go) } #card small { font-size: 16px }
 #card.off b { color: #8fe0ff }
+/* 12-05 the AUTO half: inning, 'Batting · AUTO', the result in a white pill, the play worth a line, tap = SKIP (mock ③) */
+#card .cline, #card .ckey, #card .ctap { display: none } #card.auto { min-width: min(300px, calc(100vw - 24px)); padding: 18px 22px; gap: 8px }
+#card.auto small { color: var(--go); font-size: 17px } #card.auto .cline { display: block; background: #fff; color: var(--ink); border-radius: 12px; padding: 9px 14px; font-size: 20px; margin-top: 6px }
+#card.auto .ckey { display: block; font-size: 15px; opacity: .9 } #card.auto .ctap { display: block; font-size: 13px; opacity: .75 }
+#card.auto .ctap::before { content: '▶▶ ' }
 @keyframes cardIn { from { transform: translate(-50%, -50%) scale(.4); opacity: 0 } }
 
 /* ---------------- screens */
@@ -258,8 +263,6 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; padding: 0 }
 .trTop .ib { position: static; flex: none; width: 30px; height: 30px; font-size: 17px; line-height: 26px }
 .trMid { grid-row: 2; grid-column: 1; display: flex; align-items: center; gap: 2px; min-height: 0 }
 .trStage { flex: 0.72; align-self: stretch; min-width: 0 } /* the 3D kid stands here (the scene shows through) */
-#trHex { flex: 1.28; min-width: 0; height: 100%; max-height: 300px; overflow: visible }
-#trHex text { font-weight: 900; paint-order: stroke fill; stroke: var(--ink); stroke-width: 6px; stroke-linejoin: round }
 .trCards { grid-row: 3; grid-column: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 7px; padding-top: 8px }
 .tcard { --c: var(--pink); position: relative; pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px 7px; border-radius: 16px; background: var(--panel); color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink), inset 0 -5px 0 var(--c); font-size: 13px; line-height: 1.1; text-align: center; min-width: 0 }
 .tcard.bat { --c: var(--sky) }
@@ -339,3 +342,30 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; padding: 0 }
 .tmd { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--ink); background: radial-gradient(circle at 35% 32%, #fff3a0 0 30%, #ffc61a 70%) }
 .tmd.silver { background: radial-gradient(circle at 35% 32%, #fff 0 30%, #aeb8cc 70%) } .tmd.bronze { background: radial-gradient(circle at 35% 32%, #ffd9b8 0 30%, #d0844a 70%) } .tmd.none { background: #ddd3bf }
 .trPop .prec { font-size: 14px; font-weight: 700; color: #6b6275; white-space: nowrap } .trPop .prec.new { color: #e0457b; font-size: 16px; animation: precIn .5s cubic-bezier(.2, 1.6, .4, 1) both } @keyframes precIn { 0% { transform: scale(.4) } 100% { transform: scale(1) } }
+
+/* 12-05 roles: the pick screen (mock ①), 'my player' on the map card (mock ②), the training tabs + stat bars (mock ④) */
+#pick { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: calc(10px + var(--sat)) 16px calc(16px + var(--sab)); background: linear-gradient(#3b4fa8, #1b2560); overflow-y: auto }
+#pick .mapTop { width: 100%; max-width: 560px } #pick h2 { margin: 4px 0 2px; font-size: 30px; text-align: center; paint-order: stroke fill; -webkit-text-stroke: 6px var(--ink) }
+.pcard { width: 100%; max-width: 420px; display: flex; align-items: stretch; background: var(--panel); color: var(--ink); border: 4px solid var(--ink); border-radius: 22px; overflow: hidden; box-shadow: 0 6px 0 var(--ink); text-align: left; flex: none }
+.pcard:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--ink) }
+.pcard img { width: 44%; aspect-ratio: 5 / 6; object-fit: cover; background: #6aa3d8; display: block; flex: none }
+.pcard .pt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px }
+.pcard b { font-size: 34px; color: var(--pink) } .pcard.bat b { color: var(--sky) } .pcard small { font-size: 15px; font-weight: 700 } .pcard .chips { margin-top: auto }
+.pcard .chips span { font-size: 13px; padding: 3px 9px }
+.pboth { width: 100%; max-width: 420px; height: 54px; font-size: 19px; flex: none }
+.mapBar .me { display: flex; flex-direction: column; gap: 4px; margin-top: 4px }
+.mapBar .me .mel { font-size: 12px; font-weight: 700; opacity: .8 }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 3px solid var(--ink); border-radius: 12px; overflow: hidden }
+.seg button { height: 34px; font-size: 14px; background: #fff; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px } .seg button + button { border-left: 3px solid var(--ink) }
+.seg button.on { background: var(--go) }
+.xpRow { display: flex; flex-direction: column; gap: 2px } .xpRow small { font-size: 11px; font-weight: 700 }
+.xpRow span { position: relative; height: 9px; border-radius: 5px; background: #e6dcc6; border: 2px solid var(--ink); overflow: hidden } .xpRow span i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pink) } .xpRow.bat span i { background: var(--sky) }
+.trStats { flex: 1.28; min-width: 0; align-self: center; background: var(--panel); color: var(--ink); border: 4px solid var(--ink); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 4px 0 var(--ink) }
+.trStats h3 { margin: 0; font-size: 19px } .trStats .sr { display: flex; flex-direction: column; gap: 2px } .trStats .sr small { font-size: 13px; font-weight: 700; white-space: nowrap } .trStats .sr small em { font-style: normal; color: #d33 }
+.trStats .sr span { position: relative; height: 12px; border-radius: 6px; background: #e6dcc6; border: 2px solid var(--ink); overflow: hidden } .trStats .sr span i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pink); transition: width .7s cubic-bezier(.2, .8, .3, 1) }
+.trStats.bat .sr span i { background: var(--sky) } .trStats .sr span s { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--ink); opacity: .5 }
+.trTabs { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; border: 3px solid var(--ink); border-radius: 12px; overflow: hidden; pointer-events: auto }
+.trTabs button { height: 36px; font-size: 16px; background: #fff; color: var(--ink) } .trTabs button + button { border-left: 3px solid var(--ink) } .trTabs button.on { background: var(--go) }
+#tapFinger { position: fixed; z-index: 11; width: 46px; height: 60px; margin: -6px 0 0 -14px; pointer-events: none; opacity: 0; transition: opacity .08s }
+#tapFinger.on { opacity: 1; animation: tapPress .32s ease-in-out infinite alternate } #tapFinger svg { width: 100%; height: 100%; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)) }
+@keyframes tapPress { from { transform: translateY(14px) scale(1.08) } to { transform: translateY(0) scale(1) } }

@@ -1,7 +1,7 @@
 // Mochi Baseball: the training ground's rules (no drawing): the six drills, how a stat grows, what a session costs, the coins a match pays,
 // and how the trained stats change the match. The game, tools/balance.mjs and tools/check.mjs share it. Every number is in BALANCE.md '훈련'.
 // P = training points of a stat (0..50), the screen shows 50 + P (50 at the start, 100 at the end); f = P / 50 is what the rules use.
-import { K, PITCH, inZone } from './sim.js?v=8bd5893'
+import { K, PITCH, inZone } from './sim.js?v=6ef8498'
 export const STATS = ['cmd', 'vel', 'brk', 'con', 'pow', 'eye']
 export const PMAX = 50
 // one drill = one stat. arm = a throwing drill (the arm rests after it). n = balls, max = best score, medal = gold / silver / bronze scores
@@ -118,3 +118,16 @@ export const BP_FLAGS = [28, 34, 40] // game metres = 70 · 85 · 100 on screen
 export const TRACK_PIT = { v: 13.2, mix: [4, 2, 2, 1, 2, 2, 3, 1], ctrl: 0, brk: 1.2 }
 export const trackDot = (i) => i < 4 ? 2 : i < 8 ? 1 : 0
 export const scoreTrack = (i, zone, swung) => zone === swung ? (i >= 8 ? 3 : 2) : 0
+
+// ---------------------------------------------------------------- two players (2026-12-05 사용자 "투수, 타자 나눠서 키우기")
+// the pitcher owns cmd · vel · brk, the batter owns con · pow · eye (the old one hexagon splits by itself: the stats never mixed).
+// Each player has his own level from xp; coins stay shared. BALANCE.md '선수 레벨'.
+export const SIDE_STATS = { pit: ['cmd', 'vel', 'brk'], bat: ['con', 'pow', 'eye'] }
+export const LV = {
+  xp: { drill: 20, gold: 10, win: 40, lose: 15 }, // a drill of his own side (+10 for gold); a match he played in (a win or not)
+  need: (lv) => 60 + 40 * lv, // xp from Lv.n to Lv.n+1: 100, 140, 180 ...
+  coins: (lv) => 10 * lv, // coins for reaching Lv.n
+}
+export function levelOf(xp) { let lv = 1, x = Math.max(0, xp | 0); while (x >= LV.need(lv)) { x -= LV.need(lv); lv++ } return { lv, cur: x, need: LV.need(lv) } }
+// which players a match trains: role 'pit' -> pitcher only, 'bat' -> batter only, 'both' -> both
+export const sidesOf = (role) => role === 'pit' ? ['pit'] : role === 'bat' ? ['bat'] : ['pit', 'bat']
