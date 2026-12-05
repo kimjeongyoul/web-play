@@ -11,7 +11,7 @@ export const TEXT = {
     myPl: '내 선수', xpOf: '{r} 경험치', trainP: '투수 훈련', trainB: '타자 훈련', lvUp: '{r} Lv.{n}', roleSet: '내 선수',
     autoOff: '공격 · AUTO', autoDef: '수비 · AUTO', autoLine: '안타 {h} · {r}점', autoTap: '탭 = SKIP',
     ak_hr: '{n}번 타자 홈런', ak_rbi: '{n}번 타자 적시타', ak_walkin: '{n}번 타자 밀어내기', ak_dp: '{n}번 타자 병살', ak_side: '삼자 범퇴', ak_none: '무득점',
-    hintTap: '지금 탭!', velNow: '구속', niceCatch: '호수비!',
+    hintTap: '지금 탭!', velNow: '구속', niceCatch: '호수비!', season: '시즌 {n}', place: '{n}위', placeNow: '시즌 {n}위', wl: '{w}승 {l}패', gamesLeft: '남은 경기 {n}', final: '결승', finalIn: '결승 진출!', finalGo: '결승 시작 · 9이닝', finOut: '결승 {a} {sa}:{sb} {b}', reSeason: '새 시즌', champ: '우승!', finLost: '준우승',
     hand: '투수 손', handR: '우투', handL: '좌투', lefty: '좌', tLefty: '좌완',
     // grip card tips for beginners: which pitches keep the fastball arm
     gt_fb: '검지 · 중지로 실밥 가로질러 · 뒤를 아래로 긁기', gt_si: '직구 팔 그대로 · 실밥 따라 잡기', gt_ct: '직구 팔 그대로 · 손가락 살짝 바깥쪽', gt_ch: '직구 팔 그대로 · 손바닥 깊이, OK 모양',
@@ -53,7 +53,7 @@ export const TEXT = {
     myPl: 'My player', xpOf: '{r} XP', trainP: 'Pitcher Training', trainB: 'Batter Training', lvUp: '{r} Lv.{n}', roleSet: 'My player',
     autoOff: 'Batting · AUTO', autoDef: 'Pitching · AUTO', autoLine: '{h} H · {r} R', autoTap: 'Tap = SKIP',
     ak_hr: 'No.{n} home run', ak_rbi: 'No.{n} RBI hit', ak_walkin: 'No.{n} walks in a run', ak_dp: 'No.{n} double play', ak_side: 'Three up, three down', ak_none: 'No runs',
-    hintTap: 'TAP NOW!', velNow: 'Velocity', niceCatch: 'NICE CATCH!',
+    hintTap: 'TAP NOW!', velNow: 'Velocity', niceCatch: 'NICE CATCH!', season: 'Season {n}', place: '#{n}', placeNow: 'Season rank #{n}', wl: '{w}W {l}L', gamesLeft: '{n} games left', final: 'FINAL', finalIn: 'To the FINAL!', finalGo: 'Play the FINAL · 9 innings', finOut: 'Final {a} {sa}:{sb} {b}', reSeason: 'New season', champ: 'CHAMPIONS!', finLost: 'Runner-up',
     hand: 'Pitching arm', handR: 'Right', handL: 'Left', lefty: 'L', tLefty: 'Lefty',
     gt_fb: 'Fingers across the seams · pull down the back', gt_si: 'Fastball arm · fingers along the seams', gt_ct: 'Fastball arm · fingers a bit to the outside', gt_ch: 'Fastball arm · deep in the palm, OK sign',
     gt_fk: 'Fastball arm · fingers spread wide', gt_cv: 'Full arm speed · karate-chop over the front', gt_sl: 'Fastball arm · fingers slice the outer side', gt_kn: 'Stiff wrist · fingertips push, no spin',

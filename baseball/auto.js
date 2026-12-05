@@ -1,7 +1,7 @@
 // Mochi Baseball: a plate appearance played with no pictures, by a stand-in of a given skill (the same loop tools/balance.mjs uses).
 // The game uses it for the half-innings the player did not pick (role 'pit' -> our batting is AUTO, role 'bat' -> our pitching is AUTO),
 // and keeps a short story of the half: hits, runs and the one play worth a line (BALANCE.md '역할').
-import { batterOf, countPitch, advance, nextBatter, aiPitch, aiSwing, playerSwing, resolvePlay, makePitch, throwAt, qualityOf, botPitch, gaugeResult, gaugeSweep, GAUGE, botSwing, inZone } from './sim.js?v=6ef8498'
+import { batterOf, countPitch, advance, nextBatter, aiPitch, aiSwing, playerSwing, resolvePlay, makePitch, throwAt, qualityOf, botPitch, gaugeResult, gaugeSweep, GAUGE, botSwing, inZone } from './sim.js?v=9bf9af2'
 
 // the stand-in for the side the player did not pick: a little under a fair player (0.7), so playing it yourself still pays
 export const AUTO_SKILL = 0.6
