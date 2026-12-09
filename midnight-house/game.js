@@ -1,21 +1,28 @@
 // 자정 하숙집: the game itself. First person: no body, only a hand with a flashlight.
-// Flow: title -> roam (look, tap a door) -> door (hold = listen, tap = open) -> opening -> pass | death -> card -> roam ... -> end
+// Flow: title -> story -> walk (move, look, aim at a thing) -> hold = listen / tap = search -> nothing | item | note | death -> card -> walk again at the area entrance ... -> end
 import { THREE, kit, M, R, setGore, makeFace, makeFigure, makeHand, makeTorch, surfaceTex, wallPiece } from './models.js'
-import { ROOMS, buildRoom, disposeRoom } from './rooms.js'
+import { ROOMS } from './rooms.js'
 import { DEATHS } from './deaths.js'
 import { TEXT, LANGUAGES } from './text.js'
 import { audio } from './sound.js'
 import { STORY } from './story.js'
+import { makePost } from './post.js'
+import { AREAS, buildHouse } from './house.js'
 
 const $ = (id) => document.getElementById(id)
 const PI = Math.PI, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x) }, lerp = (a, b, k) => a + (b - a) * k
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
-const START = [0, 1.55, 5.2], EYE = 1.55, BULB = 3.6, BEAM = 46
+const EYE = 1.55, BULB = 7.0, BEAM = 46, SPEED = 1.9, REACH = 2.1, JR = 46
 
-// ---- save: death book + settings + where the run is
-const KEY = 'midnight_house_v1'
-const blank = () => ({ book: {}, set: { music: 0.7, sfx: 0.9, lang: (navigator.language || 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en', shake: true, gore: true }, room: 0, deaths: 0, secs: 0 })
-function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { const b = blank(); return { ...b, ...s, set: { ...b.set, ...s.set }, book: s.book || {} } } } catch (e) { /* private mode */ } return blank() }
+// ---- save: death book + settings + what you carry, what you opened, where you are
+const KEY = 'midnight_house_v2'
+const blank = () => ({ book: {}, set: { music: 0.7, sfx: 0.9, lang: (navigator.language || 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en', shake: true, gore: true }, deaths: 0, secs: 0, inv: {}, done: {}, marks: {}, area: 'r102', started: 0 })
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null'), b = blank(); if (s) return { ...b, ...s, set: { ...b.set, ...s.set }, book: s.book || {}, inv: s.inv || {}, done: s.done || {}, marks: s.marks || {} }
+    const old = JSON.parse(localStorage.getItem('midnight_house_v1') || 'null'); if (old) { b.book = old.book || {}; b.set = { ...b.set, ...old.set }; return b } // the death book of the first version is kept
+  } catch (e) { /* private mode */ } return blank()
+}
 const save = load()
 function store() { try { localStorage.setItem(KEY, JSON.stringify(save)) } catch (e) { /* private mode */ } }
 const urlLang = /[?&]lang=(\w+)/.exec(location.search); if (urlLang && TEXT[urlLang[1]]) save.set.lang = urlLang[1]
@@ -23,38 +30,40 @@ const T = (k, v) => { let s = (TEXT[save.set.lang] || TEXT.en)[k] ?? TEXT.en[k] 
 const bookCount = () => DEATHS.filter((d) => save.book[d.id]).length
 
 // ---- state
-const S = { mode: 'title', room: 0, at: -1, t: 0, pos: new THREE.Vector3(...START), yaw: 0, pitch: 0, roll: 0, bob: 0, lean: 0, shake: 0, flash: 0, blackA: 1, blackT: 0, blackV: 1.5,
-  listen: false, low: 0, approached: false, paused: false, layout: null, tw: null, op: null, ps: null, dz: null, flick: 0, timers: [], sc: { t: 0, next: 3.5, step: 2 }, fresh: new Set() }
-const P = { down: false, id: 0, x: 0, y: 0, x0: 0, y0: 0, t0: 0, drag: false, hit: -1 }
-let room = null, hits = []
+const S = { mode: 'title', room: 0, area: 'corr', t: 0, pos: new THREE.Vector3(-3.4, EYE, -1.6), yaw: PI, pitch: 0, roll: 0, bob: 0, dist: 0, lean: 0, shake: 0, flash: 0, wob: 0, blackA: 1, blackT: 0, blackV: 1.5,
+  listen: false, hold: null, aim: null, torch: true, touch: false, paused: false, op: null, dz: null, flick: 0, timers: [], sc: { t: 0, next: 8, step: 1 }, fresh: new Set() }
+const K = {}, J = { x: 0, y: 0 }, TP = { move: null, look: null }, MS = { drag: false }
 
 // ---- scene
-const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020203); scene.fog = new THREE.Fog(0x020203, 3.5, 14)
+const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+const post = makePost(renderer)
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x010101); scene.fog = new THREE.Fog(0x010101, 2.5, 16)
 const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 60); camera.rotation.order = 'YXZ'; scene.add(camera)
-const amb = new THREE.AmbientLight(0x8a94b0, 0.2); scene.add(amb)
-const bulbLight = new THREE.PointLight(0xffb070, BULB, 11, 1.6); bulbLight.position.set(0, 2.5, 2.4); scene.add(bulbLight)
-const moon = new THREE.DirectionalLight(0x8fa6d8, 0); moon.position.set(-3, 8, 4); scene.add(moon)
-const spot = new THREE.SpotLight(0xfff0cf, BEAM, 15, 0.3, 0.5, 1.4); camera.add(spot, spot.target)
+const amb = new THREE.AmbientLight(0x8a8468, 0.34); scene.add(amb)
+const bulbLight = new THREE.PointLight(0xd8a868, BULB, 12, 1.5); scene.add(bulbLight)
+const spot = new THREE.SpotLight(0xf0e2b8, BEAM, 15, 0.46, 0.6, 1.4); camera.add(spot, spot.target)
 const hand = makeHand(), handBase = new THREE.Vector3(); camera.add(hand)
 const face = makeFace(); face.visible = false; face.position.set(0, -0.05, -0.62); camera.add(face)
 const figure = makeFigure(); figure.visible = false; scene.add(figure)
-// the place the camera wakes up in after a death: same floor and wall as the room, far below it
+const house = buildHouse(); scene.add(house.group)
+const doors = house.things.filter((o) => o.kind === 'door')
+// a death plays in its own frame: origin at the thing that killed you, +z toward you. The camera rides in it for the first half second.
+const rig = new THREE.Group(); scene.add(rig)
+// the place the camera wakes up in after a death: floor and wall of that death's room, far below the house
 const stage = new THREE.Group(); stage.position.y = -40; stage.visible = false; scene.add(stage)
-const stageLight = new THREE.PointLight(0xffa07a, 2.2, 10, 1.5); stageLight.position.set(0.3, 2.4, 1.3); stage.add(stageLight)
-const torch = makeTorch(), torchSpot = new THREE.SpotLight(0xfff0cf, 40, 9, 0.62, 0.6, 1.3); torchSpot.target.position.set(-0.4, 0.5, -1); stage.add(torch, torchSpot, torchSpot.target)
+const stageLight = new THREE.PointLight(0xd8a070, 2.0, 10, 1.5); stageLight.position.set(0.3, 2.4, 1.3); stage.add(stageLight)
+const torch = makeTorch(), torchSpot = new THREE.SpotLight(0xf0e2b8, 40, 9, 0.62, 0.6, 1.3); torchSpot.target.position.set(-0.4, 0.5, -1); stage.add(torch, torchSpot, torchSpot.target)
 const stageMats = {}
 const stageMat = (i) => stageMats[i] || (stageMats[i] = { w: new THREE.MeshLambertMaterial({ map: surfaceTex(...ROOMS[i].wall) }), f: new THREE.MeshLambertMaterial({ map: surfaceTex(ROOMS[i].floor[0], ROOMS[i].floor[1], ROOMS[i].floor[2], 4, 4) }) })
 const disposeGroup = (g) => g.traverse((o) => { if (o.geometry) o.geometry.dispose() })
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
 
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h
+  const w = window.innerWidth, h = window.innerHeight; post.resize(w, h); camera.aspect = w / h
   camera.fov = clamp(2 * Math.atan(Math.tan(0.52) / camera.aspect) * 180 / PI, 60, 96); camera.updateProjectionMatrix()
   const hh = 0.55 * Math.tan(camera.fov * PI / 360), hw = hh * camera.aspect
-  handBase.set(hw * 0.52, -hh * 0.7, -0.55); hand.position.copy(handBase); spot.position.set(handBase.x, handBase.y + 0.03, -0.82); spot.target.position.set(0, 0, -6)
-  lensCv.width = Math.max(2, w >> 1); lensCv.height = Math.max(2, h >> 1)
+  handBase.set(hw * 0.5, -hh * 0.68, -0.55); hand.position.copy(handBase); spot.position.set(handBase.x, handBase.y + 0.03, -0.82); spot.target.position.set(0, 0, -6)
+  lensCv.width = post.w; lensCv.height = post.h
 }
 
 // ---- lens: what ends up on the glass during and after a death
@@ -64,7 +73,7 @@ function lensDraw(dt) {
   const w = lensCv.width, h = lensCv.height, x = lx; x.clearRect(0, 0, w, h); if (!lens.kind) return
   lens.t += dt; const t = lens.t, s = lens.s, u = Math.min(w, h), k = lens.kind
   if (k === 'blood' || k === 'water') {
-    const col = k === 'water' ? '60,110,120' : save.set.gore ? '112,4,6' : '10,10,16'
+    const col = k === 'water' ? '60,110,120' : save.set.gore ? '60,3,4' : '10,10,16'
     const g = x.createRadialGradient(w / 2, h / 2, u * 0.25, w / 2, h / 2, Math.max(w, h) * 0.75); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(1, `rgba(${col},${Math.min(0.6, 0.2 + t * 0.1)})`); x.fillStyle = g; x.fillRect(0, 0, w, h)
     x.fillStyle = `rgba(${col},.4)`; for (let i = 14; i < 19; i++) { const [a, b, c] = s[i]; x.beginPath(); x.ellipse((a < 0.5 ? a * 0.5 : 0.5 + a * 0.5) * w, b * h, u * (0.04 + c * 0.08), u * (0.03 + c * 0.07), a * 3, 0, 7); x.fill() }
     x.fillStyle = `rgba(${col},.82)`
@@ -90,76 +99,101 @@ function lensDraw(dt) {
   }
 }
 
-// ---- rooms
-function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a }
-function enterRoom(n, keep) {
-  if (room) { scene.remove(room.group); disposeRoom(room) }
-  S.room = n
-  if (!keep || !S.layout) S.layout = shuffle([0, ...ROOMS[n].deaths]).map((id) => ({ death: id, sign: id ? DEATHS[id - 1].sign : null, mark: false }))
-  room = buildRoom(n, S.layout); scene.add(room.group)
-  hits = room.doors.map((d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.6, 0.5), M.void); m.visible = false; m.position.set(d.x, 1.3, 0.1); m.userData.i = d.i; room.group.add(m); return m })
-  const open = !!room.def.open
-  bulbLight.visible = !open; moon.intensity = open ? 0.9 : 0; amb.intensity = open ? 0.5 : 0.2
-  stage.visible = false; room.group.visible = true; hand.visible = true; spot.visible = true; figure.visible = false; face.visible = false
-  S.pos.set(...START); S.yaw = S.roll = S.lean = 0; S.pitch = camera.aspect < 1 ? -0.14 : 0; S.at = -1; S.listen = false; S.tw = S.op = S.ps = S.dz = null; S.timers.length = 0; S.flick = 0
-  S.sc = { t: 0, next: R(3, 5), step: n === 0 && !keep ? 2 : 0 }
-  lens.kind = null; audio.listen(null); audio.heart(0); audio.mood(n / 9); audio.box(n >= 6)
-  S.mode = 'roam'; ui(); if (!keep) showNote(n)
+// ---- the house: what the save says is open, taken, marked
+function syncHouse() {
+  for (const o of house.things) {
+    o.done = !!save.done[o.id]
+    if (o.kind === 'door') { o.open = o.done ? 1 : 0; o.col.off = o.done }
+    if (o.move) { o.base = o.base || o.move.position.clone(); o.move.position.copy(o.base); if (o.done) o.move.position.x += o.by[0], o.move.position.y += o.by[1], o.move.position.z += o.by[2] }
+    if (o.take) o.take.visible = !o.done
+    if (o.mark) o.mark.visible = !!save.marks[o.id]
+  }
+  const f = !!save.done.fusebox, st = house.byId.stairs; house.byId.fusebox.lamp.visible = f; st.boards.visible = f; st.signG.visible = !f; house.stairLight.intensity = f ? 3.2 : 0
 }
-function hitDoor(cx, cy) {
-  if (!room) return -1
-  ndc.set(cx / window.innerWidth * 2 - 1, -(cy / window.innerHeight) * 2 + 1); camera.updateMatrixWorld(); ray.setFromCamera(ndc, camera)
-  const h = ray.intersectObjects(hits, false); return h.length ? h[0].object.userData.i : -1
-}
+function setArea(a, keep) { if (!a) return; S.area = a; if (!keep) save.area = a; const b = AREAS[a].bulb; bulbLight.position.set(b[0], 2.15, b[1]); audio.mood(Object.keys(AREAS).indexOf(a) / 9); ui() }
 const later = (sec, fn) => S.timers.push({ at: S.t + sec, fn })
+let toastTimer = 0
+function toast(s) { const e = $('toast'); e.textContent = s; e.classList.remove('hide'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.add('hide'), 2600) }
 
-// ---- moving and doors
-function tween(to, dur, then) { S.tw = { p0: S.pos.clone(), p1: new THREE.Vector3(...to), yaw0: S.yaw, pitch0: S.pitch, t: 0, dur, then, step: 0 } }
-function walkTo(i) { const d = room.doors[i]; S.mode = 'walk'; S.approached = true; ui(); tween([d.x, EYE, 1.5], 0.3 + Math.hypot(d.x - S.pos.x, 1.5 - S.pos.z) * 0.22, () => { S.mode = 'door'; S.at = i; audio.heart(1); ui() }) }
-function walkBack() { if (S.mode !== 'door') return; stopListen(); S.mode = 'walk'; S.at = -1; audio.heart(0); ui(); tween(START, 1.0, () => { S.mode = 'roam'; ui() }) }
-function startListen() { S.listen = true; audio.listen(room.doors[S.at].sign); audio.duck(2.5, 0.05); audio.heart(1.6) }
-function stopListen() { if (!S.listen) return; S.listen = false; audio.listen(null); audio.heart(S.mode === 'door' ? 1 : 0) }
-function openDoor(i) {
-  if (S.mode !== 'door' || i < 0) return
-  stopListen(); S.mode = 'opening'; S.op = { d: room.doors[i], t: 0, wait: R(1.5, 2.7) }; S.yaw = S.yaw * 0.3; ui(); audio.play('creakSlow'); audio.duck(3); audio.heart(1.9)
+// ---- walking: one speed, a circle against boxes
+function moveTick(dt) {
+  let mx = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0) + J.x, mz = (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0) - J.y
+  const len = Math.hypot(mx, mz); if (len < 0.08 || S.listen) { S.bob *= Math.exp(-dt * 8); return } if (len > 1) { mx /= len; mz /= len }
+  const sn = Math.sin(S.yaw), cs = Math.cos(S.yaw), sp = SPEED * dt, x0 = S.pos.x, z0 = S.pos.z
+  const [x, z] = house.collide(x0 + (-sn * mz + cs * mx) * sp, z0 + (-cs * mz - sn * mx) * sp); S.pos.x = x; S.pos.z = z
+  const d = Math.hypot(x - x0, z - z0), was = Math.floor(S.dist / 0.72); S.dist += d; S.bob = Math.abs(Math.sin(S.dist * 4.4)) * 0.035
+  if (Math.floor(S.dist / 0.72) > was) audio.play('step')
+  const a = house.areaAt(x, z); if (a && a !== S.area) setArea(a)
 }
-function nextRoom() {
-  save.secs = Math.round(save.secs); if (S.room >= 9) { ending(); return }
-  save.room = S.room + 1; store(); S.layout = null; enterRoom(S.room + 1); S.blackA = 1; S.blackT = 0; S.blackV = 1.2
+// ---- the thing under the centre dot
+const usable = (o) => o.kind === 'door' ? !o.open : !(o.done && (o.kind === 'empty' || o.kind === 'item' || o.kind === 'fuse'))
+const actLabel = (o) => o.kind === 'note' ? 'actRead' : o.kind === 'door' || !(o.msg || o.kind === 'fuse' || o.kind === 'stairs') ? 'actOpen' : 'actLook'
+const trapNow = (o) => o.kind === 'trap' || (o.kind === 'stairs' && !save.done.fusebox)
+function aimTick() {
+  camera.updateMatrixWorld(); ray.setFromCamera(ndc.set(0, 0), camera); ray.far = REACH
+  let o = null; for (const h of ray.intersectObjects(house.hits, false)) { const c = h.object.userData.o; if (c.kind === 'door' || c.area === S.area) { o = c; break } }
+  if (o !== S.aim) { S.aim = o; if (S.hold) { S.hold = null; stopListen() } ui() }
+}
+function actDown() { if (S.mode !== 'walk' || S.paused || S.hold || !S.aim || !usable(S.aim)) return; S.hold = { t: 0, o: S.aim } }
+function actUp() { const h = S.hold; S.hold = null; if (S.listen) { stopListen(); return } if (h) search(h.o) }
+function startListen(o) { S.listen = true; save.heard = 1; audio.listen(trapNow(o) ? DEATHS[o.death - 1].sign : null); audio.duck(2.5, 0.05); audio.heart(1.6); ui() }
+function stopListen() { if (!S.listen) return; S.listen = false; audio.listen(null); audio.heart(0); ui() }
+function torchToggle() { if (S.mode !== 'walk' && S.mode !== 'search') return; S.torch = !S.torch; spot.visible = S.torch; hand.userData.lens.visible = S.torch; audio.play('click'); ui() }
+function search(o) {
+  if (S.mode !== 'walk' || !o || !usable(o)) return
+  save.used = 1
+  if (o.kind === 'door') {
+    if (save.inv[o.key]) { o.open = 1; o.done = true; o.col.off = true; save.done[o.id] = 1; audio.play('creak'); toast(T('unlocked')) }
+    else { o.shake = 0.5; audio.play('rattle'); S.shake = Math.max(S.shake, 0.12); toast(T('locked', { item: T('i_' + o.key) })) }
+  } else if (o.kind === 'fuse') {
+    if (save.inv.fuse) { save.done.fusebox = 1; delete save.inv.fuse; syncHouse(); audio.play('flick'); S.flick = 0.7; S.wob = 0.5; toast(T('fuseIn')) } else { audio.play('click'); toast(T('needFuse')) }
+  } else if (o.kind === 'note') { audio.play('page'); showNote(o.note); save.done[o.id] = 1 }
+  else { S.mode = 'search'; S.op = { o, t: 0, wait: o.death ? R(0.9, 1.5) : 0.7 }; audio.play('creakSlow'); audio.duck(2); audio.heart(1.9) }
+  store(); ui()
+}
+function found(o) {
+  S.mode = 'walk'; audio.heart(0)
+  if (trapNow(o)) { startDeath(DEATHS[o.death - 1], o); return }
+  if (o.kind === 'stairs') { audio.play('thump'); toast(T('stairsStub')) }
+  else if (o.kind === 'item') { save.inv[o.item] = 1; save.done[o.id] = 1; audio.play('newcard'); toast(T('got', { item: T('i_' + o.item) })) }
+  else { audio.play('thump'); S.shake = Math.max(S.shake, 0.15); toast(T(o.msg || 'empty')); if (!o.again) save.done[o.id] = 1 }
+  store(); syncHouse(); ui()
 }
 
 // ---- scares: silence -> small sound -> fake -> real, at random gaps
 function small() { audio.play(pick(['stepsAbove', 'whisper', 'thump', 'creakSlow', 'drip']), 1, R(-0.8, 0.8)); if (Math.random() < 0.5) S.flick = 0.5 }
 function fake() {
-  const k = Math.floor(Math.random() * 3)
-  if (k === 0) { audio.play('swell'); audio.duck(3.2); audio.heart(1.8); later(3.4, () => audio.heart(S.mode === 'door' ? 1 : 0)) }
-  else if (k === 1) { S.flick = 0.9; audio.play('flick'); later(0.45, () => { const an = S.yaw + (Math.random() < 0.5 ? 0.45 : -0.45); figure.position.set(clamp(S.pos.x - Math.sin(an) * 3, -3, 3), 0, Math.max(0.6, S.pos.z - Math.cos(an) * 3)); figure.rotation.y = an; figure.visible = true; later(0.4, () => { figure.visible = false }) }) }
-  else { const d = pick(room.doors); d.shake = 0.9; audio.play('rattle', 1, d.x / 2); S.shake = Math.max(S.shake, 0.2) }
+  const k = Math.floor(Math.random() * 3), shut = doors.filter((d) => !d.open)
+  if (k === 0) { audio.play('swell'); audio.duck(3.2); audio.heart(1.8); later(3.4, () => audio.heart(0)) }
+  else if (k === 1 || !shut.length) { S.flick = 0.9; S.wob = 0.6; audio.play('flick'); later(0.45, () => { const an = S.yaw + (Math.random() < 0.5 ? 0.4 : -0.4); figure.position.set(S.pos.x - Math.sin(an) * 3, 0, S.pos.z - Math.cos(an) * 3); figure.rotation.y = an; figure.visible = true; later(0.4, () => { figure.visible = false }) }) }
+  else { const d = pick(shut); d.shake = 0.9; audio.play('rattle', 1, clamp((d.x - S.pos.x) / 4, -1, 1)); S.shake = Math.max(S.shake, 0.2) }
 }
-function real() { face.visible = true; face.rotation.z = R(-0.2, 0.2); audio.play('stinger'); S.shake = 1; S.flash = 0.3; S.flick = 0.6; audio.heart(2.2); later(0.34, () => { face.visible = false }); later(3, () => audio.heart(S.mode === 'door' ? 1 : 0)) }
+function real() { face.visible = true; face.rotation.z = R(-0.2, 0.2); audio.play('stinger'); S.shake = 1; S.flash = 0.3; S.flick = 0.6; S.wob = 1; audio.heart(2.2); later(0.34, () => { face.visible = false }); later(3, () => audio.heart(0)) }
 function scareTick(dt) {
   const c = S.sc; c.t += dt; if (c.t < c.next) return; c.t = 0
-  if (c.step === 0) { audio.duck(4); c.step = 1; c.next = R(3, 5) }
-  else if (c.step === 1) { small(); c.step = Math.random() < 0.35 ? 1 : 2; c.next = R(5, 9) }
-  else if (c.step === 2) { fake(); c.step = 3; c.next = R(5, 11) }
-  else if (Math.random() < 0.55) { real(); c.step = 0; c.next = R(9, 16) }
-  else { if (Math.random() < 0.5) fake(); else small(); c.next = R(4, 9) }
+  if (c.step === 0) { audio.duck(4); c.step = 1; c.next = R(4, 7) }
+  else if (c.step === 1) { small(); c.step = Math.random() < 0.35 ? 1 : 2; c.next = R(7, 12) }
+  else if (c.step === 2) { fake(); c.step = 3; c.next = R(8, 14) }
+  else if (Math.random() < 0.5) { real(); c.step = 0; c.next = R(12, 20) }
+  else { if (Math.random() < 0.5) fake(); else small(); c.next = R(6, 11) }
 }
 
 // ---- death: half a second of something in the face, a cut, then the view from the floor
-function startDeath(d, door) {
-  clearTimeout(noteTimer); $('note').classList.add('hide')
-  stopListen(); S.mode = 'death'; S.tw = S.op = null; S.timers.length = 0; face.visible = figure.visible = false
-  const first = !save.book[d.id]; save.book[d.id] = (save.book[d.id] || 0) + 1; save.deaths++; if (first) S.fresh.add(d.id); store()
-  if (door) { door.pivot.rotation.y = 1.5; door.open = 1.5; if (door.death === d.id) S.layout[door.i].mark = true }
-  const k = kit(); d.kill(k); const dx = door ? door.x : 0; k.g.position.set(dx, 0, -1.3); scene.add(k.g)
-  S.dz = { d, first, t: 0, kg: k.g, dx, phase: 0, q: d.sfx.map(([n, at]) => ({ n, at: at + 0.12 })), once: new Set(), tick: null, sg: null, p0: S.pos.clone(), pitch0: S.pitch, yaw0: S.yaw, cardAt: 0 }
-  audio.listen(null); audio.heart(0); audio.play('bang'); audio.play('gasp'); later(0.12, () => audio.play('scream')); S.shake = 1.2; S.flash = 0.45; ui()
+function startDeath(d, o) {
+  hideNote(); stopListen(); S.mode = 'death'; S.op = S.hold = null; S.timers.length = 0; face.visible = figure.visible = false; if (document.pointerLockElement) document.exitPointerLock()
+  const first = !save.book[d.id]; save.book[d.id] = (save.book[d.id] || 0) + 1; save.deaths++; if (first) S.fresh.add(d.id)
+  if (o) { save.marks[o.id] = 1; if (o.mark) o.mark.visible = true } store()
+  S.room = Math.ceil(d.id / 2) - 1
+  const ox = o ? o.x : S.pos.x - Math.sin(S.yaw) * 1.6, oz = o ? o.z : S.pos.z - Math.cos(S.yaw) * 1.6, ang = Math.atan2(S.pos.x - ox, S.pos.z - oz)
+  rig.position.set(ox, 0, oz); rig.rotation.y = ang; S.pos.set(0, EYE, Math.max(1.2, Math.hypot(S.pos.x - ox, S.pos.z - oz))); S.yaw = Math.atan2(Math.sin(S.yaw - ang), Math.cos(S.yaw - ang)); rig.add(camera)
+  const k = kit(); d.kill(k); k.g.position.set(0, 0, -1.3); rig.add(k.g)
+  S.dz = { d, first, t: 0, kg: k.g, dx: 0, phase: 0, q: d.sfx.map(([n, at]) => ({ n, at: at + 0.12 })), once: new Set(), tick: null, sg: null, p0: S.pos.clone(), pitch0: S.pitch, yaw0: S.yaw, cardAt: 0 }
+  audio.listen(null); audio.heart(0); audio.play('bang'); audio.play('gasp'); later(0.12, () => audio.play('scream')); S.shake = 1.2; S.flash = 0.45; S.wob = 1; ui()
 }
 function buildStage(d) {
   const a = kit(), m = stageMat(S.room), fl = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), m.f); fl.rotation.x = -PI / 2; fl.position.z = 0.5; a.g.add(fl, wallPiece(m.w, -5, 5, 0, 3.4, -2))
   if (!ROOMS[S.room].open) { const c = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), M.dark); c.rotation.x = PI / 2; c.position.set(0, 3.4, 0.5); a.g.add(c) }
-  const tick = d.after(a); stage.add(a.g); stage.visible = true; room.group.visible = false; hand.visible = false; spot.visible = false; bulbLight.visible = false
+  const tick = d.after(a); stage.add(a.g); stage.visible = true; scene.add(camera); house.group.visible = false; hand.visible = false; spot.visible = false; bulbLight.visible = false
   return { g: a.g, tick }
 }
 function afterCam(d, t) {
@@ -182,7 +216,7 @@ function deathTick(dt) {
     else if (d.mode === 'fall') { g.position.set(z.dx, 0, 0.1); S.pos.z = lerp(z.p0.z, 0.8, e); S.pos.y = lerp(EYE, 0.6, e); S.pitch = lerp(z.pitch0, -1.1, e); S.roll = e * 0.5 }
     else { g.position.z = lerp(-1.3, -0.5, e); S.pos.z = lerp(z.p0.z, 0.2, e); S.pos.y = lerp(EYE, 1.1, e); S.roll = e * 1.4; S.pitch = lerp(z.pitch0, -0.2, e) }
     if (t > 0.3 && !lens.kind) lensStart(d.lens)
-    if (t >= 0.55) { z.phase = 1; S.blackA = S.blackT = 1; scene.remove(g); disposeGroup(g); z.kg = null; const st = buildStage(d); z.sg = st.g; z.tick = st.tick }
+    if (t >= 0.55) { z.phase = 1; S.blackA = S.blackT = 1; rig.remove(g); disposeGroup(g); z.kg = null; const st = buildStage(d); z.sg = st.g; z.tick = st.tick }
     return
   }
   const at = t - 1.25; if (at < 0) return
@@ -197,25 +231,35 @@ function showCard() {
   $('dcCount').textContent = T('collected', { n: bookCount() }); $('dcTap').textContent = T('tapNext')
   const c = $('deathCard'); c.classList.remove('hide', 'tap'); setTimeout(() => c.classList.add('tap'), 800); audio.play('card'); if (z.first) audio.play('newcard'); ui()
 }
-function retry() {
-  const z = S.dz; if (z && z.sg) { stage.remove(z.sg); disposeGroup(z.sg) } if (z && z.kg) { scene.remove(z.kg); disposeGroup(z.kg) }
-  $('deathCard').classList.add('hide'); $('black').style.background = '#000'; enterRoom(S.room, true); S.blackA = 1; S.blackT = 0; S.blackV = 1.5
+function clearDeath() {
+  const z = S.dz; if (z && z.sg) { stage.remove(z.sg); disposeGroup(z.sg) } if (z && z.kg) { rig.remove(z.kg); disposeGroup(z.kg) }
+  S.dz = null; scene.add(camera); stage.visible = false; house.group.visible = true; hand.visible = true; bulbLight.visible = true; lens.kind = null; $('deathCard').classList.add('hide'); $('black').style.background = '#000'
 }
+// back at the entrance of the area you died in; keys and opened things stay
+function respawn() {
+  const sp = AREAS[S.area].spawn; S.pos.set(sp[0], EYE, sp[1]); S.yaw = sp[2]; S.pitch = camera.aspect < 1 ? -0.1 : 0; S.roll = S.lean = S.bob = 0; S.aim = S.hold = S.op = null; S.timers.length = 0; S.listen = false
+  audio.listen(null); audio.heart(0); spot.visible = S.torch; S.sc = { t: 0, next: R(8, 12), step: 0 }; S.mode = 'walk'; setArea(S.area)
+}
+function retry() { clearDeath(); respawn(); S.blackA = 1; S.blackT = 0; S.blackV = 1.5 }
 
 // ---- screens
 function ui() {
-  const m = S.mode; $('hud').classList.toggle('hide', m === 'title' || m === 'story' || m === 'end' || m === 'death'); $('act').classList.toggle('hide', m !== 'door')
-  const hint = $('hint'), showHint = S.room < 2 && (m === 'roam' || m === 'door'); hint.classList.toggle('hide', !showHint); hint.classList.toggle('up', m === 'door')
-  if (showHint) hint.textContent = m === 'door' ? T('hintListen') : S.approached ? T('hintSign') : T('hintTap')
-  $('roomNo').textContent = T('room', { n: S.room + 1 }); $('roomName').textContent = T('r' + (S.room + 1)); $('bookN').textContent = bookCount()
+  const m = S.mode, walk = m === 'walk' || m === 'search', o = walk ? S.aim : null, can = m === 'walk' && o && usable(o)
+  $('hud').classList.toggle('hide', m === 'title' || m === 'story' || m === 'end' || m === 'death' || m === 'card'); $('walkUi').classList.toggle('hide', !walk)
+  $('ret').classList.toggle('on', !!o); const aim = $('aim'); aim.classList.toggle('hide', !o); if (o) aim.textContent = T(o.n) + (usable(o) ? '' : ' · ' + T('checked'))
+  const b = $('actBtn'); b.classList.toggle('hide', !can); b.classList.toggle('ear', S.listen); if (can) b.textContent = T(S.listen ? 'listening' : actLabel(o))
+  const hint = $('hint'), showHint = walk && !save.heard; hint.classList.toggle('hide', !showHint); if (showHint) hint.textContent = T(save.used ? 'hintEar' : S.touch ? 'hintTouch' : 'hintPc')
+  $('roomName').textContent = T('a_' + S.area); $('bookN').textContent = bookCount(); $('inv').textContent = Object.keys(save.inv).map((k) => T('i_' + k)).join(' · ')
+  const tb = $('torchBtn'); tb.textContent = T('torch'); tb.classList.toggle('off', !S.torch)
 }
 function applyText() {
   document.documentElement.lang = save.set.lang
-  const set = { t1: 'title1', t2: 'title2', tSub: 'sub', tBookText: 'book', tSetText: 'settings', openBtn: 'open', backBtn: 'back', bookClose: 'close', panelClose: 'close', bookTitle: 'book', bookHint: 'bookHint', panelTitle: 'settings', endTitle: 'endTitle', endDeathsL: 'endDeaths', endBookL: 'endBook', replayBtn: 'replay', endBookBtn: 'book' }
+  const set = { t1: 'title1', t2: 'title2', tSub: 'sub', tBookText: 'book', tSetText: 'settings', bookClose: 'close', panelClose: 'close', bookTitle: 'book', bookHint: 'bookHint', panelTitle: 'settings', endTitle: 'endTitle', endDeathsL: 'endDeaths', endBookL: 'endBook', replayBtn: 'replay', endBookBtn: 'book' }
   for (const id in set) $(id).textContent = T(set[id])
-  $('tapStart').textContent = T(save.room > 0 ? 'cont' : 'start'); ui()
+  $('tapStart').textContent = T(save.started ? 'cont' : 'start'); ui()
 }
 function applySet() { audio.vol.music = save.set.music; audio.vol.sfx = save.set.sfx; audio.apply(); setGore(save.set.gore); store() }
+function pause() { S.paused = true; for (const k in K) K[k] = false; J.x = J.y = 0; S.hold = null; stopListen(); if (document.pointerLockElement) document.exitPointerLock() }
 const clockText = () => { const m = Math.min(359, Math.floor(save.secs / 2)); return '0' + Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') }
 const ST = () => STORY[save.set.lang] || STORY.en
 let noteTimer = 0
@@ -230,35 +274,36 @@ function intro(then) {
 }
 function start() {
   if (S.mode === 'story') return
-  if (save.room === 0 && !save.introSeen) { save.introSeen = 1; store(); intro(start); return }
-  audio.unlock(); $('title').classList.add('hide'); $('end').classList.add('hide'); $('black').style.background = '#000'
-  S.layout = null; enterRoom(clamp(save.room, 0, 9)); S.sc = { t: 0, next: 3.5, step: 2 }; S.blackA = 1; S.blackT = 0; S.blackV = 0.8; audio.play('slam')
+  if (!save.started && !save.introSeen) { save.introSeen = 1; store(); intro(start); return }
+  audio.unlock(); $('title').classList.add('hide'); $('end').classList.add('hide'); clearDeath()
+  if (!save.started) { save.started = 1; save.area = 'r102'; store() }
+  S.area = AREAS[save.area] ? save.area : 'r102'; syncHouse(); respawn(); S.sc = { t: 0, next: 8, step: 1 }; S.blackA = 1; S.blackT = 0; S.blackV = 0.8; audio.play('slam')
 }
-function home() { closeScreens(); hideNote(); if (room) { S.mode = 'title'; audio.heart(0); audio.listen(null); $('deathCard').classList.add('hide'); if (S.dz) retry(); S.mode = 'title' } $('end').classList.add('hide'); $('title').classList.remove('hide'); $('black').style.background = '#000'; S.blackT = 0; applyText() }
+function home() { closeScreens(); hideNote(); clearDeath(); S.mode = 'title'; audio.heart(0); audio.listen(null); spot.visible = true; setArea('corr', true); $('end').classList.add('hide'); $('title').classList.remove('hide'); S.blackT = 0; applyText() }
 function ending() {
-  S.mode = 'end'; const time = clockText(); save.room = 0; store(); audio.heart(0); audio.listen(null); audio.box(false); audio.mood(0); audio.play('dawn')
-  $('black').style.background = 'linear-gradient(#1c2440,#b86a4a 70%,#f0c080)'; S.blackA = S.blackT = 1
+  S.mode = 'end'; const time = clockText(); save.started = 0; store(); audio.heart(0); audio.listen(null); audio.box(false); audio.mood(0); audio.play('dawn'); if (document.pointerLockElement) document.exitPointerLock()
+  $('black').style.background = 'linear-gradient(#15140f,#5a3a26 70%,#a8875a)'; S.blackA = S.blackT = 1
   const n = bookCount(); $('endSub').textContent = T('endSub', { time }); $('endDeaths').textContent = save.deaths; $('endBook').textContent = n + '/20'; $('endMore').textContent = n < 20 ? T('endMore', { n: 20 - n }) : T('endAll')
   $('endStory').innerHTML = ST().ending.map((l) => l.replace(/[&<>]/g, (c) => '&#' + c.charCodeAt(0) + ';')).join('<br>'); $('note').classList.add('hide')
   $('end').classList.remove('hide'); ui()
 }
-function newRun() { save.room = 0; save.deaths = 0; save.secs = 0; store() }
-// death book: a picture of what killed you, never of you
+function newRun() { save.started = 0; save.deaths = 0; save.secs = 0; save.inv = {}; save.done = {}; save.marks = {}; save.area = 'r102'; delete save.used; delete save.heard; store() }
+// death book: a faded instant photo of what killed you, never of you. Taken with a flash, small and grainy.
 const thumbs = {}; let rt = null
 function thumb(d) {
   if (thumbs[d.id]) return thumbs[d.id]
-  const W = 200, H = 150; rt = rt || new THREE.WebGLRenderTarget(W, H); const sc = new THREE.Scene(); sc.background = new THREE.Color(0x3a3136)
-  sc.add(new THREE.AmbientLight(0xffffff, 1.6)); const dl = new THREE.DirectionalLight(0xffe0c0, 3); dl.position.set(1, 2, 3); sc.add(dl); const rim = new THREE.DirectionalLight(0xa0c0ff, 4); rim.position.set(-2, 1, -2); sc.add(rim)
+  const W = 96, H = 72; rt = rt || new THREE.WebGLRenderTarget(W, H); const sc = new THREE.Scene(); sc.background = new THREE.Color(0x0a0806)
+  sc.add(new THREE.AmbientLight(0xb0a080, 0.45)); const fl = new THREE.PointLight(0xfff0d0, 22, 0, 1.5); sc.add(fl)
   const k = kit(); d.kill(k); sc.add(k.g); const box = new THREE.Box3().setFromObject(k.g), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()).length()
-  const cam = new THREE.PerspectiveCamera(40, W / H, 0.1, 60); cam.position.set(c.x + s * 0.4, c.y + s * 0.25, c.z + s * 1.15); cam.lookAt(c)
+  const cam = new THREE.PerspectiveCamera(40, W / H, 0.1, 60); cam.position.set(c.x + s * 0.4, c.y + s * 0.25, c.z + s * 1.15); cam.lookAt(c); fl.position.copy(cam.position)
   renderer.setRenderTarget(rt); renderer.render(sc, cam); const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(null)
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H)
   for (let y = 0; y < H; y++) for (let i = 0; i < W * 4; i++) { const v = px[(H - 1 - y) * W * 4 + i]; im.data[y * W * 4 + i] = i % 4 === 3 ? 255 : Math.round(255 * Math.pow(v / 255, 1 / 2.2)) }
-  x.putImageData(im, 0, 0); disposeGroup(k.g); return (thumbs[d.id] = cv.toDataURL('image/jpeg', 0.8))
+  x.putImageData(im, 0, 0); disposeGroup(k.g); return (thumbs[d.id] = cv.toDataURL('image/png'))
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
 function openBook() {
-  S.paused = true; audio.play('page'); $('bookCount').textContent = bookCount() + '/20'; const box = $('cards'); box.textContent = ''
+  pause(); audio.play('page'); $('bookCount').textContent = bookCount() + '/20'; const box = $('cards'); box.textContent = ''
   for (const d of DEATHS) {
     const n = save.book[d.id] || 0, c = el('div', 'card' + (n ? '' : ' lock') + (S.fresh.has(d.id) ? ' new' : '')), pic = el('div', 'pic', n ? '' : '?')
     if (n) pic.style.backgroundImage = `url(${thumb(d)})`
@@ -267,7 +312,7 @@ function openBook() {
   S.fresh.clear(); $('book').classList.remove('hide')
 }
 function openPanel() {
-  S.paused = true; audio.play('click'); const body = $('panelBody'); body.textContent = ''
+  pause(); audio.play('click'); const body = $('panelBody'); body.textContent = ''
   const row = (label, ctl, wide) => { const r = el('div', 'row' + (wide ? ' wide' : '')); if (label) r.append(el('span', '', label)); r.append(ctl); body.append(r) }
   const range = (key) => { const i = el('input'); i.type = 'range'; i.min = 0; i.max = 1; i.step = 0.05; i.value = save.set[key]; i.oninput = () => { save.set[key] = +i.value; applySet() }; i.onchange = () => audio.play('click'); return i }
   const tog = (text, fn) => { const b = el('button', 'tog', text); b.onclick = () => { fn(); audio.play('click'); applySet(); applyText(); openPanel() }; return b }
@@ -284,107 +329,98 @@ function openPanel() {
 }
 function closeScreens() { $('book').classList.add('hide'); $('panel').classList.add('hide'); S.paused = false }
 
-// ---- input: drag = look, tap a door = walk up / open, hold on the door in front of you = listen
+// ---- input. Touch: left thumb = stick, anywhere else = look. Mouse: click locks the pointer, then move = look, click = act. Keys: WASD / arrows, E, F.
+function setTouch(v) { if (S.touch === v) return; S.touch = v; document.body.classList.toggle('touch', v); ui() }
+function joyAt(x, y, dx = 0, dy = 0) { const j = $('joy'); if (x === undefined) { j.style.left = j.style.top = j.style.bottom = ''; $('joyKnob').style.transform = ''; return } j.style.left = x - 56 + 'px'; j.style.top = y - 56 + 'px'; j.style.bottom = 'auto'; $('joyKnob').style.transform = `translate(${dx}px,${dy}px)` }
+const lockOn = () => document.pointerLockElement === canvas
+function look(dx, dy, k) { if (S.mode !== 'walk' && S.mode !== 'search') return; S.yaw -= dx * k; S.pitch = clamp(S.pitch - dy * k, -1.15, 1.0) }
 canvas.addEventListener('pointerdown', (e) => {
-  if (S.paused || P.down) return; audio.unlock()
-  P.down = true; P.id = e.pointerId; P.x0 = P.x = e.clientX; P.y0 = P.y = e.clientY; P.t0 = performance.now(); P.drag = false; P.hit = hitDoor(e.clientX, e.clientY)
+  if (S.paused) return; audio.unlock()
+  if (e.pointerType === 'mouse') { if (S.mode !== 'walk') return; if (lockOn()) actDown(); else { MS.drag = true; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}) } catch (err) { /* not allowed here */ } } return }
+  setTouch(true)
+  if (!TP.move && S.mode === 'walk' && e.clientX < window.innerWidth * 0.45 && e.clientY > window.innerHeight * 0.35) { TP.move = { id: e.pointerId, x0: e.clientX, y0: e.clientY }; joyAt(e.clientX, e.clientY) }
+  else if (!TP.look) TP.look = { id: e.pointerId, x: e.clientX, y: e.clientY }
   try { canvas.setPointerCapture(e.pointerId) } catch (err) { /* synthetic pointer */ }
 })
 canvas.addEventListener('pointermove', (e) => {
-  if (!P.down || e.pointerId !== P.id) return
-  const dx = e.clientX - P.x, dy = e.clientY - P.y; P.x = e.clientX; P.y = e.clientY
-  if (!P.drag && Math.hypot(P.x - P.x0, P.y - P.y0) > 12) P.drag = true
-  if (P.drag && !S.listen && (S.mode === 'roam' || S.mode === 'door')) { S.yaw = clamp(S.yaw - dx * 0.005, -1.25, 1.25); S.pitch = clamp(S.pitch - dy * 0.005, -0.75, 0.6) }
+  if (e.pointerType === 'mouse') { if (lockOn()) look(e.movementX, e.movementY, 0.0024); else if (MS.drag) look(e.movementX, e.movementY, 0.005); return }
+  if (TP.move && e.pointerId === TP.move.id) { const dx = e.clientX - TP.move.x0, dy = e.clientY - TP.move.y0, l = Math.hypot(dx, dy), k = l > JR ? JR / l : 1; J.x = dx * k / JR; J.y = dy * k / JR; joyAt(TP.move.x0, TP.move.y0, dx * k, dy * k) }
+  else if (TP.look && e.pointerId === TP.look.id) { look(e.clientX - TP.look.x, e.clientY - TP.look.y, 0.0055); TP.look.x = e.clientX; TP.look.y = e.clientY }
 })
 function pointerUp(e) {
-  if (!P.down || e.pointerId !== P.id) return; P.down = false
-  if (S.listen) { stopListen(); return }
-  if (P.drag || performance.now() - P.t0 > 450 || S.paused) return
-  if (S.mode === 'card') { if (S.dz.t - S.dz.cardAt > 0.8) retry() }
-  else if (P.hit >= 0 && S.mode === 'door' && S.at === P.hit) openDoor(P.hit)
-  else if (P.hit >= 0 && (S.mode === 'roam' || S.mode === 'door')) walkTo(P.hit)
+  if (S.mode === 'card' && !S.paused && S.dz.t - S.dz.cardAt > 0.8) retry()
+  if (e.pointerType === 'mouse') { MS.drag = false; if (lockOn()) actUp(); return }
+  if (TP.move && e.pointerId === TP.move.id) { TP.move = null; J.x = J.y = 0; joyAt() }
+  if (TP.look && e.pointerId === TP.look.id) TP.look = null
 }
 canvas.addEventListener('pointerup', pointerUp); canvas.addEventListener('pointercancel', pointerUp)
 canvas.addEventListener('contextmenu', (e) => e.preventDefault())
-window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'e' && S.listen) stopListen() })
+const ab = $('actBtn'); ab.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); actDown() })
+for (const n of ['pointerup', 'pointercancel', 'pointerleave']) ab.addEventListener(n, (e) => { e.stopPropagation(); actUp() })
+window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); K[k] = false; if (k === 'e') actUp() })
+window.addEventListener('blur', () => { for (const k in K) K[k] = false })
 window.addEventListener('keydown', (e) => {
-  if (S.paused) { if (e.key === 'Escape') closeScreens(); return }
-  if (S.mode === 'title' && (e.key === 'Enter' || e.key === ' ')) start()
-  else if (S.mode === 'card' && (e.key === 'Enter' || e.key === ' ') && S.dz.t - S.dz.cardAt > 0.8) retry()
-  else if (S.mode === 'door' && (e.key === 'Enter' || e.key === ' ')) openDoor(S.at)
-  else if (S.mode === 'door' && (e.key === 'Escape' || e.key === 'ArrowDown' || e.key === 's' || e.key === 'S')) walkBack()
-  else if ((S.mode === 'roam' || S.mode === 'door') && room) {
-    // keyboard: 1 2 3 = that door, A/D or arrows = next door, W/ArrowUp = walk up, hold E = listen
-    const n = room.doors.length, k = e.key.toLowerCase(), cur = S.at >= 0 ? S.at : 1
-    if (k >= '1' && k <= String(n)) walkTo(+k - 1)
-    else if (k === 'a' || k === 'arrowleft') walkTo(Math.max(0, S.at >= 0 ? cur - 1 : 0))
-    else if (k === 'd' || k === 'arrowright') walkTo(Math.min(n - 1, S.at >= 0 ? cur + 1 : n - 1))
-    else if ((k === 'w' || k === 'arrowup') && S.mode === 'roam') walkTo(1)
-    else if (k === 'e' && S.mode === 'door' && !S.listen && !e.repeat) startListen()
-  }
-  else if ((S.mode === 'roam' || S.mode === 'door') && '123'.includes(e.key)) { if (S.at === +e.key - 1) openDoor(S.at); else walkTo(+e.key - 1) }
+  const k = e.key.toLowerCase()
+  if (S.paused) { if (k === 'escape') closeScreens(); return }
+  if (k === 'enter' || k === ' ') { if (S.mode === 'title') start(); else if (S.mode === 'card' && S.dz.t - S.dz.cardAt > 0.8) retry(); return }
+  if (k.startsWith('arrow')) e.preventDefault()
+  K[k] = true; if (e.repeat) return
+  if (k === 'e') actDown(); else if (k === 'f') torchToggle()
 })
 const on = (id, fn) => $(id).addEventListener('click', (e) => { e.stopPropagation(); fn() })
 $('title').addEventListener('click', start)
 on('tBook', openBook); on('tSet', openPanel); on('bookBtn', openBook); on('setBtn', openPanel); on('bookClose', () => { audio.play('click'); closeScreens() }); on('panelClose', () => { audio.play('click'); closeScreens() })
-on('openBtn', () => openDoor(S.at)); on('backBtn', walkBack); on('replayBtn', () => { newRun(); start() }); on('endBookBtn', openBook)
+on('torchBtn', torchToggle); on('replayBtn', () => { newRun(); start() }); on('endBookBtn', openBook)
 window.addEventListener('resize', resize)
 document.addEventListener('visibilitychange', () => { audio.vol.live = !document.hidden; audio.apply() })
 
 // ---- frame
 let last = performance.now(), clockShown = ''
+function lights(dt) {
+  house.tick(S.t)
+  for (const o of doors) { const tg = o.open * 1.45 * o.swing; let r = o.piv.rotation.y + (tg - o.piv.rotation.y) * Math.min(1, dt * 4); if (o.shake > 0) { o.shake -= dt; r = tg + Math.sin(S.t * 70) * 0.03 * Math.max(0, o.shake) } o.piv.rotation.y = r }
+  S.flick = Math.max(0, S.flick - dt); const lit = S.flick > 0 ? (Math.random() < 0.55 ? 0.04 : 1) : 1 + Math.sin(S.t * 13) * 0.03 - (Math.sin(S.t * 2.3) + Math.sin(S.t * 5.1) > 1.75 ? 0.7 : 0)
+  bulbLight.intensity = BULB * lit; spot.intensity = BEAM * (S.flick > 0 && Math.random() < 0.3 ? 0.2 : 1)
+}
 function update(dt) {
   const m = S.mode; S.t += dt
   for (let i = S.timers.length - 1; i >= 0; i--) if (S.t >= S.timers[i].at) S.timers.splice(i, 1)[0].fn()
-  if (room && room.group.visible) {
-    room.tick(S.t)
-    for (const d of room.doors) if (d.shake > 0) { d.shake -= dt; d.pivot.rotation.y = (d.open || 0) + Math.sin(S.t * 70) * 0.025 * Math.max(0, d.shake) }
-    S.flick = Math.max(0, S.flick - dt); const lit = S.flick > 0 ? (Math.random() < 0.55 ? 0.04 : 1) : 1 + Math.sin(S.t * 13) * 0.03
-    bulbLight.intensity = BULB * lit; if (room.bulb) room.bulb.visible = lit > 0.5
-    spot.intensity = BEAM * Math.pow(clamp(S.pos.z / 5.2, 0.2, 1), 1.3) * (S.flick > 0 && Math.random() < 0.3 ? 0.2 : 1)
-  }
-  if (m === 'roam' || m === 'door' || m === 'walk') { save.secs += dt; scareTick(dt) }
-  if (m === 'door' && P.down && !P.drag && !S.listen && P.hit === S.at && performance.now() - P.t0 > 300) startListen()
-  if (S.tw) {
-    const w = S.tw; w.t += dt; const k = ease(w.t / w.dur); S.pos.lerpVectors(w.p0, w.p1, k); S.yaw = lerp(w.yaw0, 0, k); S.pitch = lerp(w.pitch0, 0, k); S.bob = Math.abs(Math.sin(w.t * 8)) * 0.035
-    if (Math.floor(w.t / 0.39) > w.step) { w.step++; audio.play('step') }
-    if (w.t >= w.dur) { S.tw = null; S.bob = 0; if (w.then) w.then() }
-  }
-  if (m === 'opening') {
-    const o = S.op; o.t += dt; o.d.pivot.rotation.y = ease(o.t / 1.4) * 0.3
-    if (o.t >= o.wait) { S.op = null; if (o.d.death) startDeath(DEATHS[o.d.death - 1], o.d); else { S.mode = 'pass'; S.ps = { d: o.d, t: 0, step: 0 }; audio.play('creak'); audio.heart(0) } }
-  } else if (m === 'pass') {
-    const p = S.ps; p.t += dt; p.d.pivot.rotation.y = 0.3 + ease(p.t / 0.6) * 1.2; S.pos.z = 1.5 - ease((p.t - 0.4) / 1.3) * 2.3; S.bob = p.t > 0.4 ? Math.abs(Math.sin(p.t * 8)) * 0.035 : 0
-    if (p.t > 0.4 && Math.floor(p.t / 0.39) > p.step) { p.step++; audio.play('step') }
-    if (p.t > 0.9) { S.blackT = 1; S.blackV = 1.6; if (S.room >= 9) $('black').style.background = '#f0c080' }
-    if (p.t > 1.8) { S.ps = null; S.bob = 0; nextRoom() }
-  } else if (m === 'death' || m === 'card') deathTick(dt)
-  S.lean += ((S.listen ? 1 : 0) - S.lean) * Math.min(1, dt * 5); S.shake *= Math.exp(-dt * 5); S.flash *= Math.exp(-dt * 7)
+  if (house.group.visible) lights(dt)
+  if (m === 'walk') { save.secs += dt; scareTick(dt); moveTick(dt); aimTick(); if (S.hold) { S.hold.t += dt; if (!S.listen && S.hold.t > 0.32) startListen(S.hold.o) } }
+  else if (m === 'search') { save.secs += dt; const p = S.op; p.t += dt; if (p.t >= p.wait) { S.op = null; found(p.o) } }
+  else if (m === 'death' || m === 'card') deathTick(dt)
+  S.lean += ((S.listen ? 1 : m === 'search' ? 0.7 : 0) - S.lean) * Math.min(1, dt * 5); S.shake *= Math.exp(-dt * 5); S.flash *= Math.exp(-dt * 7); S.wob *= Math.exp(-dt * 2.2)
   if (!(S.dz && S.dz.phase === 2)) {
-    const br = Math.sin(S.t * 1.5) * 0.006, sh = save.set.shake ? S.shake : 0, L = S.lean
-    camera.position.set(S.pos.x + (Math.random() - 0.5) * 0.04 * sh, S.pos.y + br + S.bob, S.pos.z - L * 0.6)
-    camera.rotation.set(S.pitch + br * 0.6 + (Math.random() - 0.5) * 0.1 * sh, S.yaw + L * 0.45 + (Math.random() - 0.5) * 0.1 * sh, S.roll + L * 0.22)
-    S.low += ((m === 'door' || m === 'opening' ? 1 : 0) - S.low) * Math.min(1, dt * 4); hand.position.set(handBase.x * (1 + S.low * 0.25) + Math.sin(S.t * 0.75) * 0.004, handBase.y * (1 + S.low * 0.22) + Math.sin(S.t * 1.5) * 0.008 - S.bob * 0.6 + L * 0.06, handBase.z); hand.rotation.z = Math.sin(S.t * 0.9) * 0.025
+    const br = Math.sin(S.t * 1.5) * 0.006, sh = save.set.shake ? S.shake : 0, L = S.lean, fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw)
+    camera.position.set(S.pos.x + fx * L * 0.28 + (Math.random() - 0.5) * 0.04 * sh, S.pos.y + br + S.bob - L * 0.06, S.pos.z + fz * L * 0.28)
+    camera.rotation.set(S.pitch + br * 0.6 + (Math.random() - 0.5) * 0.1 * sh, S.yaw + (Math.random() - 0.5) * 0.1 * sh, S.roll + (S.listen ? L * 0.24 : 0))
+    hand.position.set(handBase.x + Math.sin(S.t * 0.75) * 0.004, handBase.y + Math.sin(S.t * 1.5) * 0.008 - S.bob * 0.6 + L * 0.03, handBase.z); hand.rotation.z = Math.sin(S.t * 0.9) * 0.025
   }
   const dv = S.blackT - S.blackA; S.blackA += clamp(dv, -dt * S.blackV, dt * S.blackV)
-  $('black').style.opacity = Math.max(S.blackA, S.lean * 0.3).toFixed(3); $('flash').style.opacity = S.flash.toFixed(3)
+  $('black').style.opacity = Math.max(S.blackA, S.listen ? S.lean * 0.3 : 0).toFixed(3); $('flash').style.opacity = S.flash.toFixed(3)
   const ct = clockText(); if (ct !== clockShown) { clockShown = ct; $('clock').textContent = ct }
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now
-  if (!S.paused) { if (S.mode === 'title') { S.t += dt; if (room) room.tick(S.t); S.yaw = Math.sin(S.t * 0.2) * 0.25; camera.position.set(-1.5, EYE + Math.sin(S.t * 1.5) * 0.006, 5.8); camera.rotation.set(-0.16, S.yaw - 0.32, 0); bulbLight.intensity = BULB * (Math.sin(S.t * 3.1) + Math.sin(S.t * 7.3) > 1.6 ? 0.05 : 1); const dv = S.blackT - S.blackA; S.blackA += clamp(dv, -dt, dt); $('black').style.opacity = S.blackA.toFixed(3) } else update(dt) }
-  renderer.render(scene, camera); lensDraw(S.paused ? 0 : dt)
+  if (!S.paused) {
+    if (S.mode === 'title') { S.t += dt; lights(dt); camera.position.set(-5.3, EYE + Math.sin(S.t * 1.5) * 0.006, 1.1); camera.rotation.set(-0.04, -PI / 2 + Math.sin(S.t * 0.2) * 0.22, 0); const dv = S.blackT - S.blackA; S.blackA += clamp(dv, -dt, dt); $('black').style.opacity = S.blackA.toFixed(3) }
+    else update(dt)
+  }
+  post.render(scene, camera, S.t, clamp(S.wob + S.shake * 0.5 + S.flash)); lensDraw(S.paused ? 0 : dt)
 }
 
 // ---- go
 setGore(save.set.gore); audio.vol.music = save.set.music; audio.vol.sfx = save.set.sfx
-resize(); enterRoom(0); hideNote(); S.mode = 'title'; $('title').classList.remove('hide'); applyText(); requestAnimationFrame(frame)
+setTouch((window.matchMedia && window.matchMedia('(pointer:coarse)').matches) || navigator.maxTouchPoints > 0)
+resize(); syncHouse(); setArea('corr', true); S.mode = 'title'; $('title').classList.remove('hide'); applyText(); requestAnimationFrame(frame)
 const bridge = window.bridge
 if (bridge && bridge.initialize) bridge.initialize().then(() => { try { bridge.platform.sendMessage('game_ready') } catch (e) { /* older bridge */ } }).catch(() => {})
 // debug hook for screenshots and checks
-window.__mh = { home,
-  state: S, save, audio,
-  goRoom(n) { $('title').classList.add('hide'); $('end').classList.add('hide'); $('deathCard').classList.add('hide'); if (S.dz) retry(); S.layout = null; enterRoom(clamp(n - 1, 0, 9)); S.blackA = S.blackT = 0; S.sc.next = 99 },
-  die(i) { if (S.mode === 'title' || S.mode === 'end' || S.dz) this.goRoom(S.room + 1); const d = DEATHS[i - 1]; startDeath(d, room.doors.find((x) => x.death === d.id) || room.doors[1]) },
-  walk(i) { walkTo(i) }, open() { openDoor(S.at) }, back() { walkBack() }, book: openBook, settings: openPanel, close: closeScreens, end: ending,
+window.__mh = { home, state: S, save, audio, house, touch: setTouch, book: openBook, settings: openPanel, close: closeScreens, end: ending, retry,
+  // stand somewhere: go('corr', x, z, yaw, pitch); without x = the area entrance
+  go(area, x, z, yaw, pitch = 0) { $('title').classList.add('hide'); $('end').classList.add('hide'); clearDeath(); syncHouse(); S.area = area; respawn(); if (x !== undefined) { S.pos.x = x; S.pos.z = z; S.yaw = yaw; S.pitch = pitch } S.blackA = S.blackT = 0; S.sc.next = 999 },
+  // stand in front of a thing and look at it
+  face(id, back = 0.95) { const o = house.byId[id], ry = o.ry || 0, far = o.d / 2 + back, cy = o.hy ?? (o.y || o.h / 2); this.go(o.area, o.x + Math.sin(ry) * far, o.z + Math.cos(ry) * far, ry, Math.atan2(cy - EYE, far)) },
+  act(id) { search(house.byId[id]) }, hold(on) { if (on) actDown(); else actUp() }, give(k) { save.inv[k] = 1; ui() }, reset() { newRun(); syncHouse(); ui() },
+  die(i) { const o = house.things.find((x) => x.death === i); if (o) this.face(o.id); else if (S.mode !== 'walk') this.go('corr'); startDeath(DEATHS[i - 1], o) },
 }

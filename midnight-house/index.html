@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Midnight Boarding House</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=3">
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="game.js">
 <link rel="modulepreload" href="models.js">
 <link rel="modulepreload" href="rooms.js">
+<link rel="modulepreload" href="post.js">
+<link rel="modulepreload" href="house.js">
+<link rel="modulepreload" href="story.js">
 <link rel="modulepreload" href="deaths.js">
 <link rel="modulepreload" href="text.js">
 <link rel="modulepreload" href="sound.js">
@@ -25,16 +28,24 @@
 
 <div id="hud" class="hide">
   <div class="top">
-    <div class="roomBox"><b id="roomNo"></b><span id="roomName"></span></div>
+    <div class="roomBox"><span id="roomName"></span></div>
     <div class="clock" id="clock">00:00</div>
     <div class="btns">
-      <button class="round" id="bookBtn" aria-label="Book"><i class="ico-book"></i><em id="bookN">0</em></button>
-      <button class="round" id="setBtn" aria-label="Settings"><i class="ico-gear"></i></button>
+      <button class="tab" id="bookBtn" aria-label="Book"><i class="ico-book"></i><em id="bookN">0</em></button>
+      <button class="tab" id="setBtn" aria-label="Settings"><i class="ico-gear"></i></button>
     </div>
   </div>
+  <div class="inv" id="inv"></div>
   <div class="hint hide" id="hint"></div>
-  <div class="act hide" id="act"><button class="sub" id="backBtn"></button><button class="go" id="openBtn"></button></div>
 </div>
+<div id="walkUi" class="hide">
+  <div id="ret"></div>
+  <div id="aim" class="hide"></div>
+  <div id="joy"><i id="joyKnob"></i></div>
+  <button id="torchBtn"></button>
+  <button id="actBtn" class="hide"></button>
+</div>
+<div id="toast" class="hide"></div>
 
 <div id="deathCard" class="hide">
   <small id="dcTop"></small>
@@ -48,8 +59,8 @@
   <div class="logo"><span id="t1"></span><b id="t2"></b><small id="tSub"></small></div>
   <div class="tapStart" id="tapStart"></div>
   <div class="titleBtns">
-    <button class="pill" id="tBook"><i class="ico-book"></i><span id="tBookText"></span></button>
-    <button class="pill" id="tSet"><i class="ico-gear"></i><span id="tSetText"></span></button>
+    <button class="slip" id="tBook"><i class="ico-book"></i><span id="tBookText"></span></button>
+    <button class="slip" id="tSet"><i class="ico-gear"></i><span id="tSetText"></span></button>
   </div>
 </section>
 

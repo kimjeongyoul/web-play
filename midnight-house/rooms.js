@@ -30,7 +30,7 @@ const texCache = new Map()
 const T = (key, make) => { let t = texCache.get(key); if (!t) { t = make(); texCache.set(key, t) } return t }
 
 // One sign on one door. d = kit of the fixed door group, p = kit of the swinging slab. Returns a tick(t) or null.
-function addSign(kind, d, p, ph) {
+export function addSign(kind, d, p, ph) {
   if (kind === 'blood') {
     const pool = d.pool(0, 0.2, 0.36); pool.scale.z = 0.62; d.drops(0, 0.45, 5, 0.5)
     return (t) => { const s = 0.7 + 0.3 * Math.min(1, t / 25) + Math.sin(t * 0.8 + ph) * 0.015; pool.scale.set(s, 1, s * 0.62) }
