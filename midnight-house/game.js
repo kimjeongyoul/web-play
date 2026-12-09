@@ -219,6 +219,7 @@ function applySet() { audio.vol.music = save.set.music; audio.vol.sfx = save.set
 const clockText = () => { const m = Math.min(359, Math.floor(save.secs / 2)); return '0' + Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') }
 const ST = () => STORY[save.set.lang] || STORY.en
 let noteTimer = 0
+const hideNote = () => { clearTimeout(noteTimer); $('note').classList.add('hide') }
 function showNote(n) { clearTimeout(noteTimer); const el = $('note'); el.textContent = ST().notes[n] || ''; el.classList.remove('hide'); noteTimer = setTimeout(() => el.classList.add('hide'), 6500) }
 function intro(then) {
   audio.unlock(); const lines = ST().intro; let i = 0; const box = $('story'), p = $('storyText')
@@ -233,7 +234,7 @@ function start() {
   audio.unlock(); $('title').classList.add('hide'); $('end').classList.add('hide'); $('black').style.background = '#000'
   S.layout = null; enterRoom(clamp(save.room, 0, 9)); S.sc = { t: 0, next: 3.5, step: 2 }; S.blackA = 1; S.blackT = 0; S.blackV = 0.8; audio.play('slam')
 }
-function home() { closeScreens(); if (room) { S.mode = 'title'; audio.heart(0); audio.listen(null); $('deathCard').classList.add('hide'); if (S.dz) retry(); S.mode = 'title' } $('end').classList.add('hide'); $('title').classList.remove('hide'); $('black').style.background = '#000'; S.blackT = 0; applyText() }
+function home() { closeScreens(); hideNote(); if (room) { S.mode = 'title'; audio.heart(0); audio.listen(null); $('deathCard').classList.add('hide'); if (S.dz) retry(); S.mode = 'title' } $('end').classList.add('hide'); $('title').classList.remove('hide'); $('black').style.background = '#000'; S.blackT = 0; applyText() }
 function ending() {
   S.mode = 'end'; const time = clockText(); save.room = 0; store(); audio.heart(0); audio.listen(null); audio.box(false); audio.mood(0); audio.play('dawn')
   $('black').style.background = 'linear-gradient(#1c2440,#b86a4a 70%,#f0c080)'; S.blackA = S.blackT = 1
@@ -305,12 +306,22 @@ function pointerUp(e) {
 }
 canvas.addEventListener('pointerup', pointerUp); canvas.addEventListener('pointercancel', pointerUp)
 canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'e' && S.listen) stopListen() })
 window.addEventListener('keydown', (e) => {
   if (S.paused) { if (e.key === 'Escape') closeScreens(); return }
   if (S.mode === 'title' && (e.key === 'Enter' || e.key === ' ')) start()
   else if (S.mode === 'card' && (e.key === 'Enter' || e.key === ' ') && S.dz.t - S.dz.cardAt > 0.8) retry()
   else if (S.mode === 'door' && (e.key === 'Enter' || e.key === ' ')) openDoor(S.at)
-  else if (S.mode === 'door' && (e.key === 'Escape' || e.key === 'ArrowDown')) walkBack()
+  else if (S.mode === 'door' && (e.key === 'Escape' || e.key === 'ArrowDown' || e.key === 's' || e.key === 'S')) walkBack()
+  else if ((S.mode === 'roam' || S.mode === 'door') && room) {
+    // keyboard: 1 2 3 = that door, A/D or arrows = next door, W/ArrowUp = walk up, hold E = listen
+    const n = room.doors.length, k = e.key.toLowerCase(), cur = S.at >= 0 ? S.at : 1
+    if (k >= '1' && k <= String(n)) walkTo(+k - 1)
+    else if (k === 'a' || k === 'arrowleft') walkTo(Math.max(0, S.at >= 0 ? cur - 1 : 0))
+    else if (k === 'd' || k === 'arrowright') walkTo(Math.min(n - 1, S.at >= 0 ? cur + 1 : n - 1))
+    else if ((k === 'w' || k === 'arrowup') && S.mode === 'roam') walkTo(1)
+    else if (k === 'e' && S.mode === 'door' && !S.listen && !e.repeat) startListen()
+  }
   else if ((S.mode === 'roam' || S.mode === 'door') && '123'.includes(e.key)) { if (S.at === +e.key - 1) openDoor(S.at); else walkTo(+e.key - 1) }
 })
 const on = (id, fn) => $(id).addEventListener('click', (e) => { e.stopPropagation(); fn() })
@@ -367,11 +378,11 @@ function frame(now) {
 
 // ---- go
 setGore(save.set.gore); audio.vol.music = save.set.music; audio.vol.sfx = save.set.sfx
-resize(); enterRoom(0); S.mode = 'title'; $('title').classList.remove('hide'); applyText(); requestAnimationFrame(frame)
+resize(); enterRoom(0); hideNote(); S.mode = 'title'; $('title').classList.remove('hide'); applyText(); requestAnimationFrame(frame)
 const bridge = window.bridge
 if (bridge && bridge.initialize) bridge.initialize().then(() => { try { bridge.platform.sendMessage('game_ready') } catch (e) { /* older bridge */ } }).catch(() => {})
 // debug hook for screenshots and checks
-window.__mh = {
+window.__mh = { home,
   state: S, save, audio,
   goRoom(n) { $('title').classList.add('hide'); $('end').classList.add('hide'); $('deathCard').classList.add('hide'); if (S.dz) retry(); S.layout = null; enterRoom(clamp(n - 1, 0, 9)); S.blackA = S.blackT = 0; S.sc.next = 99 },
   die(i) { if (S.mode === 'title' || S.mode === 'end' || S.dz) this.goRoom(S.room + 1); const d = DEATHS[i - 1]; startDeath(d, room.doors.find((x) => x.death === d.id) || room.doors[1]) },
