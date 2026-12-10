@@ -51,7 +51,7 @@ const gran = makeGrandma(house, AREAS, audio, SPEED, { say, caught }); scene.add
 const GP = { x: 0, z: 0, yaw: 0, torch: true, hidden: false }
 const hideLight = new THREE.PointLight(0x8a94a0, 0, 5.5, 1.3); camera.add(hideLight) // eyes used to the dark: only while hidden
 // outdoors (the yard): moonlight instead of the bulb, bluish fog, rain that falls around the camera, rain sound
-const moon = new THREE.DirectionalLight(0x8fa6c8, 0); moon.position.set(-2, 10, -4); scene.add(moon)
+const MOON = 5, moon = new THREE.DirectionalLight(0x9ab4dc, 0); moon.position.set(-6, 6, -5); const moonFill = new THREE.DirectionalLight(0x6f86ac, 0); moonFill.position.set(5, 4, 3); scene.add(moon, moonFill)
 const rain = (() => {
   const n = 280, H = 6, p = new Float32Array(n * 12)
   for (let i = 0; i < n; i++) { const x = R(-7, 7), y = R(0, H), z = R(-7, 7); p.set([x, y, z, x + 0.04, y - 0.4, z, x, y + H, z, x + 0.04, y + H - 0.4, z], i * 12) }
@@ -118,7 +118,7 @@ function lensDraw(dt) {
     for (let r = 1; r < 8; r++) for (let i = 0; i <= 12; i++) { const an = i * PI / 6 + s[i % 12][0] * 0.2, rr = u * 0.13 * r * (0.9 + s[(i + r) % 28][1] * 0.2); if (i) x.lineTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr); else x.moveTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr) } x.stroke()
   } else if (k === 'shadow') {
     x.fillStyle = `rgba(0,0,0,${Math.min(0.5, t * 0.1)})`; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(0,0,2,.94)'
-    for (let i = 0; i < 12; i++) { const [a, b, c] = s[i], left = i % 2, py = a * h, len = w * 0.55 * Math.min(1, 0.15 + t * 0.28) * (0.5 + b), th = u * (0.03 + c * 0.05), wob = Math.sin(t * 2 + i) * u * 0.03; x.beginPath(); x.moveTo(left ? 0 : w, py - th); x.quadraticCurveTo(left ? len * 0.5 : w - len * 0.5, py + wob - th * 0.5, left ? len : w - len, py + wob); x.quadraticCurveTo(left ? len * 0.5 : w - len * 0.5, py + wob + th * 0.5, left ? 0 : w, py + th); x.fill() }
+    for (let i = 0; i < 12; i++) { const [a, b, c] = s[i], left = i % 2, py = a * h, len = w * 0.55 * Math.min(1, 0.1 + t * 0.03 + Math.max(0, t - 2.6) * 0.3) * (0.5 + b), th = u * (0.03 + c * 0.05), wob = Math.sin(t * 2 + i) * u * 0.03; x.beginPath(); x.moveTo(left ? 0 : w, py - th); x.quadraticCurveTo(left ? len * 0.5 : w - len * 0.5, py + wob - th * 0.5, left ? len : w - len, py + wob); x.quadraticCurveTo(left ? len * 0.5 : w - len * 0.5, py + wob + th * 0.5, left ? 0 : w, py + th); x.fill() }
   }
 }
 
@@ -136,7 +136,7 @@ function syncHouse() {
   const f = !!save.done.fusebox, st = house.byId.stairs; house.byId.fusebox.lamp.visible = f; st.col.off = f; st.signG.visible = !f; house.stairLight.intensity = f ? 3.2 : 0
 }
 function setArea(a, keep) { if (!a) return; S.area = a; if (!keep) save.area = a; const A = AREAS[a], b = A.bulb; bulbLight.position.set(b[0], A.by ?? (A.y || 0) + (A.hh || 2.7) - 0.55, b[1]); audio.mood(Math.min(1, Object.keys(AREAS).indexOf(a) / 9))
-  const out = !!A.open, sky = out ? 0x10161f : 0x010101; S.out = out; S.sil = false; scene.fog.color.setHex(sky); scene.background.setHex(sky); scene.fog.near = out ? 6 : 2.5; scene.fog.far = out ? 26 : 16; moon.intensity = out ? 2.6 : 0; amb.intensity = out ? 0.95 : 0.34; amb.color.setHex(out ? 0x6a7a94 : 0x8a8468); rainSound(out); ui()
+  const out = !!A.open, sky = out ? 0x1a2430 : 0x010101; S.out = out; S.sil = false; scene.fog.color.setHex(sky); scene.background.setHex(sky); scene.fog.near = out ? 3 : 2.5; scene.fog.far = out ? 24 : 16; moon.intensity = out ? MOON : 0; moonFill.intensity = out ? 1.8 : 0; amb.intensity = out ? 1.6 : 0.34; amb.color.setHex(out ? 0x6f86ac : 0x8a8468); rainSound(out); ui()
 }
 const later = (sec, fn) => S.timers.push({ at: S.t + sec, fn })
 let toastTimer = 0
@@ -278,7 +278,7 @@ function startDeath(d, o) {
 function buildStage(d) {
   const a = kit(), m = stageMat(S.room), fl = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), m.f); fl.rotation.x = -PI / 2; fl.position.z = 0.5; a.g.add(fl, wallPiece(m.w, -5, 5, 0, 3.4, -2))
   if (!ROOMS[S.room].open) { const c = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), M.dark); c.rotation.x = PI / 2; c.position.set(0, 3.4, 0.5); a.g.add(c) }
-  const tick = d.after(a); stage.add(a.g); stage.visible = true; scene.add(camera); house.group.visible = false; hand.visible = false; spot.visible = false; bulbLight.visible = false
+  const tick = d.after(a); stageLight.intensity = 2.0 * (d.dim ?? 1); stage.add(a.g); stage.visible = true; scene.add(camera); house.group.visible = false; hand.visible = false; spot.visible = false; bulbLight.visible = false
   return { g: a.g, tick }
 }
 function afterCam(d, t) {

@@ -38,11 +38,29 @@ function spider(a, x, y, z, rot, s = 1) {
   for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) { const l = g.G(sd * 0.25, 0.05, -0.35 + i * 0.22); l.C(0.03, 0.03, 0.6, c, sd * 0.26, 0.2, 0, [0, 0, -sd * 0.95]); l.C(0.025, 0.012, 0.75, c, sd * 0.66, 0.08, 0, [0, 0, sd * 0.5]); legs.push(l.g) }
   g.g.userData.legs = legs; return g.g
 }
-function doll(a, x, y, z, ry, color) {
-  const g = a.G(x, y, z, [0, ry, 0]); g.K(0.22, 0.45, color, 0, 0.225, 0); g.C(0.02, 0.02, 0.3, 0xf0dfc8, -0.15, 0.3, 0.1, [1, 0, 0.3]); g.C(0.02, 0.02, 0.3, 0xf0dfc8, 0.15, 0.3, 0.1, [1, 0, -0.3])
-  const h = g.G(0, 0.58, 0); h.S(0.17, 0xf0dfc8, 0, 0, 0); h.S(0.18, 0x2a1a12, 0, 0.04, -0.05); h.S(0.032, '#000000', -0.06, 0.02, 0.15); h.S(0.032, '#000000', 0.06, 0.02, 0.15); h.B(0.1, 0.016, 0.01, '#5a0808', 0, -0.07, 0.155)
+// attic dolls: old porcelain heads on cloth bodies. Uneven pale heads, hollow sockets (one glass eye left at most), a mouth sewn shut, cracks. v makes each one different.
+function doll(a, x, y, z, ry, color, v = 0) {
+  const g = a.G(x, y, z, [0, ry, 0]), P = 0xb9b3a3, INK = '#070505', k = (n) => ((v * 7 + n * 13) % 5 - 2) * 0.5
+  g.K(0.2, 0.46, color, 0, 0.23, 0, null, 7); g.C(0.05, 0.08, 0.1, 0x16120f, 0, 0.45, 0); g.B(0.1, 0.16, 0.02, 0x16120f, 0.03, 0.2, 0.12, [-0.4, 0, 0.2])
+  for (const s of [-1, 1]) if (s < 0 || v % 3 !== 1) g.C(0.02, 0.014, 0.3, P, s * 0.14, 0.3, 0.03, [0.15, 0, s * 0.4]); else g.C(0.02, 0.02, 0.07, P, s * 0.11, 0.41, 0.03, [0, 0, s * 0.9])
+  const h = g.G(k(1) * 0.02, 0.6, 0, [0, 0, k(2) * 0.3]); h.S(0.16, P, 0, 0, 0, [0.9 + k(3) * 0.07, 1.12, 0.95]); h.S(0.165, 0x14100c, 0, 0.05, -0.05, [0.95, 1.05, 0.95])
+  for (const s of [-1, 1]) { h.B(0.014, 0.3 + k(4) * 0.06, 0.012, 0x14100c, s * 0.135, -0.08, 0.05, [0, 0, s * 0.12]); h.S(0.047, INK, s * 0.062, 0.02, 0.128, [1, 1.3, 0.5]) }
+  if (v % 3 !== 2) { const e = v % 2 ? 1 : -1; h.S(0.02, 0xd8d4c0, e * 0.062, 0.012, 0.146); h.S(0.009, '#000000', e * 0.062, 0.012, 0.163) }
+  h.B(0.11, 0.006, 0.04, '#140606', 0, -0.085, 0.125); for (let i = 0; i < 5; i++) h.B(0.005, 0.034, 0.04, '#140606', -0.044 + i * 0.022, -0.085, 0.126, [0, 0, i % 2 ? 0.35 : -0.35])
+  h.B(0.006, 0.12, 0.05, INK, 0.035 * (v % 2 ? -1 : 1), 0.1, 0.11, [0, 0, 0.45 * (v % 2 ? -1 : 1)]); h.B(0.005, 0.07, 0.05, INK, 0.07 * (v % 2 ? -1 : 1), 0.06, 0.1, [0, 0, -0.3]); h.B(0.005, 0.09, 0.05, INK, -0.085 * (v % 2 ? -1 : 1), -0.03, 0.1, [0, 0, 0.25])
+  if (v % 2) h.S(0.05, INK, -0.09, 0.11, 0.085, [1, 1, 0.5])
   g.g.userData.head = h.g; return g.g
 }
+// the one in the shed: far too tall for the door, thin, a long pale face with holes for eyes and mouth, arms down to the knees
+function tallOne(a, x, y, z) {
+  const g = a.G(x, y, z), c = 0x1c1e25, p = 0x9aa09a; g.C(0.16, 0.25, 1.5, c, 0, 0.75, 0, null, 6); g.C(0.21, 0.15, 0.75, c, 0, 1.85, 0, null, 6); g.B(0.64, 0.1, 0.2, c, 0, 2.22, 0)
+  const h = g.G(0, 2.47, 0.06, [0.3, 0, 0.32]); h.S(0.15, p, 0, 0, 0, [0.8, 1.5, 0.85]); h.S(0.155, 0x08080a, 0, 0.07, -0.045, [0.85, 1.45, 0.9]); h.S(0.05, '#000000', 0, -0.12, 0.095, [0.8, 2.3, 0.5])
+  for (const s of [-1, 1]) { h.S(0.04, '#000000', s * 0.05, 0.05, 0.1, [1, 1.6, 0.5]); h.S(0.009, '#d8e0e8', s * 0.05, 0.045, 0.122) }
+  const arms = [-1, 1].map((s) => { const m = g.G(s * 0.32, 2.2, 0, [0, 0, s * 0.06]); m.C(0.04, 0.03, 1.3, c, 0, -0.65, 0); m.S(0.06, p, 0, -1.34, 0, [1, 1.6, 0.6]); for (let i = 0; i < 4; i++) m.K(0.013, 0.24, p, (i - 1.5) * 0.028, -1.52, 0, [PI, 0, (i - 1.5) * 0.12]); return m.g })
+  g.g.userData = { head: h.g, arms }; return g.g
+}
+// lightning: one cold light, off except for the flashes
+const bolt = (a, x, y, z, v = 0) => { const l = new THREE.PointLight(0xc4d6ff, v, 16, 1.2); l.position.set(x, y, z); a.g.add(l); return l }
 function jar(a, x, z, s) { const g = a.G(x, 0, z); g.S(0.5 * s, 0x5a3424, 0, 0.5 * s, 0, [1, 1.15, 1]); g.T(0.3 * s, 0.05 * s, 0x4a2a1c, 0, 1.05 * s, 0, [H, 0, 0]); g.D(0.28 * s, '#000000', 0, 1.07 * s, 0); return g }
 function shadowHand(a, x, y, z, s) {
   const g = a.G(x, y, z), c = 0x0c0a14; g.g.scale.setScalar(s); g.S(0.4, c, 0, 0, 0, [1, 1.2, 0.5])
@@ -196,10 +214,10 @@ export const DEATHS = [
       return (t, S) => { coc.forEach((p, i) => { p.rotation.z = Math.sin(t * 1.1 + i * 2) * 0.08 + (Math.sin(t * 17 + i * 5) > 0.92 ? 0.05 : 0) }); const k = ease((t - 0.8) / 3.4); sp.position.set(0.75 - k * 0.3, 2.45 - k * 0.45, -1.6 + k * 2.6); sp.rotation.x = H - k * 1.2; sp.userData.legs.forEach((l, i) => { l.rotation.y = Math.sin(t * 9 + i * 1.3) * 0.2 }); if (t > 0.8) S(0.8, 'skitter'); if (t > 2.2) S(2.2, 'skitter'); if (t > 3.4) S(3.4, 'squeak'); fall(d, t, 0.6, 1.8) }
     } },
   { id: 16, sign: 'giggle', mode: 'lunge', cam: 'up', lens: 'blood', sfx: [['c_giggle', 0], ['crunch', 0.3], ['squish', 0.5], ['c_giggle', 0.95]],
-    kill(a) { for (const [x, y, c] of [[-0.3, 0.3, 0x8a3a4a], [0.3, 0.2, 0x3a5a8a], [0, 0.9, 0x5a8a3a]]) doll(a, x, y, 0, 0, c).scale.setScalar(1.7) },
+    dim: 0.4, kill(a) { [[-0.3, 0.3, 0x47242a], [0.3, 0.2, 0x242c3a], [0, 0.9, 0x2e3626]].forEach(([x, y, c], i) => doll(a, x, y, 0, (i - 1) * 0.15, c, i + 1).scale.setScalar(1.7)) },
     after(a) {
       a.pool(0.1, 0.9, 0.9); a.drops(0, 0.8, 12, 1.6); a.splat(-1.0, 1.4, 0.3)
-      const ds = [[-0.55, 1.15, 1.2, 0x8a3a4a], [0.95, 1.25, -1.2, 0x3a5a8a], [0.15, 0.55, 0.1, 0x5a8a3a], [-0.7, 0.2, 0.6, 0x8a7a3a]].map(([x, z, ry, c]) => { const g = doll(a, x, 0, z, ry, c); g.scale.setScalar(1.7); g.userData.head.rotation.x = -0.5; return g })
+      const ds = [[-0.55, 1.15, 1.2, 0x47242a], [0.95, 1.25, -1.2, 0x242c3a], [0.15, 0.55, 0.1, 0x2e3626], [-0.7, 0.2, 0.6, 0x463c24]].map(([x, z, ry, c], i) => { const g = doll(a, x, 0, z, ry, c, i); g.scale.setScalar(1.7); g.userData.head.rotation.x = 0.45; return g })
       for (const [x, z] of [[-0.1, 1.05], [0.55, 0.9], [0.3, 1.9]]) { a.C(0.07, 0.05, 0.08, 'white', x, 0.04, z); a.D(0.06, 'blood', x, 0.082, z); a.D(0.11, 'white', x, 0.012, z) }
       a.S(0.13, 'white', 0.75, 0.1, 0.3, [1, 0.9, 1]); a.C(0.02, 0.03, 0.2, 'white', 0.9, 0.12, 0.3, [0, 0, -1]); const kn = a.B(0.03, 0.4, 0.01, 'metal', 0.05, 1.05, 0.72, [0.4, 0, 0])
       return (t, S) => { const k = ease((t - 1.6) / 0.5); ds.forEach((g, i) => { g.userData.head.rotation.x = -0.5 + k * 1.0; g.userData.head.rotation.z = Math.sin(t * 2 + i) * 0.1 * k; g.position.y = Math.abs(Math.sin(t * 5 + i)) * 0.05 * k }); kn.rotation.x = 0.4 + Math.sin(t * 6) * 0.3 * k; if (t > 1.6) S(1.6, 'creak'); if (t > 2.4) S(2.4, 'c_giggle'); if (t > 3.5) S(3.5, 'c_giggle') }
@@ -223,13 +241,13 @@ export const DEATHS = [
       return (t, S) => { pl.g.rotation.z = Math.sin(t * 2.4) * 0.5 * Math.exp(-t * 0.5); dr.forEach((d, i) => fall(d, t + i * 0.5, 1.0, 1.3)); dust.forEach((s, i) => { const q = (t * 0.3 + i / 3) % 1; s.position.set(0.1 + i * 0.2, 3 - q * 2.6, 0.9); s.material.opacity = 0.3 * Math.sin(q * PI) }); if (t > 0.5) S(0.5, 'creak'); if (t > 1.2) S(1.2, 'squish'); if (t > 2.6) S(2.6, 'drip') }
     } },
   { id: 19, sign: 'eye', mode: 'lunge', cam: 'drag', lens: 'shadow', sfx: [['whoosh', 0], ['drag', 0.2], ['thump', 1.25]],
-    kill(a) { shadowHand(a, 0, 0.9, 0, 1.35); a.S(0.09, '#ffffff', -0.3, 2.1, -0.8); a.S(0.09, '#ffffff', 0.3, 2.1, -0.8) },
+    dim: 0.3, kill(a) { shadowHand(a, 0, 0.9, 0, 1.35); const f = tallOne(a, 0, -0.78, 2.05); f.rotation.x = 0.18; f.userData.arms.forEach((m) => { m.rotation.x = -1.0 }); bolt(a, 0.9, 2.3, 3.3, 14) }, // already out of the shed door, stooped to your height, lit by the lightning
     after(a) {
       a.B(2.4, 2.7, 0.05, '#000000', 0, 1.35, -1.94); a.B(0.9, 2.6, 0.08, 0x3a4a52, -1.5, 1.3, -1.8, [0, 0.7, 0]); a.B(0.9, 2.6, 0.08, 0x3a4a52, 1.5, 1.3, -1.8, [0, -0.7, 0])
       const tn = [0, 1, 2, 3, 4, 5, 6].map((i) => { const g = a.G((i - 3) * 0.3, 0.013 + i * 0.0006, -1.9, [0, (i - 3) * -0.09, 0]); g.B(0.1, 0.004, 1, 0x030304, 0, 0, 0.5); g.K(0.05, 0.3, 0x030304, 0, 0, 1.1, [H, 0, 0]); return g.g }); a.drops(0, 0.6, 9, 1.0)
-      const eyes = [-1, 1].map((s) => { const e = a.G(s * 0.42, 2.05, -1.9); e.S(0.13, '#ffffff', 0, 0, 0, [1, 1, 0.3]); e.g.userData.p = e.S(0.05, '#000000', 0, -0.03, 0.04, [1, 1, 0.3]); return e.g }), hand = shadowHand(a, 0, 0.5, -1.5, 1.2)
+      const fig = tallOne(a, 0, 0, -1.72), li = bolt(a, 0.8, 1.2, 2.2), hand = shadowHand(a, 0, 0.5, -1.5, 1.2), fl = (t, at, len, v) => (t > at && t < at + len ? v * (0.6 + 0.4 * Math.sin((t - at) * 90)) : 0)
       hand.rotation.x = 1.2
-      return (t, S) => { tn.forEach((g, i) => { g.scale.z = 0.4 + ease(t / (2.2 + (i % 3) * 0.5)) * 3.2 }); const open = t > 0.5 && !(t > 2.5 && t < 2.68); eyes.forEach((e) => { e.scale.y = open ? 1 : 0.02; e.userData.p.position.y = -0.03 - ease((t - 1.2) / 1) * 0.05 }); hand.position.z = -1.5 + ease((t - 0.8) / 2.6) * 2.6; hand.position.y = 0.5 + Math.sin(t * 5) * 0.03; if (t > 0.5) S(0.5, 'drag'); if (t > 2.0) S(2.0, 'whisper'); if (t > 3.2) S(3.2, 'thump') }
+      return (t, S) => { tn.forEach((g, i) => { g.scale.z = 0.4 + ease(t / (2.2 + (i % 3) * 0.5)) * 3.2 }); const k = ease((t - 1.0) / 0.9); li.intensity = 0.5 + fl(t, 0.25, 0.5, 16) + fl(t, 1.45, 0.5, 16) + fl(t, 2.9, 0.15, 10); fig.position.z = -1.72 + k * 0.25; fig.rotation.x = k * 1.25; fig.userData.arms.forEach((m) => { m.rotation.x = -k * 1.15 }); fig.userData.head.rotation.x = 0.3 - k * 0.9; fig.userData.head.rotation.z = 0.32 + Math.sin(t * 23) * 0.04 * k; if (t > 0.25) S(0.25, 'bang'); hand.position.z = -1.5 + ease((t - 0.8) / 2.6) * 2.6; hand.position.y = 0.5 + Math.sin(t * 5) * 0.03; if (t > 0.5) S(0.5, 'drag'); if (t > 2.0) S(2.0, 'whisper'); if (t > 3.2) S(3.2, 'thump') }
     } },
   { id: 20, sign: 'smell', mode: 'suck', cam: 'hang', lens: 'water', sfx: [['whoosh', 0], ['flush', 0.15], ['squish', 0.9]],
     kill(a) { const j = jar(a, 0, 0, 1.3); j.g.rotation.x = 1.15; j.g.position.set(0, 0.9, -0.9); for (let i = 0; i < 5; i++) j.S(0.14, i % 2 ? 'flesh' : 0x9fc85a, R(-0.2, 0.2), 1.45, R(-0.2, 0.2), [1, 1.6, 0.5]) },
