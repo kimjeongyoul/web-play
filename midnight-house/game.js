@@ -47,6 +47,16 @@ const face = makeFace(); face.visible = false; face.position.set(0, -0.05, -0.62
 const figure = makeFigure(); figure.visible = false; scene.add(figure)
 const house = buildHouse(); scene.add(house.group)
 const doors = house.things.filter((o) => o.kind === 'door'), signed = house.things.filter((o) => o.signG)
+// key spots: every key has two or three things in its area that can hold it (spot in house.js). The seed kept in the save picks one per key, the rest are empty.
+// No seed (a save from before this, or __mh.seed(0)) = the first layout: desk, key hooks, mirror cabinet, laundry basket, lacquer chest, trunk, toolbox.
+const SPOTS = {}; for (const o of house.things) if (o.spot) { o.home = o.kind === 'item'; (SPOTS[o.spot] = SPOTS[o.spot] || []).push(o) }
+let seedFix = null
+const newSeed = () => seedFix ?? 1 + Math.floor(Math.random() * 0x7ffffffe)
+function layout() {
+  let s = save.seed >>> 0; const rnd = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+  const at = {}; for (const k in SPOTS) { const a = SPOTS[k], r = rnd(), pick = save.seed ? a[Math.floor(r * a.length)] : a.find((o) => o.home); for (const o of a) { o.kind = o === pick ? 'item' : 'empty'; o.item = o === pick ? k : undefined } at[k] = pick.id }
+  return at
+}
 const gran = makeGrandma(house, AREAS, audio, SPEED, { say, caught }); scene.add(gran.g, gran.lamp); camera.add(gran.face)
 const GP = { x: 0, z: 0, yaw: 0, torch: true, hidden: false }
 const hideLight = new THREE.PointLight(0x8a94a0, 0, 5.5, 1.3); camera.add(hideLight) // eyes used to the dark: only while hidden
@@ -124,12 +134,13 @@ function lensDraw(dt) {
 
 // ---- the house: what the save says is open, taken, marked
 function syncHouse() {
+  layout()
   for (const o of house.things) {
     o.done = !!save.done[o.id]
     if (o.kind === 'door') { o.open = o.done && !o.shut ? 1 : 0; o.col.off = !!o.open }
     if (o.kind === 'gate') o.open = 0
     if (o.move) { o.base = o.base || o.move.position.clone(); o.move.position.copy(o.base); if (o.done) o.move.position.x += o.by[0], o.move.position.y += o.by[1], o.move.position.z += o.by[2] }
-    if (o.take) o.take.visible = !o.done
+    if (o.take) o.take.visible = !o.done && !(o.spot && o.kind !== 'item')
     if (o.mark) o.mark.visible = !!save.marks[o.id]
     if (o.down) o.down.visible = !!save.done[o.id]
   }
@@ -361,8 +372,8 @@ function start() {
   if (S.mode === 'story') return
   if (!save.started && !save.introSeen) { save.introSeen = 1; store(); intro(start); return }
   audio.unlock(); $('title').classList.add('hide'); $('end').classList.add('hide'); clearDeath()
-  if (!save.started) { save.started = 1; save.area = 'r102'; store() }
-  gran.begin(save.secs < GRAN.first ? GRAN.first - save.secs : R(8, 16))
+  if (!save.started) { save.started = 1; save.area = 'r102'; if (!save.seed) save.seed = newSeed(); store() }
+  gran.begin(save.secs < GRAN.first ? GRAN.first - save.secs : R(4, 8))
   S.area = AREAS[save.area] ? save.area : 'r102'; syncHouse(); respawn(); S.sc = { t: 0, next: 8, step: 1 }; S.blackA = 1; S.blackT = 0; S.blackV = 0.8; audio.play('slam')
 }
 function home() { closeScreens(); hideNote(); exitHide(true); clearDeath(); gran.off(); audio.chase(false); S.mode = 'title'; audio.heart(0); audio.listen(null); spot.visible = true; setArea('corr', true); $('end').classList.add('hide'); $('title').classList.remove('hide'); S.blackT = 0; applyText() }
@@ -373,7 +384,7 @@ function ending() {
   $('endStory').innerHTML = ST().ending.map((l) => l.replace('{time}', time).replace(/[&<>]/g, (c) => '&#' + c.charCodeAt(0) + ';')).join('<br>'); $('note').classList.add('hide')
   $('end').classList.remove('hide'); ui()
 }
-function newRun() { save.started = 0; save.deaths = 0; save.secs = 0; save.inv = {}; save.done = {}; save.marks = {}; save.area = 'r102'; delete save.used; delete save.heard; store() }
+function newRun() { save.seed = newSeed(); save.started = 0; save.deaths = 0; save.secs = 0; save.inv = {}; save.done = {}; save.marks = {}; save.area = 'r102'; delete save.used; delete save.heard; store() }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
 function openPanel() {
   pause(); audio.play('click'); const body = $('panelBody'); body.textContent = ''
@@ -497,6 +508,8 @@ window.__mh = { home, state: S, save, audio, house, touch: setTouch, settings: o
   // stand in front of a thing and look at it
   face(id, back = 0.95) { const o = house.byId[id], ry = o.ry || 0, far = o.d / 2 + back, cy = o.hy ?? (o.y || o.h / 2); this.go(o.area, o.x + Math.sin(ry) * far, o.z + Math.cos(ry) * far, ry, Math.atan2(cy - EYE, far)) },
   act(id) { search(house.byId[id]) }, hold(on) { if (on) actDown(); else actUp() }, give(k) { save.inv[k] = 1; ui() }, reset() { newRun(); syncHouse(); ui() },
+  // key spots: seed(n) forces that layout now and for every new run of this page (0 = the first layout), seed() tells where each key is
+  seed(n) { if (n !== undefined) { seedFix = n; save.seed = n; store(); syncHouse(); ui() } return layout() },
   // the landlady for staged pictures: gran.place(x, z, yaw) stands her there without thinking, gran.state('순찰' | '확인' | '의심' | '쫓기' | '수색' | '잡기' | '위층') lets her go on from that state, gran.off() takes her away
   gran: { it: gran, place(x, z, yaw) { gran.place(x, z, yaw) }, state(n) { GP.x = S.pos.x; GP.z = S.pos.z; GP.yaw = S.yaw; GP.torch = S.torch; GP.hidden = !!S.hide; gran.P = GP; gran.setState(n) }, off() { gran.off() }, begin(sec) { gran.begin(sec) },
     info() { return gran.state + ' ' + gran.x.toFixed(1) + ',' + gran.z.toFixed(1) + ' nodes ' + gran.nodes.length + ' links ' + gran.nodes.reduce((s, n) => s + n.e.length, 0) / 2 + ' alone ' + gran.nodes.filter((n) => !n.e.length).length }, keep() { if (S.cz) S.cz.keep = true } },
