@@ -50,6 +50,26 @@ const doors = house.things.filter((o) => o.kind === 'door'), signed = house.thin
 const gran = makeGrandma(house, AREAS, audio, SPEED, { say, caught }); scene.add(gran.g, gran.lamp); camera.add(gran.face)
 const GP = { x: 0, z: 0, yaw: 0, torch: true, hidden: false }
 const hideLight = new THREE.PointLight(0x8a94a0, 0, 5.5, 1.3); camera.add(hideLight) // eyes used to the dark: only while hidden
+// outdoors (the yard): moonlight instead of the bulb, bluish fog, rain that falls around the camera, rain sound
+const moon = new THREE.DirectionalLight(0x8fa6c8, 0); moon.position.set(-2, 10, -4); scene.add(moon)
+const rain = (() => {
+  const n = 280, H = 6, p = new Float32Array(n * 12)
+  for (let i = 0; i < n; i++) { const x = R(-7, 7), y = R(0, H), z = R(-7, 7); p.set([x, y, z, x + 0.04, y - 0.4, z, x, y + H, z, x + 0.04, y + H - 0.4, z], i * 12) }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3))
+  const m = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x8a9aae, transparent: true, opacity: 0.3 })); m.visible = false; m.frustumCulled = false; scene.add(m); return m
+})()
+let rainGain = null
+function rainSound(on) {
+  const c = audio.ctx; if (!c || (!on && !rainGain)) return
+  if (!rainGain) {
+    try {
+      const n = c.sampleRate * 2, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
+      const src = c.createBufferSource(), hp = c.createBiquadFilter(); src.buffer = buf; src.loop = true; hp.type = 'highpass'; hp.frequency.value = 1700
+      rainGain = c.createGain(); rainGain.gain.value = 0; src.connect(hp); hp.connect(rainGain); rainGain.connect(audio.sfxGain || audio.master || c.destination); src.start()
+    } catch (e) { rainGain = null; return }
+  }
+  rainGain.gain.setTargetAtTime(on ? 0.06 : 0, c.currentTime, 0.5)
+}
 // a death plays in its own frame: origin at the thing that killed you, +z toward you. The camera rides in it for the first half second.
 const rig = new THREE.Group(); scene.add(rig)
 // the place the camera wakes up in after a death: floor and wall of that death's room, far below the house
@@ -107,6 +127,7 @@ function syncHouse() {
   for (const o of house.things) {
     o.done = !!save.done[o.id]
     if (o.kind === 'door') { o.open = o.done && !o.shut ? 1 : 0; o.col.off = !!o.open }
+    if (o.kind === 'gate') o.open = 0
     if (o.move) { o.base = o.base || o.move.position.clone(); o.move.position.copy(o.base); if (o.done) o.move.position.x += o.by[0], o.move.position.y += o.by[1], o.move.position.z += o.by[2] }
     if (o.take) o.take.visible = !o.done
     if (o.mark) o.mark.visible = !!save.marks[o.id]
@@ -114,7 +135,9 @@ function syncHouse() {
   }
   const f = !!save.done.fusebox, st = house.byId.stairs; house.byId.fusebox.lamp.visible = f; st.col.off = f; st.signG.visible = !f; house.stairLight.intensity = f ? 3.2 : 0
 }
-function setArea(a, keep) { if (!a) return; S.area = a; if (!keep) save.area = a; const A = AREAS[a], b = A.bulb; bulbLight.position.set(b[0], A.by ?? (A.y || 0) + (A.hh || 2.7) - 0.55, b[1]); audio.mood(Object.keys(AREAS).indexOf(a) / 9); ui() }
+function setArea(a, keep) { if (!a) return; S.area = a; if (!keep) save.area = a; const A = AREAS[a], b = A.bulb; bulbLight.position.set(b[0], A.by ?? (A.y || 0) + (A.hh || 2.7) - 0.55, b[1]); audio.mood(Math.min(1, Object.keys(AREAS).indexOf(a) / 9))
+  const out = !!A.open, sky = out ? 0x10161f : 0x010101; S.out = out; S.sil = false; scene.fog.color.setHex(sky); scene.background.setHex(sky); scene.fog.near = out ? 6 : 2.5; scene.fog.far = out ? 26 : 16; moon.intensity = out ? 2.6 : 0; amb.intensity = out ? 0.95 : 0.34; amb.color.setHex(out ? 0x6a7a94 : 0x8a8468); rainSound(out); ui()
+}
 const later = (sec, fn) => S.timers.push({ at: S.t + sec, fn })
 let toastTimer = 0
 function toast(s) { const e = $('toast'); e.textContent = s; e.classList.remove('hide'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.add('hide'), 2600) }
@@ -131,7 +154,7 @@ function moveTick(dt) {
 }
 // ---- the thing under the centre dot
 const usable = (o) => o.kind === 'door' || o.kind === 'hide' || o.kind === 'climb' ? true : o.kind === 'stairs' ? !save.done.fusebox : !(o.done && (o.kind === 'empty' || o.kind === 'item' || o.kind === 'fuse'))
-const actLabel = (o) => o.kind === 'hide' ? 'actHide' : o.kind === 'climb' ? (o.need && !save.done[o.id] ? 'actOpen' : 'actClimb') : o.kind === 'door' && o.open ? 'actClose' : o.kind === 'note' ? 'actRead' : o.kind === 'door' || !(o.msg || o.kind === 'fuse' || o.kind === 'stairs') ? 'actOpen' : 'actLook'
+const actLabel = (o) => o.kind === 'hide' ? 'actHide' : o.kind === 'climb' ? (o.need && !save.done[o.id] ? 'actOpen' : o.act || 'actClimb') : o.kind === 'door' && o.open ? 'actClose' : o.kind === 'note' ? 'actRead' : o.kind === 'door' || !(o.msg || o.kind === 'fuse' || o.kind === 'stairs') ? 'actOpen' : 'actLook'
 const trapNow = (o) => o.kind === 'trap' || (o.kind === 'stairs' && !save.done.fusebox)
 function aimTick() {
   camera.updateMatrixWorld(); ray.setFromCamera(ndc.set(0, 0), camera); ray.far = REACH
@@ -151,6 +174,10 @@ function search(o) {
   save.used = 1
   if (o.kind === 'hide') { enterHide(o); return }
   if (o.kind === 'climb') { climb(o); return }
+  if (o.kind === 'gate') { // the key lifts the bar: the leaves swing and the night is over
+    if (save.inv[o.key]) { o.open = 1; audio.play('rattle'); audio.play('creakSlow'); S.mode = 'search'; S.op = null; S.shake = Math.max(S.shake, 0.15); later(1.7, ending) } else { audio.play('rattle'); S.shake = Math.max(S.shake, 0.12); toast(T('locked', { item: T('i_' + o.key) })) }
+    ui(); return
+  }
   if (o.kind !== 'door' && !S.torch) { audio.play('click'); toast(T('needLight')); return } // too dark to go through a thing: the light that lets you search is the light she sees
   gran.noise(o.x, o.z)
   if (o.kind === 'door') {
@@ -163,10 +190,10 @@ function search(o) {
   else { S.mode = 'search'; S.op = { o, t: 0, wait: o.death ? R(0.9, 1.5) : 0.7 }; audio.play('creakSlow'); audio.duck(2); audio.heart(1.9) }
   store(); ui()
 }
-// the attic ladder: the ring pulls it down once, after that it takes you up and the hatch takes you down
+// the attic ladder: the ring pulls it down once, after that it takes you up and the hatch takes you down. The cellar door and the steps out to the yard work the same way.
 function climb(o) {
   if (o.need && !save.done[o.id]) {
-    if (save.inv[o.need]) { save.done[o.id] = 1; delete save.inv[o.need]; syncHouse(); audio.play('creakSlow'); gran.noise(o.x, o.z); toast(T('ladderDown')) } else { audio.play('rattle'); toast(T('needHook', { item: T('i_' + o.need) })) }
+    if (save.inv[o.need]) { save.done[o.id] = 1; delete save.inv[o.need]; syncHouse(); audio.play('creakSlow'); gran.noise(o.x, o.z); toast(T(o.openMsg || 'ladderDown')) } else { audio.play('rattle'); toast(T(o.lockMsg || 'needHook', { item: T('i_' + o.need) })) }
     store(); ui(); return
   }
   audio.play('creakSlow'); S.pos.x = o.at[0]; S.pos.z = o.at[1]; S.yaw = o.at[2]; S.pitch = 0; S.aim = S.hold = null; S.blackA = 1; S.blackT = 0; S.blackV = 1.5; setArea(o.to); store()
@@ -340,10 +367,10 @@ function start() {
 }
 function home() { closeScreens(); hideNote(); exitHide(true); clearDeath(); gran.off(); audio.chase(false); S.mode = 'title'; audio.heart(0); audio.listen(null); spot.visible = true; setArea('corr', true); $('end').classList.add('hide'); $('title').classList.remove('hide'); S.blackT = 0; applyText() }
 function ending() {
-  S.mode = 'end'; const time = clockText(); save.started = 0; store(); audio.heart(0); audio.listen(null); audio.box(false); audio.mood(0); audio.play('dawn'); if (document.pointerLockElement) document.exitPointerLock()
+  S.mode = 'end'; const time = clockText(); save.started = 0; store(); audio.heart(0); audio.listen(null); audio.box(false); audio.mood(0); audio.play('dawn'); rainSound(false); if (document.pointerLockElement) document.exitPointerLock()
   $('black').style.background = 'linear-gradient(#15140f,#5a3a26 70%,#a8875a)'; S.blackA = S.blackT = 1
   $('endSub').textContent = T('endSub', { time }); $('endDeaths').textContent = save.deaths;
-  $('endStory').innerHTML = ST().ending.map((l) => l.replace(/[&<>]/g, (c) => '&#' + c.charCodeAt(0) + ';')).join('<br>'); $('note').classList.add('hide')
+  $('endStory').innerHTML = ST().ending.map((l) => l.replace('{time}', time).replace(/[&<>]/g, (c) => '&#' + c.charCodeAt(0) + ';')).join('<br>'); $('note').classList.add('hide')
   $('end').classList.remove('hide'); ui()
 }
 function newRun() { save.started = 0; save.deaths = 0; save.secs = 0; save.inv = {}; save.done = {}; save.marks = {}; save.area = 'r102'; delete save.used; delete save.heard; store() }
@@ -420,12 +447,16 @@ function lights(dt) {
   house.tick(S.t)
   for (const o of doors) { const tg = o.open * 1.45 * o.swing; let r = o.piv.rotation.y + (tg - o.piv.rotation.y) * Math.min(1, dt * 4); if (o.shake > 0) { o.shake -= dt; r = tg + Math.sin(S.t * 70) * 0.03 * Math.max(0, o.shake) } o.piv.rotation.y = r }
   S.flick = Math.max(0, S.flick - dt); const lit = S.flick > 0 ? (Math.random() < 0.55 ? 0.04 : 1) : 1 + Math.sin(S.t * 13) * 0.03 - (Math.sin(S.t * 2.3) + Math.sin(S.t * 5.1) > 1.75 ? 0.7 : 0)
-  bulbLight.intensity = BULB * lit; spot.intensity = BEAM * (S.flick > 0 && Math.random() < 0.3 ? 0.2 : 1)
+  const A = AREAS[S.area]; if (A.swing) bulbLight.position.x = A.bulb[0] + Math.sin(Math.sin(S.t * 1.3) * 0.4) * 0.63
+  bulbLight.intensity = S.out ? 0 : BULB * lit; spot.intensity = BEAM * (S.flick > 0 && Math.random() < 0.3 ? 0.2 : 1)
 }
 function update(dt) {
   const m = S.mode; S.t += dt
   for (let i = S.timers.length - 1; i >= 0; i--) if (S.t >= S.timers[i].at) S.timers.splice(i, 1)[0].fn()
   if (house.group.visible) lights(dt)
+  rain.visible = !!S.out && house.group.visible; if (rain.visible) rain.position.set(camera.position.x, -(S.t * 9 % 6), camera.position.z)
+  // the last look back: once you hold the gate key and are past the middle of the yard, she stands in the back door. She never steps out.
+  const bd = house.byId.backdoor; if (S.out && m === 'walk' && !S.sil && save.inv.gateKey && S.pos.z > 34.6) { S.sil = true; audio.play('creakSlow', 1.2); say('gBack'); S.wob = Math.max(S.wob, 0.5) } bd.sil.visible = !!(S.out && S.sil)
   if (m === 'walk') { save.secs += dt; scareTick(dt); moveTick(dt); aimTick(); if (S.hold) { S.hold.t += dt; if (!S.listen && S.hold.t > 0.32) startListen(S.hold.o) } granTick(dt) }
   else if (m === 'search') { save.secs += dt; granTick(dt); const p = S.op; if (p) { p.t += dt; if (p.t >= p.wait) { S.op = null; found(p.o) } } }
   else if (m === 'hide') { save.secs += dt; hideTick(dt); if (S.mode === 'hide') granTick(dt) }

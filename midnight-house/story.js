@@ -20,7 +20,7 @@ export const STORY = {
       '마지막 쪽지: 해 뜨면 대문이 열려. 절대 뒤돌아보지 마.',
     ],
     ending: [
-      '05:58. 대문이 열렸다.',
+      '{time}. 대문이 열렸다.',
       '마당을 쓸던 할머니: "또 와. 방은 늘 비워 둘게."',
       '장부 맨 아래 빈칸에, 내 이름.',
     ],
@@ -44,7 +44,7 @@ export const STORY = {
       "Last note: The gate opens at sunrise. Don't look back.",
     ],
     ending: [
-      '5:58 a.m. The gate is open.',
+      '{time}. The gate is open.',
       'The landlady, sweeping the yard: "Come again. I\'ll keep your room ready."',
       'In the empty row at the bottom of the ledger: your name.',
     ],
