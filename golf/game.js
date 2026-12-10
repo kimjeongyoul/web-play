@@ -1,9 +1,10 @@
 // Bonk Golf: nine silly holes, one drag. Pull back = power + aim, let go = BONK.
-import * as THREE from './vendor/three.module.min.js?v=0316040'
-import { TEXT, LANGUAGES } from './text.js?v=0316040'
-import { HOLES, THEMES } from './holes.js?v=0316040'
-import { audio } from './sound.js?v=0316040'
-import { makeCourse, stepBall, preview, launch, CLUBS, ORDER, SURF, R, WATER_Y, CUP_R, moverX, MOVER_H, ellD } from './course.js?v=0316040'
+import * as THREE from './vendor/three.module.min.js'
+import { TEXT, LANGUAGES } from './text.js'
+import { HOLES, THEMES } from './holes.js'
+import { audio } from './sound.js'
+import { makeLife } from './life.js'
+import { makeCourse, stepBall, preview, launch, CLUBS, ORDER, SURF, R, WATER_Y, CUP_R, moverX, MOVER_H, ellD } from './course.js'
 
 const Q = new URLSearchParams(location.search)
 const BUILD = '2026-11-28'
@@ -62,7 +63,7 @@ const backOpen = () => regionOpen(REGIONS[1])
 const vsPar = (d) => d === 0 ? t('even') : d > 0 ? `+${d}` : `${d}`
 
 // ---------------------------------------------------------------- portal (Playgama bridge)
-const game = { state: 'load', time: 0, hole: 0, course: 'front', first: 0, last: 9, single: false, phase: '', pt: 0, strokes: 0, scores: [], adHold: false, hitstop: 0, shake: 0, punch: 0, freeMull: true, mullUsed: false, canMull: false, lastBad: false }
+const game = { drives: [], state: 'load', time: 0, hole: 0, course: 'front', first: 0, last: 9, single: false, phase: '', pt: 0, strokes: 0, scores: [], adHold: false, hitstop: 0, shake: 0, punch: 0, freeMull: true, mullUsed: false, canMull: false, lastBad: false }
 const platform = {
   ready: false, audioOn: true, paused: false, adOpen: false, adPending: false,
   message(name) { try { if (this.ready) window.bridge?.platform?.sendMessage(name) } catch {} },
@@ -159,7 +160,7 @@ function paintSky(c) { const g = skyCanvas.getContext('2d'), grad = g.createLine
 
 // water + far ground
 const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), lam(0x3fb7f2, { transparent: true, opacity: 0.86 })); water.position.y = WATER_Y; scene.add(water)
-const farGround = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), lam(0x55a043)); farGround.position.y = -0.12; scene.add(farGround)
+const farGround = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), lam(0x55a043)); farGround.position.y = WATER_Y - 0.35; scene.add(farGround) // under the water line: at -0.12 it covered every pond (fixed 2026-12-10)
 
 // clouds
 const clouds = new THREE.Group(); scene.add(clouds)
@@ -448,6 +449,7 @@ const powerRing = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 36).rotateX(-Ma
 // ---------------------------------------------------------------- one hole: ground picture, ground mesh, trees, toys
 let course = null, theme = THEMES.meadow
 const holeGroup = new THREE.Group(); scene.add(holeGroup)
+const life = makeLife(scene) // the gallery (life.js)
 const live = { pads: [], boosts: [], movers: [], bumps: [], pipes: [], belts: [], fans: [], arrows: null, fx: null }
 const TORUS = new THREE.TorusGeometry(1, 0.26, 10, 28).rotateX(-Math.PI / 2)
 function stepLive(now, dt) {
@@ -545,7 +547,7 @@ function buildHole(index) {
   const step = 1.7, nx = Math.ceil(W / step), nz = Math.ceil(L / step), pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2), idx = []
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const k = j * (nx + 1) + i, x = X0 + W * i / nx, z = Z0 + L * j / nz, edge = Math.min(i, j, nx - i, nz - j)
-    pos[k * 3] = x; pos[k * 3 + 1] = C.sea ? C.h(x, z) : Math.max(C.h(x, z) * Math.min(1, edge / 6), edge === 0 ? -0.14 : -3); pos[k * 3 + 2] = z; uv[k * 2] = i / nx; uv[k * 2 + 1] = j / nz
+    pos[k * 3] = x; pos[k * 3 + 1] = C.sea ? C.h(x, z) : Math.max(C.h(x, z) * Math.min(1, edge / 6), edge === 0 ? WATER_Y - 0.37 : -3); pos[k * 3 + 2] = z; uv[k * 2] = i / nx; uv[k * 2 + 1] = j / nz
     if (i < nx && j < nz) idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2)
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals()
@@ -555,15 +557,19 @@ function buildHole(index) {
     for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + rand(), r = far + rand() * 80, hh = 34 + rand() * 60, hill = new THREE.Mesh(new THREE.ConeGeometry(hh * (1.1 + rand()), hh, 6), m); hill.position.set(cx + Math.cos(a) * r, hh / 2 - 6, cz + Math.sin(a) * r * 1.2); hill.rotation.y = rand() * 3; hill.userData.ownMat = i === 0; holeGroup.add(hill) } }
   // trees
   const rand = seeded(index * 977 + 13), spots = [], kind = theme.tree
-  const free = (x, z, inside) => {
-    if (Math.hypot(x, z) < 11 || (z > -5 && Math.abs(x) < 16) || ellD(x, z, C.green) < 1.7 || C.fairD(x, z) < 1.35 || C.surf(x, z) !== 'rough' || C.landness(x, z) < 0.999) return false
+  const toyClear = (x, z) => {
     for (const p of [...C.pads, ...C.boosts]) if (Math.hypot(x - p[0], z - p[1]) < p[2] + 3) return false
-    if (z < 0 && z > -30 && Math.abs(x) < 14) return false // the first look down the hole stays open
     for (const u of C.bumpers) if (Math.hypot(x - u[0], z - u[1]) < u[2] + 3) return false
     for (const q of C.pipes) if (Math.hypot(x - q[0], z - q[1]) < 4.5 || Math.hypot(x - q[2], z - q[3]) < 4.5) return false
     for (const w of C.belts) if (Math.hypot(x - w[0], z - w[1]) < w[3] + 3) return false
     for (const w of C.tunnels) if (Math.hypot(x - w[0], z - w[1]) < w[2] + 4) return false
     for (const m of C.movers) if (Math.abs(z - m[1]) < 4 && Math.abs(x - m[0]) < m[2] + m[4] + 2) return false
+    return true
+  }
+  const free = (x, z, inside) => {
+    if (Math.hypot(x, z) < 11 || (z > -5 && Math.abs(x) < 16) || ellD(x, z, C.green) < 1.7 || C.fairD(x, z) < 1.35 || C.surf(x, z) !== 'rough' || C.landness(x, z) < 0.999) return false
+    if (z < 0 && z > -30 && Math.abs(x) < 14) return false // the first look down the hole stays open
+    if (!toyClear(x, z)) return false
     for (const s of spots) if (Math.hypot(x - s.x, z - s.z) < (inside ? 4.2 : 3.2)) return false
     return true
   }
@@ -716,6 +722,10 @@ function buildHole(index) {
     const m = new THREE.Mesh(BOX, lam(0xffffff, { map: tex })); m.scale.set(mv[4] * 2, MOVER_H, 1.4); m.userData.keepGeo = true; m.userData.ownMat = true
     const o = new THREE.Mesh(BOX, OUT); o.scale.set(1.03, 1.06, 1.16); o.userData.keepGeo = true; m.add(o); holeGroup.add(m); live.movers.push({ mv, m })
   }
+  // the gallery and the animals (2026-12-10): fans in the rough only, clear of trees, toys, the tee and the first look down the hole
+  life.build(C, H, seeded(index * 131 + 7), (x, z, room) => !C.out(x, z) && C.surf(x, z) === 'rough' && C.landness(x, z) >= 0.999 && Math.hypot(x, z) > 14 && !(z < 0 && z > -30 && Math.abs(x) < 14)
+    && ellD(x, z, C.green) > 1.18 && C.fairD(x, z) > 1.2 && toyClear(x, z) && !spots.some((s) => Math.hypot(x - s.x, z - s.z) < room + 1.3 * s.s),
+    (x, z, room) => !C.out(x, z) && toyClear(x, z) && !spots.some((s) => Math.hypot(x - s.x, z - s.z) < room + 0.9 * s.s)) // the animals: where they may walk
   flag.position.set(C.pin[0], C.h(C.pin[0], C.pin[1]), C.pin[1])
 }
 
@@ -822,7 +832,7 @@ function fire() {
 function impact() {
   const d = aimDir(), p = shot.power, putt = shot.club === 'putter', big = putt ? 0.25 : 0.45 + p * 0.55
   game.shotLie = shot.lie; game.shotDist = dist2(ball.x, ball.z, course.pin[0], course.pin[1]); game.trick = ''
-  Object.assign(ball, launch(shot.club, p, shot.lie, d.x, d.z, course.lie(shot.lie)), { t: 0, bounces: 0, hitTree: null, boosted: null, lip: false, dunk: false, rolled: 0 })
+  Object.assign(ball, launch(shot.club, p, shot.lie, d.x, d.z, course.lie(shot.lie)), { t: 0, bounces: 0, lastFan: null, lastPet: null, hitTree: null, boosted: null, lip: false, dunk: false, rolled: 0 })
   game.strokes++; shot.fromTee = false; shot.carryShown = putt; game.phase = 'fly'; game.pt = 0
   // stage 2: the hit itself, all on this frame
   game.hitstop = putt ? 0 : shot.perfect ? 0.085 : 0.05 + p * 0.02
@@ -902,9 +912,19 @@ function ballEvent(name, a, b) {
   else if (name === 'lip') audio.play('clank', 0.3)
   else if (name === 'holed') holed()
 }
+const LONG_DRIVE = 115 // m from the tee, ending on the fairway (a cheer)
+function nice(k, word = true) { if (!life.cheer(k)) return; setTimeout(() => audio.play('crowd', k), 120); if (word) pop(t('nice'), ball.x, ball.y + 2.6, ball.z, 'gold') }
+function lifeEvent(e) {
+  if (e.kind === 'cow') { audio.play('moo'); audio.play('boing', 0.8, 0.7); pop(t('boing'), e.x, e.y + 1, e.z, 'gold'); ring(ball.x, ball.y, ball.z, 0.5, 3, 0.35, 0xffffff); game.shake = Math.max(game.shake, 0.12); buzz(25) }
+  else if (e.kind === 'sheep') { audio.play('baa', 1, 0.9 + Math.random() * 0.25); audio.play('thud', 0.4); burst(e.x, e.y, e.z, 16, ['#ffffff', '#f6f2e6'], 4, 5, 0.16, 0.7, 8) }
+  else if (e.kind === 'duck' || e.kind === 'duckUp') { audio.play('quack'); audio.play('whoosh', 0.5, 1.4); burst(e.x, e.y, e.z, 10, ['#ffffff', '#ffd23a'], 3, 4, 0.1, 0.8, 6, 1) }
+  if (e.kind === 'fan') { audio.play('oof', 1, 0.9 + Math.random() * 0.3); audio.play('thud', 0.5); pop(t('fore'), e.x, e.y + 1.4, e.z, 'bad'); burst(e.x, e.y, e.z, 10, ['#ffffff', '#ffe14a'], 3, 4, 0.12, 0.5); ring(ball.x, ball.y, ball.z, 0.3, 1.6, 0.3); mood('wince', 1.2); game.shake = Math.max(game.shake, 0.08); buzz(20) }
+}
 function holed() {
   const C = course, px = C.pin[0], pz = C.pin[1], py = C.h(px, pz), one = game.strokes === 1, d = game.strokes - C.H.par, hole0 = game.hole
   const key = one ? 'hio' : d <= -3 ? 'albatross' : d === -2 ? 'eagle' : d === -1 ? 'birdie' : d === 0 ? 'parR' : d === 1 ? 'bogey' : d === 2 ? 'dbogey' : 'over3'
+  if (chase.on) chase.dropped++
+  chase.on = false; chase.s = 1 // ace cam: normal speed the moment it drops, then the usual party
   game.phase = 'holed'; game.pt = 0; game.result = key; ball.vx = ball.vy = ball.vz = 0; ball.x = px; ball.z = pz; ball.y = py + R
   const good = d <= 0 || one, great = d < 0 || one
   audio.play('cup'); buzz(great ? [40, 40, 40, 40, 80] : 30)
@@ -926,6 +946,7 @@ function holed() {
   }, 650 + i * 520))
   banner(t(key), `${t('hole')} ${game.hole + 1} · ${game.strokes} ${t('stroke')}`, great ? 'great' : good ? 'good' : 'meh', 2.2)
   if (one) { save.hio++; flash(0.5) }
+  if (one || game.shotLie !== 'green') nice(1, false); else if (great) nice(0.6, false) // the gallery goes wild
   swing.cheer = good ? 0.01 : 0; swing.done = true
   finishHole(game.strokes, bonus.reduce((a, b) => a + b[1], 0))
 }
@@ -957,6 +978,11 @@ function afterShot() {
   if (game.strokes >= course.H.par + 5) { // enough: pick the ball up and move on
     game.phase = 'holed'; game.pt = 0; game.result = 'pickup'; audio.play('aw'); mood('sad', 2.4); banner(t('pickup'), `${t('hole')} ${game.hole + 1} · ${game.strokes} ${t('stroke')}`, 'meh', 2); finishHole(game.strokes); return
   }
+  // nice shots for the gallery: on the green in regulation, a long drive down the fairway
+  { const H = course.H, s = course.surf(ball.x, ball.z), far = dist2(ball.x, ball.z, shot.from.x, shot.from.z)
+    if (!game.lastBad && s === 'green' && game.strokes <= H.par - 2 && !game.girDone) { game.girDone = true; nice(0.8) }
+    else if (!game.lastBad && shot.prev?.fromTee && H.par >= 4 && s === 'fairway' && far >= LONG_DRIVE) nice(0.8)
+    if (shot.prev?.fromTee) game.drives.push(Math.round(far)) }
   safeSpot(); const s = course.surf(ball.x, ball.z); game.canMull = !game.mullUsed && (game.lastBad || s === 'bunker') && (platform.ready || game.freeMull); game.lastBad = false
   setupShot()
 }
@@ -989,7 +1015,7 @@ function startRun(c = save.course) {
   loadHole(game.first)
 }
 function loadHole(i) {
-  game.hole = i; game.strokes = 0; game.mullUsed = false; game.canMull = false; game.lastBad = false; shot.prev = null
+  game.hole = i; game.strokes = 0; game.girDone = false; game.mullUsed = false; game.canMull = false; game.lastBad = false; shot.prev = null
   buildHole(i)
   Object.assign(ball, { x: 0, z: 0, y: course.h(0, 0) + R, vx: 0, vy: 0, vz: 0, mode: 'rest' }); shot.fromTee = true; trailPts.length = 0
   setupShot(); game.phase = 'intro'; game.pt = 0; swing.done = true; swing.cheer = 0; swing.hop = 0
@@ -1193,6 +1219,34 @@ view.addEventListener('pointerup', (e) => release(e, false)); view.addEventListe
 view.addEventListener('contextmenu', (e) => e.preventDefault())
 
 // ---------------------------------------------------------------- camera
+// ---------------------------------------------------------------- ace cam (2026-12-10 user picked: a scene for the videos)
+// A shot from off the green (tee shot = hole in one, chip-in) that WILL drop: its last 1.2 s follow the ball up close at 0.35x speed.
+// It only starts when playing the ball on from where it is (same 1/120 s steps, same wind and gates) ends in the cup, and it checks
+// again every frame while slow: a ball that will not drop never gets the slow motion.
+const CHASE_T = 1.2, CHASE_SLOW = 0.35, NOOP = () => {}
+const chase = { on: false, s: 1, next: 0, n: 0, dropped: 0, fake: 0, at: 0 }
+function dropIn(maxT) { // seconds until the ball drops if nothing else happens, or -1
+  const C = course, t0 = C.time, b = { ...ball }
+  let out = -1
+  for (let i = 0; i < maxT * 120 && (b.mode === 'air' || b.mode === 'roll'); i++) {
+    C.time = t0 + i / 120; stepBall(b, 1 / 120, C, NOOP, true)
+    if (b.mode === 'air' || b.mode === 'roll') life.hit(b, false)
+    if (b.mode === 'holed') { out = (i + 1) / 120; break }
+  }
+  C.time = t0; return out
+}
+function stepChase() { // once a frame while playing
+  if (game.phase !== 'fly' || !(game.strokes === 1 || game.shotLie !== 'green')) {
+    if (chase.on && game.phase !== 'holed') chase.fake++ // must stay 0 (tools/ace_check.mjs)
+    chase.on = false; chase.next = 0; return
+  }
+  if (chase.on) { if (dropIn(CHASE_T + 0.5) < 0) { chase.on = false; chase.fake++ } return }
+  if (game.time < chase.next) return
+  const left = dropIn(14)
+  if (left < 0) { chase.next = game.time + 0.25; return }
+  if (left > CHASE_T + 0.02) { chase.next = game.time + Math.min(0.25, left - CHASE_T); return }
+  chase.on = true; chase.n++; chase.at = left; audio.play('whoosh', 0.8, 0.6); buzz(15)
+}
 const cam = { pos: new THREE.Vector3(0, 6, 10), look: new THREE.Vector3(0, 1, -10), tp: new THREE.Vector3(), tl: new THREE.Vector3(), orbit: 0 }
 const INTRO = 2.6
 function aimCam(tp, tl) {
@@ -1210,6 +1264,13 @@ function stepCamera(dt) {
     tp.set(lerp(px - d.x * 16, v1.x, u), lerp(py + 16, v1.y, u) + Math.sin(u * Math.PI) * 26, lerp(pz - d.z * 16 + 14, v1.z, u)); tl.set(lerp(px, v2.x, u), lerp(py, v2.y, u), lerp(pz, v2.z, u)); k = 1
   }
   else if (game.phase === 'aim' || game.phase === 'swing') { aimCam(tp, tl); k = 1 - Math.exp(-(game.pt < 1 ? 3.5 : 9) * dt) }
+  else if (game.phase === 'fly' && chase.on) { // ace cam: low and close behind the ball, the cup ahead (real time, not the slowed clock)
+    const sp = Math.hypot(ball.vx, ball.vz)
+    if (sp > 0.5) { cam.dx = ball.vx / sp; cam.dz = ball.vz / sp }
+    const dx = cam.dx ?? shot.dir.x, dz = cam.dz ?? shot.dir.z, gy = course.h(ball.x, ball.z)
+    tp.set(ball.x - dx * 3.4 - dz * 0.9, Math.max(ball.y + 1.1, gy + 1.0), ball.z - dz * 3.4 + dx * 0.9); tl.set(ball.x + dx * 1.6, Math.max(ball.y - 0.2, gy + 0.1), ball.z + dz * 1.6)
+    k = 1 - Math.exp(-7 * (game.realDt || dt))
+  }
   else if (game.phase === 'fly') {
     const sp = Math.hypot(ball.vx, ball.vz)
     if (sp > 0.5) { cam.dx = ball.vx / sp; cam.dz = ball.vz / sp }
@@ -1238,7 +1299,7 @@ function simulate(dt) {
     acc += dt
     while (acc >= 1 / 120 && game.phase === 'fly') {
       acc -= 1 / 120
-      if (ball.mode === 'air' || ball.mode === 'roll') stepBall(ball, 1 / 120, course, ballEvent, true)
+      if (ball.mode === 'air' || ball.mode === 'roll') { stepBall(ball, 1 / 120, course, ballEvent, true); if (ball.mode === 'air' || ball.mode === 'roll') { const e = life.hit(ball, true); if (e) lifeEvent(e) } }
       if (game.hitstop > 0) break
     }
     if (ball.mode === 'roll') { rollTick += Math.hypot(ball.vx, ball.vz) * dt; if (rollTick > 1.6) { rollTick = 0; audio.play('roll', clamp(Math.hypot(ball.vx, ball.vz) / 12, 0.2, 1), 0.8 + Math.hypot(ball.vx, ball.vz) * 0.03) } }
@@ -1268,11 +1329,13 @@ function simulate(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame)
-  const raw = Math.min(0.05, (now - last) / 1000) * (game.slow || 1); last = now
+  const real = Math.min(0.05, (now - last) / 1000); last = now
+  chase.s += ((chase.on ? CHASE_SLOW : 1) - chase.s) * (1 - Math.exp(-9 * real)); game.realDt = real
+  const raw = real * (game.slow || 1) * chase.s
   const frozen = platform.adOpen || platform.paused || game.adHold || document.hidden
   let dt = raw
   if (game.hitstop > 0) { game.hitstop -= raw; dt = raw * 0.04 } // stage 2: the world holds its breath
-  if (game.state === 'run' && !frozen) { for (let i = 0; i < TURBO; i++) simulate(dt) }
+  if (game.state === 'run' && !frozen) { for (let i = 0; i < TURBO; i++) simulate(dt); if (course) stepChase() }
   else if (game.state === 'title') { stepSwing(raw); game.time += 0 }
   if (game.state === 'pause' || frozen) dt = 0
   const fx = game.state === 'pause' || frozen ? 0 : raw
@@ -1298,6 +1361,8 @@ function frame(now) {
   for (const l of live.pipes) { l.kick *= Math.exp(-6 * fx); for (const g of l.ends) g.scale.setScalar(1 + l.kick * 0.25) }
   for (const l of live.pads) { l.kick *= Math.exp(-6 * fx); l.g.scale.set(1 + l.kick * 0.25, 1 - l.kick * 0.5 * Math.cos(l.kick * 9), 1 + l.kick * 0.25) }
   if (course) stepLive(now, Math.min(0.05, raw))
+  life.step(fx, game.time, moving ? ball : null, game.state === 'run' && !moving && game.phase !== 'holed' && game.phase !== 'card' ? ball : null)
+  for (const e of life.drain()) lifeEvent(e)
   for (const l of live.boosts) { l.kick *= Math.exp(-5 * fx); const s = l.p[2] * (1 + l.kick * 0.3 + Math.sin(now * 0.006) * 0.04); l.m.scale.set(s, 1, s) }
   stepCamera(fx || raw * (game.state === 'title' ? 1 : 0))
   // wind arrow turns with the camera; pin distance follows the ball
@@ -1323,7 +1388,7 @@ boot()
 if (DEBUG) window.__dbg = {
   game, shot, ball, save, platform, audio, swing,
   holeOut: (n, lie = 'rough', dist = 5, trick = '') => { game.strokes = n; game.shotLie = lie; game.shotDist = dist; game.trick = trick; game.phase = 'fly'; holed() }, // ?debug: drop the ball in now (bonus star shots)
-  state: () => ({ bonusTotal: game.bonusTotal || 0, state: game.state, phase: game.phase, hole: game.hole, strokes: game.strokes, scores: game.scores.slice(), club: shot.club, lie: shot.lie, ideal: shot.ideal, mode: ball.mode, time: game.time, info: renderer.info.memory }),
+  state: () => ({ ace: chase.n, aceIn: chase.dropped, aceFake: chase.fake, bonusTotal: game.bonusTotal || 0, state: game.state, phase: game.phase, hole: game.hole, strokes: game.strokes, scores: game.scores.slice(), club: shot.club, lie: shot.lie, ideal: shot.ideal, mode: ball.mode, time: game.time, info: renderer.info.memory }),
   start: (c) => startRun(c), course: (c) => setCourse(c),
   hole: (i) => { if (game.single || i < game.first || i >= game.last) setCourse(regionOf(i).id); game.scores = []; game.state = 'run'; hideAll(); $('hud').classList.remove('hide'); loadHole(i); game.pt = INTRO },
   wind: (x, z) => { course.wx = x; course.wz = z; syncHud() },
@@ -1332,9 +1397,24 @@ if (DEBUG) window.__dbg = {
   auto: () => { if (game.state !== 'run') return game.state; if (game.phase === 'intro') game.pt = INTRO; if (game.phase === 'aim') { shot.power = shot.ideal; shot.angle = 0; shot.dragging = true; fire() } if (game.phase === 'card') nextHole(); return game.phase },
   holeIn: () => { ball.x = course.pin[0] + 1.2; ball.z = course.pin[1] + 0.2; ball.y = course.h(ball.x, ball.z) + R; shot.fromTee = false; setupShot() },
   put: (x, z) => { ball.x = x; ball.z = z; ball.y = course.h(x, z) + R; shot.fromTee = false; ball.mode = 'rest'; setupShot() },
-  drop: (x, z, vx = 0, vz = 0, vy = -14, hgt = 6) => { Object.assign(ball, { x, z, y: course.h(x, z) + R + hgt, vx, vy, vz, mode: hgt > 0 ? 'air' : 'roll', t: 0, bounces: 0 }); shot.fromTee = false; game.strokes++; game.phase = 'fly'; game.pt = 0 },
-  C: () => course, cam: (f) => { game.camFix = f }, mood: (m, h) => mood(m, h),
+  drop: (x, z, vx = 0, vz = 0, vy = -14, hgt = 6) => { Object.assign(ball, { x, z, y: course.h(x, z) + R + hgt, vx, vy, vz, mode: hgt > 0 ? 'air' : 'roll', t: 0, bounces: 0, lastFan: null, lastPet: null }); shot.fromTee = false; game.strokes++; game.phase = 'fly'; game.pt = 0 },
+  // ?debug: where the ball is drawn on screen, in CSS pixels (centre + radius), for the hint overlap check
+  ballPx: () => { const c = renderer.domElement.getBoundingClientRect(), p = new THREE.Vector3(ball.x, ball.y, ball.z), v = p.clone().project(camera)
+    const u = p.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), R * 1.25).project(camera)
+    return { x: c.left + (v.x + 1) / 2 * c.width, y: c.top + (1 - v.y) / 2 * c.height, r: Math.abs(u.x - v.x) / 2 * c.width } },
+  C: () => course, cam: (f) => { game.camFix = f }, mood: (m, h) => mood(m, h), chase, life, nice,
+  // ?debug: power + aim that drops the ball from where it lies (straight at the pin, no wind needed but the hole's wind is used)
+  findAce: (k = 1) => { const d = shot.dir, px = course.pin[0] - ball.x, pz = course.pin[1] - ball.z, l = Math.hypot(px, pz), a0 = Math.atan2(d.z * px / l - d.x * pz / l, d.x * px / l + d.z * pz / l)
+    const t0 = course.time
+    for (const da of [0, 0.003, -0.003, 0.006, -0.006, 0.01, -0.01, 0.015, -0.015]) for (let p = 0.05; p <= 1; p += 0.0008) { const a = a0 + da, c = Math.cos(a), s = Math.sin(a), dx = d.x * c + d.z * s, dz = d.z * c - d.x * s
+      const b = { x: ball.x, y: ball.y, z: ball.z, t: 0, bounces: 0, ...launch(shot.club, p, shot.lie, dx, dz, course.lie(shot.lie)) }
+      for (let i = 0; i < 14 * 120 && (b.mode === 'air' || b.mode === 'roll'); i++) { course.time = t0 + 0.1 + i / 120; stepBall(b, 1 / 120, course, NOOP, true) }
+      course.time = t0; if (b.mode === 'holed' && --k <= 0) return { p, a } } return null },
   pos: () => ({ x: ball.x, y: ball.y, z: ball.z, v: Math.hypot(ball.vx, ball.vy, ball.vz), mode: ball.mode, surf: course.surf(ball.x, ball.z), phase: game.phase, pt: game.pt, power: shot.power, ideal: shot.ideal, club: shot.club }),
   end: endRun, pause: pauseRun, resume: resumeRun, settings: () => $('setBtn').click(), mull: () => { game.canMull = true; syncHud() },
   lang: (l) => { lang = l; document.documentElement.lang = l; syncHud(); if (game.state === 'title') showTitle() }, single: (i) => startHole(i), map: () => toMap(), rounds: () => showRounds(), stars: (arr) => { arr.forEach((v, i) => { save.stars[i] = v; save.cleared[i] = v > 0 ? 1 : 0 }); if (game.state === 'title') showTitle() },
 }
+
+// first-input check (gamedev-kit/web/play_check): only the player's drag changes this — strokes, pull power, aim angle
+window.__playType = 'drag'
+window.__play = () => game.state === 'run' ? [game.strokes, Math.round(shot.power * 100), Math.round(shot.angle * 100)] : null
