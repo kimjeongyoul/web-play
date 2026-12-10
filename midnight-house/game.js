@@ -110,10 +110,11 @@ function syncHouse() {
     if (o.move) { o.base = o.base || o.move.position.clone(); o.move.position.copy(o.base); if (o.done) o.move.position.x += o.by[0], o.move.position.y += o.by[1], o.move.position.z += o.by[2] }
     if (o.take) o.take.visible = !o.done
     if (o.mark) o.mark.visible = !!save.marks[o.id]
+    if (o.down) o.down.visible = !!save.done[o.id]
   }
-  const f = !!save.done.fusebox, st = house.byId.stairs; house.byId.fusebox.lamp.visible = f; st.boards.visible = f; st.signG.visible = !f; house.stairLight.intensity = f ? 3.2 : 0
+  const f = !!save.done.fusebox, st = house.byId.stairs; house.byId.fusebox.lamp.visible = f; st.col.off = f; st.signG.visible = !f; house.stairLight.intensity = f ? 3.2 : 0
 }
-function setArea(a, keep) { if (!a) return; S.area = a; if (!keep) save.area = a; const b = AREAS[a].bulb; bulbLight.position.set(b[0], 2.15, b[1]); audio.mood(Object.keys(AREAS).indexOf(a) / 9); ui() }
+function setArea(a, keep) { if (!a) return; S.area = a; if (!keep) save.area = a; const A = AREAS[a], b = A.bulb; bulbLight.position.set(b[0], A.by ?? (A.y || 0) + (A.hh || 2.7) - 0.55, b[1]); audio.mood(Object.keys(AREAS).indexOf(a) / 9); ui() }
 const later = (sec, fn) => S.timers.push({ at: S.t + sec, fn })
 let toastTimer = 0
 function toast(s) { const e = $('toast'); e.textContent = s; e.classList.remove('hide'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.add('hide'), 2600) }
@@ -129,8 +130,8 @@ function moveTick(dt) {
   const a = house.areaAt(x, z); if (a && a !== S.area) setArea(a)
 }
 // ---- the thing under the centre dot
-const usable = (o) => o.kind === 'door' || o.kind === 'hide' ? true : !(o.done && (o.kind === 'empty' || o.kind === 'item' || o.kind === 'fuse'))
-const actLabel = (o) => o.kind === 'hide' ? 'actHide' : o.kind === 'door' && o.open ? 'actClose' : o.kind === 'note' ? 'actRead' : o.kind === 'door' || !(o.msg || o.kind === 'fuse' || o.kind === 'stairs') ? 'actOpen' : 'actLook'
+const usable = (o) => o.kind === 'door' || o.kind === 'hide' || o.kind === 'climb' ? true : o.kind === 'stairs' ? !save.done.fusebox : !(o.done && (o.kind === 'empty' || o.kind === 'item' || o.kind === 'fuse'))
+const actLabel = (o) => o.kind === 'hide' ? 'actHide' : o.kind === 'climb' ? (o.need && !save.done[o.id] ? 'actOpen' : 'actClimb') : o.kind === 'door' && o.open ? 'actClose' : o.kind === 'note' ? 'actRead' : o.kind === 'door' || !(o.msg || o.kind === 'fuse' || o.kind === 'stairs') ? 'actOpen' : 'actLook'
 const trapNow = (o) => o.kind === 'trap' || (o.kind === 'stairs' && !save.done.fusebox)
 function aimTick() {
   camera.updateMatrixWorld(); ray.setFromCamera(ndc.set(0, 0), camera); ray.far = REACH
@@ -149,6 +150,7 @@ function search(o) {
   if (S.mode !== 'walk' || !o || !usable(o)) return
   save.used = 1
   if (o.kind === 'hide') { enterHide(o); return }
+  if (o.kind === 'climb') { climb(o); return }
   if (o.kind !== 'door' && !S.torch) { audio.play('click'); toast(T('needLight')); return } // too dark to go through a thing: the light that lets you search is the light she sees
   gran.noise(o.x, o.z)
   if (o.kind === 'door') {
@@ -161,11 +163,18 @@ function search(o) {
   else { S.mode = 'search'; S.op = { o, t: 0, wait: o.death ? R(0.9, 1.5) : 0.7 }; audio.play('creakSlow'); audio.duck(2); audio.heart(1.9) }
   store(); ui()
 }
+// the attic ladder: the ring pulls it down once, after that it takes you up and the hatch takes you down
+function climb(o) {
+  if (o.need && !save.done[o.id]) {
+    if (save.inv[o.need]) { save.done[o.id] = 1; delete save.inv[o.need]; syncHouse(); audio.play('creakSlow'); gran.noise(o.x, o.z); toast(T('ladderDown')) } else { audio.play('rattle'); toast(T('needHook', { item: T('i_' + o.need) })) }
+    store(); ui(); return
+  }
+  audio.play('creakSlow'); S.pos.x = o.at[0]; S.pos.z = o.at[1]; S.yaw = o.at[2]; S.pitch = 0; S.aim = S.hold = null; S.blackA = 1; S.blackT = 0; S.blackV = 1.5; setArea(o.to); store()
+}
 function found(o) {
   S.mode = 'walk'; audio.heart(0)
   if (trapNow(o)) { startDeath(DEATHS[o.death - 1], o); return }
-  if (o.kind === 'stairs') { audio.play('thump'); toast(T('stairsStub')) }
-  else if (o.kind === 'item') { save.inv[o.item] = 1; save.done[o.id] = 1; audio.play('newcard'); toast(T('got', { item: T('i_' + o.item) })) }
+  if (o.kind === 'item') { save.inv[o.item] = 1; save.done[o.id] = 1; audio.play('newcard'); toast(T('got', { item: T('i_' + o.item) })) }
   else { audio.play('thump'); S.shake = Math.max(S.shake, 0.15); toast(T(o.msg || 'empty')); if (!o.again) save.done[o.id] = 1 }
   store(); syncHouse(); ui()
 }
@@ -213,7 +222,7 @@ function small() { audio.play(pick(['stepsAbove', 'whisper', 'thump', 'creakSlow
 function fake() {
   const k = Math.floor(Math.random() * 3), shut = doors.filter((d) => !d.open)
   if (k === 0) { audio.play('swell'); audio.duck(3.2); audio.heart(1.8); later(3.4, () => audio.heart(0)) }
-  else if (k === 1 || !shut.length) { S.flick = 0.9; S.wob = 0.6; audio.play('flick'); later(0.45, () => { const an = S.yaw + (Math.random() < 0.5 ? 0.4 : -0.4); figure.position.set(S.pos.x - Math.sin(an) * 3, 0, S.pos.z - Math.cos(an) * 3); figure.rotation.y = an; figure.visible = true; later(0.4, () => { figure.visible = false }) }) }
+  else if (k === 1 || !shut.length) { S.flick = 0.9; S.wob = 0.6; audio.play('flick'); later(0.45, () => { const an = S.yaw + (Math.random() < 0.5 ? 0.4 : -0.4); figure.position.set(S.pos.x - Math.sin(an) * 3, house.floorY(S.pos.x, S.pos.z), S.pos.z - Math.cos(an) * 3); figure.rotation.y = an; figure.visible = true; later(0.4, () => { figure.visible = false }) }) }
   else { const d = pick(shut); d.shake = 0.9; audio.play('rattle', 1, clamp((d.x - S.pos.x) / 4, -1, 1)); S.shake = Math.max(S.shake, 0.2) }
 }
 function real() { face.visible = true; face.rotation.z = R(-0.2, 0.2); audio.play('stinger'); S.shake = 1; S.flash = 0.3; S.flick = 0.6; S.wob = 1; audio.heart(2.2); later(0.34, () => { face.visible = false }); later(3, () => audio.heart(0)) }
@@ -425,7 +434,8 @@ function update(dt) {
   S.lean += ((S.listen ? 1 : m === 'search' ? 0.7 : 0) - S.lean) * Math.min(1, dt * 5); S.shake *= Math.exp(-dt * 5); S.flash *= Math.exp(-dt * 7); S.wob *= Math.exp(-dt * 2.2)
   if (!(S.dz && S.dz.phase === 2)) {
     const br = Math.sin(S.t * 1.5) * 0.006, sh = save.set.shake ? S.shake : 0, L = S.lean, fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw)
-    camera.position.set(S.pos.x + fx * L * 0.28 + (Math.random() - 0.5) * 0.04 * sh, S.pos.y + br + S.bob - L * 0.06, S.pos.z + fz * L * 0.28)
+    const gy = m === 'walk' || m === 'search' || m === 'hide' || m === 'caught' ? house.floorY(S.pos.x, S.pos.z) : 0
+    camera.position.set(S.pos.x + fx * L * 0.28 + (Math.random() - 0.5) * 0.04 * sh, S.pos.y + gy + br + S.bob - L * 0.06, S.pos.z + fz * L * 0.28)
     camera.rotation.set(S.pitch + br * 0.6 + (Math.random() - 0.5) * 0.1 * sh, S.yaw + (Math.random() - 0.5) * 0.1 * sh, S.roll + (S.listen ? L * 0.24 : 0))
     hand.position.set(handBase.x + Math.sin(S.t * 0.75) * 0.004, handBase.y + Math.sin(S.t * 1.5) * 0.008 - S.bob * 0.6 + L * 0.03, handBase.z); hand.rotation.z = Math.sin(S.t * 0.9) * 0.025
   }

@@ -98,18 +98,18 @@ export function makeGrandma(house, AREAS, audio, speed, on) {
   const shadow = new THREE.Mesh(shGeo, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false })); shadow.position.y = 0.016; lamp.add(back, fill, shadow)
   const lampTick = () => {
     const P = G.P, on = g.visible, dx = P ? P.x - G.x : Math.sin(G.yaw), dz = P ? P.z - G.z : Math.cos(G.yaw), d = P ? Math.hypot(dx, dz) : 9
-    lamp.position.set(G.x, 0, G.z); lamp.rotation.y = Math.atan2(dx, dz); shadow.visible = on
+    lamp.position.set(G.x, house.floorY(G.x, G.z), G.z); lamp.rotation.y = Math.atan2(dx, dz); shadow.visible = on
     const k = on && P && P.hidden ? clamp((3.4 - d) / 1.4, 0, 1) : 0 // from the hiding slit: she is lit, the wall behind her is not
     back.intensity = on ? 2.4 - k * 2 : 0; fill.intensity = on ? 0.5 + k * 5 : 0
   }
-  const clear = (ax, az, bx, bz, inf = 0.28) => { for (const c of cols) if (!c.door && segBox(ax, az, bx, bz, c.b, inf)) return false; return true }
+  const clear = (ax, az, bx, bz, inf = 0.28) => { for (const c of cols) if (!c.door && !c.pass && segBox(ax, az, bx, bz, c.b, inf)) return false; return true }
   // sight: walls and tall things stop it, an open door does not, low furniture does not
   const los = (ax, az, bx, bz) => { for (const c of cols) { if (c.off || (c.h !== undefined && c.h < 1.3)) continue; if (segBox(ax, az, bx, bz, c.b, 0)) return false } return true }
   // ---- the points she walks between: area lamps, the middle line of long areas, both sides of every doorway
   const nodes = [], link = (a, b) => { const d = Math.hypot(a.x - b.x, a.z - b.z); a.e.push([b, d]); b.e.push([a, d]) }
   const add = (x, z, tag) => { const [cx, cz] = house.collide(x, z, 0.3), ar = house.areaAt(x, z); if (!ar || Math.hypot(cx - x, cz - z) > 0.02) return null; const n = { x, z, area: ar, tag, e: [] }; nodes.push(n); return n }
   for (const id in AREAS) {
-    const A = AREAS[id]; add(A.bulb[0], A.bulb[1], 'room')
+    const A = AREAS[id]; if (A.alone) continue; add(A.bulb[0], A.bulb[1], 'room')
     for (const [x0, z0, x1, z1] of A.rects) { const lx = x1 - x0, lz = z1 - z0, n = Math.ceil(Math.max(lx, lz) / 3.2); if (n < 2) continue; for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; if (lx > lz) add(x0 + lx * k, (z0 + z1) / 2, 'mid'); else add((x0 + x1) / 2, z0 + lz * k, 'mid') } }
   }
   const inner = nodes.length
@@ -118,7 +118,8 @@ export function makeGrandma(house, AREAS, audio, speed, on) {
   for (let i = nodes.length - 1; i >= 0; i--) if (!nodes[i].e.length) nodes.splice(i, 1)
   const nearest = (x, z, ok) => { let best = null, bd = 1e9; for (const n of nodes) { if (ok && !ok(n)) continue; const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n } } return best }
   const st = house.byId.stairs, stairNode = nearest(st ? st.x : 6, st ? st.z : 1)
-  const rounds = nodes.filter((n) => n.tag !== 'door' && (n.area === 'corr' || n.area === 'entry' || n.area === 'kitchen')), rooms = nodes.filter((n) => n.tag === 'room' && n.area !== 'corr' && n.area !== 'entry' && n.area !== 'kitchen')
+  const HALL = { corr: 1, entry: 1, kitchen: 1, stair: 1, f2corr: 1 } // her round: both corridors, the stairs between them, the entrance and the kitchen
+  const rounds = nodes.filter((n) => n.tag !== 'door' && HALL[n.area]), rooms = nodes.filter((n) => n.tag === 'room' && !HALL[n.area])
   const route = (ax, az, bx, bz) => {
     if (clear(ax, az, bx, bz)) return [[bx, bz]]
     const dist = new Map(), prev = new Map(), open = []
@@ -200,7 +201,7 @@ export function makeGrandma(house, AREAS, audio, speed, on) {
     // found in a hiding place, or seen going in: she is on you at once
     grab() { G.state = 'catch'; G.path = [] },
     heart() { const s = G.state, d = G.P ? Math.hypot(G.P.x - G.x, G.P.z - G.z) : 99; return s === 'chase' ? 2.7 : s === 'suspect' ? 1.8 : s === 'search' ? 1.4 : G.present && d < 5 ? 1.2 : 0 },
-    pose() { lampTick(); g.position.set(G.x, 0, G.z); g.rotation.y = G.yaw; body.pose(G.t, G.walked, G.state, G.headYaw) },
+    pose() { lampTick(); g.position.set(G.x, house.floorY(G.x, G.z), G.z); g.rotation.y = G.yaw; body.pose(G.t, G.walked, G.state, G.headYaw) },
     // the close-up: t seconds since she got you
     faceTick(t) { const k = clamp(t / 0.28, 0, 1), e = 1 - (1 - k) * (1 - k), f = faceKit; f.g.position.set(Math.sin(t * 31) * 0.003, 0.075 + Math.sin(t * 23) * 0.003, -1.56 + e * 0.86 + Math.min(0.08, t * 0.06)); f.g.rotation.set(0.05, Math.sin(t * 2.1) * 0.05, -0.17 + e * 0.1 + Math.sin(t * 17) * 0.008); f.open(clamp((t - 0.35) / 0.6, 0, 1)) },
     tick(dt, P) {
