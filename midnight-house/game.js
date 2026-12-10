@@ -365,7 +365,7 @@ function intro(then) {
   audio.unlock(); const lines = ST().intro; let i = 0; const box = $('story'), p = $('storyText')
   $('title').classList.add('hide'); $('storyTap').textContent = T('tapNext'); box.classList.remove('hide'); S.mode = 'story'
   const show = () => { p.textContent = lines[i]; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = '' }
-  const next = (e) => { e && e.stopPropagation(); i++; if (i < lines.length) { audio.play(i === lines.length - 1 ? 'thump' : 'creakSlow'); show(); return } box.removeEventListener('click', next); box.classList.add('hide'); then() }
+  const next = (e) => { e && e.stopPropagation(); i++; if (i < lines.length) { audio.play(i === lines.length - 1 ? 'thump' : 'creakSlow'); show(); return } box.removeEventListener('click', next); box.classList.add('hide'); S.mode = 'title'; then() } // start() refuses while mode is 'story': first-time players were stuck here (12-10 itch "게임 플레이가 안돼")
   show(); box.addEventListener('click', next)
 }
 function start() {
