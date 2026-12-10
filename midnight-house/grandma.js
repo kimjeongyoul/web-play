@@ -21,7 +21,7 @@ function segBox(ax, az, bx, bz, b, inf) {
 
 // ---- the body: tall, thin, bent forward, long dark clothes, the face a black hole under grey hair
 function buildBody() {
-  const g = new THREE.Group(), a = kit(), CL = 0x34303a, CL2 = 0x443c44, SK = 0x8d846f, HAIR = 0x5e5b53, BR = 0x7d6a34; g.add(a.g)
+  const g = new THREE.Group(), a = kit(), CL = 0x4a4652, CL2 = 0x5e5660, SK = 0x8d846f, HAIR = 0x5e5b53, BR = 0x7d6a34; g.add(a.g)
   a.C(0.12, 0.26, 1.14, CL, 0, 0.6, 0, null, 6); a.C(0.265, 0.285, 0.07, CL2, 0, 0.045, 0, null, 6)
   for (const [x, l] of [[-0.12, 0.7], [0.03, 0.9], [0.15, 0.6]]) a.B(0.018, l, 0.02, CL2, x, 0.08 + l / 2, 0.2 - l * 0.085, [-0.12, 0, 0])
   const feet = [-1, 1].map((s) => a.B(0.085, 0.05, 0.25, SK, s * 0.09, 0.025, 0.12))
@@ -78,21 +78,30 @@ function buildFace() {
 }
 // what is left afterwards: her low table, two bowls, and her back
 export const GDEATH = {
-  id: 21, room: 2, sign: 'breath', mode: 'lunge', cam: 'side', lens: 'blood', sfx: [['gEat', 0], ['chomp', 0.34], ['crunch', 0.5], ['squish', 0.62]],
-  kill(a) { const f = buildFace(); f.g.remove(f.light); f.open(1); a.add(f.g, 0, 1.5, 0, null, 2.1) },
+  id: 21, room: 2, sign: 'breath', mode: 'lunge', cam: 'over', lens: 'blood', quick: true, cut: 0.18, hold: 2, sfx: [['chomp', 0], ['crunch', 0.2], ['squish', 0.4]],
+  // the face was the kill: a quick cut, then two seconds from the floor with her standing over you, bowl and spoon in hand
   after(a) {
-    a.pool(0.75, 1.5, 0.5); a.trail(0.7, 1.4, -0.1, 0.1, 0.34); a.drops(0.2, 0.6, 16, 0.9)
-    const t = a.G(-0.35, 0, -0.55); t.C(0.55, 0.55, 0.04, 0x3a2a1a, 0, 0.3, 0, null, 9); for (const [x, z] of [[-0.35, -0.3], [0.35, -0.3], [-0.35, 0.3], [0.35, 0.3]]) t.B(0.05, 0.3, 0.05, 0x2a1c12, x, 0.15, z)
-    t.C(0.1, 0.06, 0.08, 0x7d6a34, 0.18, 0.36, 0.2, null, 7); t.C(0.085, 0.085, 0.012, 'flesh', 0.18, 0.395, 0.2, null, 7); t.C(0.1, 0.06, 0.08, 0x7d6a34, -0.15, 0.36, -0.1, null, 7); t.B(0.012, 0.01, 0.22, 0x7d6a34, 0.36, 0.33, 0.22, [0, 0.4, 0])
-    t.C(0.13, 0.11, 0.2, 0x1c1c1e, -0.3, 0.42, 0.22, null, 7); t.pool(0.1, 0.5, 0.2)
-    const b = buildBody(); b.g.position.set(-0.45, -0.42, -1.25); b.g.rotation.y = 0.5; a.g.add(b.g)
-    return (tt, S) => { b.pose(tt, 0, 'patrol', Math.sin(tt * 0.4) * 0.2); b.g.rotation.x = 0.1 + Math.sin(tt * 2.2) * 0.03; if (tt > 0.6) S(Math.floor(tt / 0.95) * 0.95, 'spoon') }
+    a.pool(0.35, 1.25, 0.45); a.drops(0.2, 0.9, 12, 0.8)
+    const b = buildBody(); b.g.position.set(0.05, 0, -0.35); a.g.add(b.g)
+    const rim = new THREE.PointLight(0x8f9aa8, 2.5, 4.5, 1.4), low = new THREE.PointLight(0xd8b080, 3.2, 4, 1.2); rim.position.set(-0.7, 2.2, -1.3); low.position.set(0.25, 0.45, 1.0); a.g.add(rim, low) // lit from the floor: her bent front and the hole of her face
+    return (tt, S) => { b.pose(tt, 0, 'suspect', Math.sin(tt * 0.9) * 0.12); b.g.rotation.x = 0.05 + Math.min(0.2, tt * 0.1); if (tt > 0.3) S(Math.floor(tt / 0.7) * 0.7, 'spoon') }
   },
 }
 
 export function makeGrandma(house, AREAS, audio, speed, on) {
   const body = buildBody(), g = body.g, faceKit = buildFace(), cols = house.cols; g.visible = false; faceKit.g.visible = false
   const doors = house.things.filter((o) => o.kind === 'door'); for (const d of doors) d.col.door = d
+  // so the whole figure reads in the dark: a cold light behind her (seen from the player), a long shadow on the floor toward the player, a weak fill that grows when the player hides within three metres
+  // the lights stay in the scene with intensity 0 while she is away (a light count change would recompile every material)
+  const lamp = new THREE.Group(), back = new THREE.PointLight(0x8f9aa8, 0, 5, 1.4), fill = new THREE.PointLight(0xd8b888, 0, 2.2, 1.2); back.position.set(0, 1.95, -1.15); fill.position.set(0, 1.45, 0.9)
+  const shGeo = new THREE.PlaneGeometry(0.5, 2.8); shGeo.rotateX(-PI / 2); shGeo.translate(0, 0, 1.5); const pp = shGeo.attributes.position; for (let i = 0; i < pp.count; i++) if (pp.getZ(i) > 2) pp.setX(i, pp.getX(i) * 0.5)
+  const shadow = new THREE.Mesh(shGeo, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false })); shadow.position.y = 0.016; lamp.add(back, fill, shadow)
+  const lampTick = () => {
+    const P = G.P, on = g.visible, dx = P ? P.x - G.x : Math.sin(G.yaw), dz = P ? P.z - G.z : Math.cos(G.yaw), d = P ? Math.hypot(dx, dz) : 9
+    lamp.position.set(G.x, 0, G.z); lamp.rotation.y = Math.atan2(dx, dz); shadow.visible = on
+    const k = on && P && P.hidden ? clamp((3.4 - d) / 1.4, 0, 1) : 0 // from the hiding slit: she is lit, the wall behind her is not
+    back.intensity = on ? 2.4 - k * 2 : 0; fill.intensity = on ? 0.5 + k * 5 : 0
+  }
   const clear = (ax, az, bx, bz, inf = 0.28) => { for (const c of cols) if (!c.door && segBox(ax, az, bx, bz, c.b, inf)) return false; return true }
   // sight: walls and tall things stop it, an open door does not, low furniture does not
   const los = (ax, az, bx, bz) => { for (const c of cols) { if (c.off || (c.h !== undefined && c.h < 1.3)) continue; if (segBox(ax, az, bx, bz, c.b, 0)) return false } return true }
@@ -127,7 +136,7 @@ export function makeGrandma(house, AREAS, audio, speed, on) {
   }
 
   const G = {
-    g, face: faceKit.g, nodes, state: 'off', x: 0, z: 0, yaw: 0, headYaw: 0, t: 0, walked: 0, path: [], dwell: 0, fear: 0, seeing: false, present: false,
+    g, lamp, face: faceKit.g, nodes, state: 'off', x: 0, z: 0, yaw: 0, headYaw: 0, t: 0, walked: 0, path: [], dwell: 0, fear: 0, seeing: false, present: false,
     sawT: 99, lastX: 0, lastZ: 0, susT: 0, lookT: 0, searchT: 0, repT: 0, doorT: 0, doorO: null, relock: null, upT: 0, stepT: 0, first: false, fakes: 0, back: null, goUp: false, roomStay: false, spoonT: 3, stepAt: 0, bag: [], P: null,
   }
   const sound = (name, v = 1) => {
@@ -191,11 +200,11 @@ export function makeGrandma(house, AREAS, audio, speed, on) {
     // found in a hiding place, or seen going in: she is on you at once
     grab() { G.state = 'catch'; G.path = [] },
     heart() { const s = G.state, d = G.P ? Math.hypot(G.P.x - G.x, G.P.z - G.z) : 99; return s === 'chase' ? 2.7 : s === 'suspect' ? 1.8 : s === 'search' ? 1.4 : G.present && d < 5 ? 1.2 : 0 },
-    pose() { g.position.set(G.x, 0, G.z); g.rotation.y = G.yaw; body.pose(G.t, G.walked, G.state, G.headYaw) },
+    pose() { lampTick(); g.position.set(G.x, 0, G.z); g.rotation.y = G.yaw; body.pose(G.t, G.walked, G.state, G.headYaw) },
     // the close-up: t seconds since she got you
     faceTick(t) { const k = clamp(t / 0.28, 0, 1), e = 1 - (1 - k) * (1 - k), f = faceKit; f.g.position.set(Math.sin(t * 31) * 0.003, 0.075 + Math.sin(t * 23) * 0.003, -1.56 + e * 0.86 + Math.min(0.08, t * 0.06)); f.g.rotation.set(0.05, Math.sin(t * 2.1) * 0.05, -0.17 + e * 0.1 + Math.sin(t * 17) * 0.008); f.open(clamp((t - 0.35) / 0.6, 0, 1)) },
     tick(dt, P) {
-      G.P = P; const s = G.state; G.t += dt
+      G.P = P; const s = G.state; G.t += dt; lampTick()
       const want = s === 'chase' ? 1 : s === 'suspect' ? 0.42 : s === 'search' ? 0.25 : 0; G.fear = want
       if (s === 'off' || s === 'stand' || s === 'catch') { G.seeing = s === 'catch'; if (s !== 'off') G.pose(); return }
       if (s === 'up') {

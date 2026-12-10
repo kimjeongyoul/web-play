@@ -47,7 +47,7 @@ const face = makeFace(); face.visible = false; face.position.set(0, -0.05, -0.62
 const figure = makeFigure(); figure.visible = false; scene.add(figure)
 const house = buildHouse(); scene.add(house.group)
 const doors = house.things.filter((o) => o.kind === 'door'), signed = house.things.filter((o) => o.signG)
-const gran = makeGrandma(house, AREAS, audio, SPEED, { say, caught }); scene.add(gran.g); camera.add(gran.face)
+const gran = makeGrandma(house, AREAS, audio, SPEED, { say, caught }); scene.add(gran.g, gran.lamp); camera.add(gran.face)
 const GP = { x: 0, z: 0, yaw: 0, torch: true, hidden: false }
 const hideLight = new THREE.PointLight(0x8a94a0, 0, 5.5, 1.3); camera.add(hideLight) // eyes used to the dark: only while hidden
 // a death plays in its own frame: origin at the thing that killed you, +z toward you. The camera rides in it for the first half second.
@@ -234,9 +234,10 @@ function startDeath(d, o) {
   S.room = d.room ?? Math.ceil(d.id / 2) - 1; audio.chase(false); gran.face.visible = false; $('sub').classList.add('hide')
   const ox = o ? o.x : S.pos.x - Math.sin(S.yaw) * 1.6, oz = o ? o.z : S.pos.z - Math.cos(S.yaw) * 1.6, ang = Math.atan2(S.pos.x - ox, S.pos.z - oz)
   rig.position.set(ox, 0, oz); rig.rotation.y = ang; S.pos.set(0, EYE, Math.max(1.2, Math.hypot(S.pos.x - ox, S.pos.z - oz))); S.yaw = Math.atan2(Math.sin(S.yaw - ang), Math.cos(S.yaw - ang)); rig.add(camera)
-  const k = kit(); d.kill(k); k.g.position.set(0, 0, -1.3); rig.add(k.g)
-  S.dz = { d, first, t: 0, kg: k.g, dx: 0, phase: 0, q: d.sfx.map(([n, at]) => ({ n, at: at + 0.12 })), once: new Set(), tick: null, sg: null, p0: S.pos.clone(), pitch0: S.pitch, yaw0: S.yaw, cardAt: 0 }
+  const k = d.quick ? null : kit(); if (k) { d.kill(k); k.g.position.set(0, 0, -1.3); rig.add(k.g) }
+  S.dz = { d, first, t: 0, kg: k && k.g, dx: 0, phase: 0, q: d.sfx.map(([n, at]) => ({ n, at: at + 0.12 })), once: new Set(), tick: null, sg: null, p0: S.pos.clone(), pitch0: S.pitch, yaw0: S.yaw, cardAt: 0 }
   audio.listen(null); audio.heart(0); audio.play('bang'); audio.play('gasp'); later(0.12, () => audio.play('scream')); S.shake = 1.2; S.flash = 0.45; S.wob = 1; ui()
+  if (d.quick) { const z = S.dz; z.phase = 1; S.blackA = S.blackT = 1; lensStart(d.lens); const st = buildStage(d); z.sg = st.g; z.tick = st.tick } // her face was the kill: straight to the cut
 }
 function buildStage(d) {
   const a = kit(), m = stageMat(S.room), fl = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), m.f); fl.rotation.x = -PI / 2; fl.position.z = 0.5; a.g.add(fl, wallPiece(m.w, -5, 5, 0, 3.4, -2))
@@ -248,6 +249,7 @@ function afterCam(d, t) {
   const o = stage.position.y, w = Math.sin(t * 1.7) * 0.01; let p, l, roll
   if (d.cam === 'side') { p = [1.0, 0.14 + w, 2.3]; l = [-0.1, 0.55, -0.6]; roll = 1.25 - 0.5 * Math.exp(-t * 5) * Math.cos(t * 14) }
   else if (d.cam === 'up') { p = [0.2, 0.12, 1.5]; l = [Math.sin(t * 0.6) * 0.1, 1.7, -0.5]; roll = -0.25 + w * 3 }
+  else if (d.cam === 'over') { p = [0.15, 0.14 + w, 1.5]; l = [0.02, 1.5, 0]; roll = -0.1 + w * 3 }
   else if (d.cam === 'hang') { const s = Math.sin(t * 1.4) * 0.18; p = [0.4 + s, 2.25, 2.5]; l = [0, 0.9, -0.4]; roll = PI + s * 0.5 }
   else { const k = ease(t / 4.2), j = Math.max(0, Math.sin(t * 4.5)) * 0.05; p = [0.3, 0.22, 2.6 - k * 1.9 - j]; l = [0.1, 0.8, -1.2]; roll = 0.4 + j * 2 }
   camera.position.set(p[0], p[1] + o, p[2]); camera.lookAt(l[0], l[1] + o, l[2]); camera.rotateZ(roll)
@@ -267,11 +269,11 @@ function deathTick(dt) {
     if (t >= 0.55) { z.phase = 1; S.blackA = S.blackT = 1; rig.remove(g); disposeGroup(g); z.kg = null; const st = buildStage(d); z.sg = st.g; z.tick = st.tick }
     return
   }
-  const at = t - 1.25; if (at < 0) return
-  if (z.phase === 1) { z.phase = 2; S.blackT = 0; S.blackV = 4; audio.play('roll') }
+  const at = t - (d.cut ?? 1.25); if (at < 0) return
+  if (z.phase === 1) { z.phase = 2; S.blackT = 0; S.blackV = d.quick ? 14 : 4; audio.play('roll') }
   afterCam(d, at)
   if (z.tick) z.tick(at, (when, name) => { const key = name + when; if (!z.once.has(key)) { z.once.add(key); audio.play(name) } })
-  if (at > 3.3 && S.mode === 'death') showCard()
+  if (at > (d.hold ?? 3.3) && S.mode === 'death') showCard()
 }
 function showCard() {
   const z = S.dz; S.mode = 'card'; z.cardAt = z.t; S.blackT = 0.42; S.blackV = 0.5; $('black').style.background = save.set.gore ? '#2a0000' : '#000'
