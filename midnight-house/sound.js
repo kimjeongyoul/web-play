@@ -85,14 +85,35 @@ export const audio = {
   listen(sign) {
     clearTimeout(this.listenTimer); if (!sign) return
     const P = { blood: [1.3, 2.4], breath: [3.6, 4], knock: [2.6, 4.2], giggle: [2.2, 3.8], smell: [1.5, 1.9], frost: [2.2, 2.8], water: [0.9, 1.6], hair: [1.4, 2.2], shadow: [1.6, 2.2], scratch: [1.1, 2], eye: [2.8, 3.6], heat: [1.3, 1.6] }[sign] || [2, 3]
-    const go = () => { this.play('c_' + sign); this.listenTimer = setTimeout(go, R(P[0], P[1]) * 1000) }
+    const go = () => { this.play('c_' + sign, this.clue ?? 1); this.listenTimer = setTimeout(go, R(P[0], P[1]) * 1000) }
     this.listenTimer = setTimeout(go, R(350, 800))
+  },
+  // the chase layer: detuned saws chopped fast, on top of the bed. chase(false) lets it die away.
+  chase(on) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime
+    if (on && !this.chaseG) {
+      const g = this.chaseG = c.createGain(); g.gain.value = 0.0001; g.connect(this.musicGain)
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520; f.connect(g)
+      const am = c.createGain(); am.gain.value = 0.5; am.connect(f)
+      const l = c.createOscillator(); l.type = 'square'; l.frequency.value = 5.2; const lg = c.createGain(); lg.gain.value = 0.5; l.connect(lg); lg.connect(am.gain); l.start()
+      this.chaseO = [l]; for (const hz of [110, 116.5, 55.3, 233]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.connect(am); o.start(); this.chaseO.push(o) }
+      g.gain.setTargetAtTime(0.16, t, 0.25)
+    } else if (!on && this.chaseG) { const g = this.chaseG, os = this.chaseO; this.chaseG = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.5); setTimeout(() => { for (const o of os) o.stop(); g.disconnect() }, 2500) }
   },
   play(name, v = 1, pan = 0) {
     this.log.push(name); if (this.log.length > 80) this.log.shift()
     if (!this.ctx || !this.vol.live) return
     const V = (o) => this.v({ pan, ...o, vol: (o.vol ?? 0.3) * v })
     switch (name) {
+      // the landlady: a dragging step (M = through a wall), spoon on a brass bowl, her two lines as breath and hum, your own breath in a hiding place
+      case 'gStep': V({ n: 1, ft: 'bandpass', ff: 420, q: 1.2, len: 0.34, atk: 0.08, vol: 0.22 }); V({ f: R(70, 84), f2: 44, len: 0.1, vol: 0.32, at: 0.26 }); V({ f: R(300, 380), f2: R(420, 520), w: 'sawtooth', ft: 'bandpass', ff: 900, q: 6, len: 0.16, vol: 0.035, at: 0.3 }); break
+      case 'gStepM': V({ n: 1, ft: 'lowpass', ff: 220, len: 0.3, atk: 0.08, vol: 0.2 }); V({ f: 70, f2: 42, len: 0.12, vol: 0.36, at: 0.26, ft: 'lowpass', ff: 260 }); break
+      case 'spoon': V({ n: 1, ft: 'bandpass', ff: R(3200, 3800), ff2: R(4200, 5000), q: 9, len: 0.42, atk: 0.05, vol: 0.11 }); V({ n: 1, ft: 'bandpass', ff: R(3600, 4200), ff2: R(3000, 3400), q: 9, len: 0.36, atk: 0.05, vol: 0.09, at: 0.5 }); V({ f: R(2300, 2500), len: 0.5, vol: 0.016, at: 0.8 }); break
+      case 'spoonM': V({ n: 1, ft: 'bandpass', ff: 1500, q: 4, len: 0.4, atk: 0.05, vol: 0.05 }); V({ n: 1, ft: 'bandpass', ff: 1400, q: 4, len: 0.36, atk: 0.05, vol: 0.04, at: 0.5 }); break
+      case 'gWho': for (const [i, ff] of [900, 1300, 800, 700, 1100].entries()) V({ n: 1, ft: 'bandpass', ff, q: 3, len: 0.2, atk: 0.06, vol: 0.17, at: 0.3 + i * 0.24 }); V({ f: 95, f2: 80, w: 'sawtooth', ft: 'lowpass', ff: 400, len: 1.4, atk: 0.3, vol: 0.05, vib: 9, at: 0.3 }); break
+      case 'gEat': V({ f: 196, f2: 185, w: 'sawtooth', ft: 'lowpass', ff: 700, len: 0.7, atk: 0.1, hold: 0.6, vol: 0.12, vib: 6 }); V({ f: 147, f2: 139, w: 'sawtooth', ft: 'lowpass', ff: 600, len: 1.2, atk: 0.1, hold: 0.6, vol: 0.13, vib: 5, at: 0.75 }); V({ n: 1, ft: 'bandpass', ff: 1000, q: 2, len: 1.6, atk: 0.4, vol: 0.06 }); break
+      case 'breath': V({ n: 1, ft: 'bandpass', ff: 700, ff2: 1100, q: 1.5, len: 0.7, atk: 0.3, vol: 0.07 }); V({ n: 1, ft: 'bandpass', ff: 900, ff2: 500, q: 1.5, len: 0.8, atk: 0.25, vol: 0.06, at: 0.85 }); break
+      case 'hush': V({ n: 1, ft: 'bandpass', ff: 900, ff2: 2200, q: 2, len: 0.22, atk: 0.12, vol: 0.08 }); break
       case 'click': V({ f: 520, f2: 380, len: 0.06, vol: 0.12 }); break
       case 'page': V({ n: 1, ft: 'bandpass', ff: 2200, ff2: 700, len: 0.16, vol: 0.12 }); break
       case 'step': V({ f: R(80, 100), f2: 48, len: 0.09, vol: 0.2 }); V({ n: 1, ft: 'lowpass', ff: 500, len: 0.05, vol: 0.08 }); break

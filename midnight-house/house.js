@@ -22,9 +22,13 @@ const WAYS = [
 ]
 const legs = (a, w, h, d, c) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.B(0.05, h, 0.05, c, sx * (w / 2 - 0.05), h / 2, sz * (d / 2 - 0.05)) }
 const paper = (a, x, y, z, rz = 0.06) => { a.B(0.26, 0.34, 0.008, PAPER, x, y, z, [0, 0, rz]); a.B(0.09, 0.03, 0.01, 0x8a8468, x, y + 0.17, z + 0.003, [0, 0, rz - 0.1]); for (let i = 0; i < 4; i++) a.B(0.18, 0.008, 0.002, 0x2a2218, x, y + 0.08 - i * 0.05, z + 0.005, [0, 0, rz]) }
+// places to hide (kind hide): hide = which gap you look through (v = between two doors, h = under a blanket, c = past a curtain), eye = how high your eyes are in there
+const closet = (a) => { a.B(1.0, 2.0, 0.5, 0x2a1e14, 0, 1.0, -0.02); a.B(1.06, 0.06, 0.58, 0x33261a, 0, 2.0, 0); for (const s of [-1, 1]) { a.B(0.47, 1.8, 0.03, 0x40301f, s * 0.245, 1.02, 0.25, [0, s * -0.05, 0]); a.B(0.33, 0.7, 0.012, 0x35271a, s * 0.245, 1.45, 0.268); a.B(0.33, 0.7, 0.012, 0x35271a, s * 0.245, 0.6, 0.268); a.B(0.02, 0.1, 0.03, 0x7d6a34, s * 0.06, 1.05, 0.275) } a.B(0.018, 1.8, 0.02, '#000000', 0, 1.02, 0.262); a.B(1.0, 0.08, 0.5, 0x1c140d, 0, 0.04, 0) }
 // local space of a thing: origin on the floor (or at y for wall things), front = +z. w h d = size of the box you aim at and bump into.
 const THINGS = [
   // ---- 102호
+  { id: 'quilt', area: 'r102', kind: 'hide', hide: 'h', eye: 0.36, x: -5.4, z: -0.68, ry: PI / 2, w: 1.1, h: 0.62, d: 0.8,
+    build(a) { a.B(1.06, 0.14, 0.76, 0x5a4a44, 0, 0.07, 0); a.B(1.0, 0.13, 0.72, 0x46503f, 0.02, 0.2, 0, [0, 0.04, 0]); a.B(1.04, 0.12, 0.74, 0x6a5a40, -0.02, 0.32, 0.01, [0, -0.03, 0]); a.B(0.98, 0.12, 0.7, 0x54433f, 0.01, 0.44, 0, [0, 0.05, 0]); a.B(0.9, 0.1, 0.5, 0x7a735e, 0.04, 0.55, 0.16, [0.25, 0.06, 0.03]); a.B(0.5, 0.11, 0.3, 0x8a8370, -0.2, 0.56, -0.2, [0, 0.3, 0]); for (let i = 0; i < 4; i++) a.B(1.07, 0.012, 0.012, 0x2a2218, 0, 0.135 + i * 0.123, 0.385) } },
   { id: 'bed', area: 'r102', kind: 'trap', death: 4, x: -5.35, z: -3.2, ry: PI / 2, w: 2.0, h: 0.8, d: 1.1,
     build(a) { a.B(2.0, 0.25, 1.1, 0x40301f, 0, 0.13, 0); a.B(1.94, 0.14, 1.0, 0x7a735e, 0, 0.32, 0); a.B(1.3, 0.2, 1.04, 0x5c4a48, -0.3, 0.47, 0, [0, 0, 0.03]); a.B(0.7, 0.3, 0.62, 0x5c4a48, -0.35, 0.56, 0.08, [0.2, 0.4, 0.1]); a.B(0.5, 0.24, 0.5, 0x54433f, 0.05, 0.55, -0.15, [0.1, -0.3, -0.2]); a.B(0.42, 0.1, 0.7, 0x8a8370, 0.74, 0.44, 0, [0, 0, -0.08]) } },
   { id: 'wardrobe', area: 'r102', kind: 'trap', death: 3, x: -3.2, z: -4.1, w: 1.4, h: 2.1, d: 0.6,
@@ -36,6 +40,8 @@ const THINGS = [
   { id: 'window', area: 'r102', kind: 'empty', msg: 'winMsg', x: -5.0, y: 1.55, z: -4.38, w: 1.0, h: 1.1, d: 0.12, solid: false,
     build(a) { a.B(1.0, 1.1, 0.06, 0x2a2016, 0, 0, 0); for (const s of [-1, 1]) a.B(0.42, 0.95, 0.02, '#04060a', s * 0.23, 0, 0.03); for (let i = 0; i < 4; i++) a.B(0.025, 1.0, 0.025, 0x1c1c1c, -0.36 + i * 0.24, 0, 0.06) } },
   // ---- 복도 · 계단 앞
+  { id: 'closet', area: 'corr', kind: 'hide', hide: 'v', eye: 1.42, x: 4.2, z: 0.36, w: 1.0, h: 2.0, d: 0.56, build: closet },
+  { id: 'closetE', n: 'o_closet', area: 'entry', kind: 'hide', hide: 'v', eye: 1.42, x: -8.85, z: 2.62, ry: PI, w: 1.0, h: 2.0, d: 0.56, build: closet },
   { id: 'cord', area: 'corr', kind: 'trap', death: 10, x: 2.5, z: 1, w: 0.5, h: 0.9, d: 0.5, hy: 1.85, solid: false, sign: { z: -0.89 },
     build(a) { a.C(0.006, 0.006, 0.55, 0x151515, 0, 2.42, 0, null, 4); a.C(0.06, 0.26, 0.16, 0x30332b, 0, 2.1, 0, null, 6); a.S(0.05, '#d8b878', 0, 2.03, 0); a.C(0.004, 0.004, 0.42, 0x8a8468, 0.12, 1.84, 0, null, 4); a.B(0.025, 0.05, 0.025, 0x8a8468, 0.12, 1.62, 0) } },
   { id: 'phone', area: 'corr', kind: 'empty', msg: 'phoneMsg', x: -4.2, y: 1.3, z: 1.82, ry: PI, w: 0.5, h: 0.5, d: 0.16, solid: false,
@@ -77,8 +83,8 @@ const THINGS = [
     build(a) { a.B(0.3, 0.012, 0.3, 0x383a36, 0, 0.006, 0); for (let i = 0; i < 3; i++) a.B(0.22, 0.014, 0.03, '#000000', 0, 0.008, -0.08 + i * 0.08) } },
   { id: 'mirror', area: 'bath', kind: 'item', item: 'fuse', x: -0.15, z: -2.2, ry: PI / 2, w: 0.55, h: 1.9, d: 0.45,
     build(a, o) { a.B(0.5, 0.14, 0.4, 0xa09e90, 0, 0.8, 0); a.C(0.03, 0.03, 0.75, 0x55585a, 0, 0.38, -0.05, null, 5); a.B(0.03, 0.14, 0.03, 'metal', 0, 0.93, -0.15); a.B(0.5, 0.6, 0.12, 0x45473f, 0, 1.55, -0.14); o.move = a.B(0.42, 0.52, 0.012, 0x26302f, 0, 1.55, -0.073); o.by = [0.3, 0, 0.02]; a.B(0.006, 0.3, 0.004, 0x9aa09a, 0.05, 1.6, -0.066, [0, 0, 0.5]); a.B(0.006, 0.2, 0.004, 0x9aa09a, 0.0, 1.45, -0.066, [0, 0, -0.7]) } },
-  { id: 'tub', area: 'bath', kind: 'empty', msg: 'tubMsg', x: 3.0, z: -1.2, ry: -PI / 2, w: 1.6, h: 0.62, d: 0.75,
-    build(a) { a.B(1.6, 0.58, 0.75, 0x94927f, 0, 0.29, 0); a.B(1.44, 0.02, 0.6, 0x101615, 0, 0.585, 0); a.B(0.03, 0.2, 0.03, 'metal', 0.7, 0.7, -0.3); a.B(0.03, 0.03, 0.14, 'metal', 0.7, 0.8, -0.24) } },
+  { id: 'tub', area: 'bath', kind: 'hide', hide: 'c', eye: 0.8, x: 3.0, z: -1.2, ry: -PI / 2, w: 1.6, h: 0.62, d: 0.75,
+    build(a) { a.B(1.6, 0.58, 0.75, 0x94927f, 0, 0.29, 0); a.B(1.44, 0.02, 0.6, 0x101615, 0, 0.585, 0); a.B(0.03, 0.2, 0.03, 'metal', 0.7, 0.7, -0.3); a.B(0.03, 0.03, 0.14, 'metal', 0.7, 0.8, -0.24); a.B(1.62, 0.025, 0.025, 'metal', 0, 2.02, 0.36); for (let i = 0; i < 9; i++) a.B(0.13, 1.5 - (i % 3) * 0.02, 0.02 + (i % 2) * 0.03, i % 2 ? 0x6d6a58 : 0x5a5848, -0.74 + i * 0.125, 1.26, 0.36, [0, (i % 2 ? 0.3 : -0.3), 0]) } },
   { id: 'towel', area: 'bath', kind: 'note', note: 3, x: 0.9, y: 1.5, z: -3.46, w: 0.7, h: 0.6, d: 0.2, solid: false,
     build(a) { a.B(0.6, 0.03, 0.18, 0x55585a, 0, 0, 0.03); a.B(0.3, 0.4, 0.03, 0x7a6a5c, -0.12, -0.22, 0.1); a.B(0.18, 0.24, 0.006, PAPER, 0.18, 0.14, 0.02, [-0.15, 0, -0.1]) } },
 ]
@@ -118,7 +124,7 @@ export function buildHouse() {
   for (const d of THINGS) {
     const o = { ...d, n: d.n || 'o_' + d.id }, k = kit(); d.build(k, o); k.g.position.set(d.x, d.y || 0, d.z); k.g.rotation.y = d.ry || 0; g.add(k.g); o.g = k.g
     const turned = Math.abs(Math.sin(d.ry || 0)) > 0.5, wx = turned ? d.d : d.w, wz = turned ? d.w : d.d
-    if (d.block) cols.push({ b: d.block }); else if (d.solid !== false) cols.push({ b: [d.x - wx / 2, d.z - wz / 2, d.x + wx / 2, d.z + wz / 2] })
+    if (d.block) cols.push({ b: d.block, h: d.h }); else if (d.solid !== false) cols.push({ b: [d.x - wx / 2, d.z - wz / 2, d.x + wx / 2, d.z + wz / 2], h: d.h })
     const cy = d.hy ?? (d.y ? 0 : d.h / 2); hitBox(o, d.w + 0.08, d.h, d.d + 0.08, k.g, cy)
     if (d.death) { // the clue that tells a trap from a safe thing, and the mark left on it once it has killed you
       const s = d.sign || {}, dk = k.G(s.x || 0, 0, s.z ?? d.d / 2 + 0.01, [0, s.ry || 0, 0]), pk = dk.G(-0.6 * (s.sx || 1), 0, 0); pk.g.scale.set(s.sx || 1, s.sy || 1, 1)
@@ -130,7 +136,7 @@ export function buildHouse() {
   const stairLight = new THREE.PointLight(0xd8a868, 0, 7, 1.6); stairLight.position.set(7.4, 2.3, 1); g.add(stairLight)
   const where = []; for (const id in AREAS) for (const r of AREAS[id].rects) where.push([r, id])
   return {
-    group: g, cols, things, hits, stairLight, byId: Object.fromEntries(things.map((o) => [o.id, o])),
+    group: g, cols, things, hits, stairLight, ways: WAYS, byId: Object.fromEntries(things.map((o) => [o.id, o])),
     tick(t) { for (const f of ticks) f(t) },
     areaAt(x, z) { for (const [r, id] of where) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return id; return null },
     // keep a circle of radius r out of every box

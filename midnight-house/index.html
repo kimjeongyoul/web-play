@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Midnight Boarding House</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="game.js">
 <link rel="modulepreload" href="models.js">
 <link rel="modulepreload" href="rooms.js">
 <link rel="modulepreload" href="post.js">
 <link rel="modulepreload" href="house.js">
+<link rel="modulepreload" href="grandma.js">
 <link rel="modulepreload" href="story.js">
 <link rel="modulepreload" href="deaths.js">
 <link rel="modulepreload" href="text.js">
@@ -22,6 +23,8 @@
 <canvas id="lens"></canvas>
 <div id="vignette"></div>
 <div id="flash"></div>
+<div id="fear"></div>
+<div id="slit" class="hide"></div>
 <div id="black"></div>
 <div id="story" class="hide"><p id="storyText"></p><small id="storyTap"></small></div>
 <div id="note" class="hide"></div>
@@ -44,6 +47,7 @@
   <button id="torchBtn"></button>
   <button id="actBtn" class="hide"></button>
 </div>
+<div id="sub" class="hide"></div>
 <div id="toast" class="hide"></div>
 
 <div id="deathCard" class="hide">

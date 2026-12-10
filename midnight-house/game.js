@@ -8,6 +8,7 @@ import { audio } from './sound.js'
 import { STORY } from './story.js'
 import { makePost } from './post.js'
 import { AREAS, buildHouse } from './house.js'
+import { makeGrandma, GDEATH, GRAN } from './grandma.js'
 
 const $ = (id) => document.getElementById(id)
 const PI = Math.PI, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x) }, lerp = (a, b, k) => a + (b - a) * k
@@ -45,7 +46,10 @@ const hand = makeHand(), handBase = new THREE.Vector3(); camera.add(hand)
 const face = makeFace(); face.visible = false; face.position.set(0, -0.05, -0.62); camera.add(face)
 const figure = makeFigure(); figure.visible = false; scene.add(figure)
 const house = buildHouse(); scene.add(house.group)
-const doors = house.things.filter((o) => o.kind === 'door')
+const doors = house.things.filter((o) => o.kind === 'door'), signed = house.things.filter((o) => o.signG)
+const gran = makeGrandma(house, AREAS, audio, SPEED, { say, caught }); scene.add(gran.g); camera.add(gran.face)
+const GP = { x: 0, z: 0, yaw: 0, torch: true, hidden: false }
+const hideLight = new THREE.PointLight(0x8a94a0, 0, 5.5, 1.3); camera.add(hideLight) // eyes used to the dark: only while hidden
 // a death plays in its own frame: origin at the thing that killed you, +z toward you. The camera rides in it for the first half second.
 const rig = new THREE.Group(); scene.add(rig)
 // the place the camera wakes up in after a death: floor and wall of that death's room, far below the house
@@ -102,7 +106,7 @@ function lensDraw(dt) {
 function syncHouse() {
   for (const o of house.things) {
     o.done = !!save.done[o.id]
-    if (o.kind === 'door') { o.open = o.done ? 1 : 0; o.col.off = o.done }
+    if (o.kind === 'door') { o.open = o.done && !o.shut ? 1 : 0; o.col.off = !!o.open }
     if (o.move) { o.base = o.base || o.move.position.clone(); o.move.position.copy(o.base); if (o.done) o.move.position.x += o.by[0], o.move.position.y += o.by[1], o.move.position.z += o.by[2] }
     if (o.take) o.take.visible = !o.done
     if (o.mark) o.mark.visible = !!save.marks[o.id]
@@ -125,24 +129,31 @@ function moveTick(dt) {
   const a = house.areaAt(x, z); if (a && a !== S.area) setArea(a)
 }
 // ---- the thing under the centre dot
-const usable = (o) => o.kind === 'door' ? !o.open : !(o.done && (o.kind === 'empty' || o.kind === 'item' || o.kind === 'fuse'))
-const actLabel = (o) => o.kind === 'note' ? 'actRead' : o.kind === 'door' || !(o.msg || o.kind === 'fuse' || o.kind === 'stairs') ? 'actOpen' : 'actLook'
+const usable = (o) => o.kind === 'door' || o.kind === 'hide' ? true : !(o.done && (o.kind === 'empty' || o.kind === 'item' || o.kind === 'fuse'))
+const actLabel = (o) => o.kind === 'hide' ? 'actHide' : o.kind === 'door' && o.open ? 'actClose' : o.kind === 'note' ? 'actRead' : o.kind === 'door' || !(o.msg || o.kind === 'fuse' || o.kind === 'stairs') ? 'actOpen' : 'actLook'
 const trapNow = (o) => o.kind === 'trap' || (o.kind === 'stairs' && !save.done.fusebox)
 function aimTick() {
   camera.updateMatrixWorld(); ray.setFromCamera(ndc.set(0, 0), camera); ray.far = REACH
   let o = null; for (const h of ray.intersectObjects(house.hits, false)) { const c = h.object.userData.o; if (c.kind === 'door' || c.area === S.area) { o = c; break } }
   if (o !== S.aim) { S.aim = o; if (S.hold) { S.hold = null; stopListen() } ui() }
 }
-function actDown() { if (S.mode !== 'walk' || S.paused || S.hold || !S.aim || !usable(S.aim)) return; S.hold = { t: 0, o: S.aim } }
-function actUp() { const h = S.hold; S.hold = null; if (S.listen) { stopListen(); return } if (h) search(h.o) }
+function actDown() {
+  if (S.mode === 'hide' && !S.paused) { if (S.hide.near) { if (!S.hide.hold) { S.hide.hold = true; audio.play('hush'); ui() } } else exitHide(); return }
+  if (S.mode !== 'walk' || S.paused || S.hold || !S.aim || !usable(S.aim)) return; S.hold = { t: 0, o: S.aim }
+}
+function actUp() { if (S.hide) { if (S.hide.hold) { S.hide.hold = false; ui() } return } const h = S.hold; S.hold = null; if (S.listen) { stopListen(); return } if (h) search(h.o) }
 function startListen(o) { S.listen = true; save.heard = 1; audio.listen(trapNow(o) ? DEATHS[o.death - 1].sign : null); audio.duck(2.5, 0.05); audio.heart(1.6); ui() }
 function stopListen() { if (!S.listen) return; S.listen = false; audio.listen(null); audio.heart(0); ui() }
-function torchToggle() { if (S.mode !== 'walk' && S.mode !== 'search') return; S.torch = !S.torch; spot.visible = S.torch; hand.userData.lens.visible = S.torch; audio.play('click'); ui() }
+function torchToggle() { if (S.mode !== 'walk' && S.mode !== 'search') return; S.torch = !S.torch; spot.visible = S.torch; hand.userData.lens.visible = S.torch; audio.clue = S.torch ? 1 : 0.3; audio.play('click'); ui() }
 function search(o) {
   if (S.mode !== 'walk' || !o || !usable(o)) return
   save.used = 1
+  if (o.kind === 'hide') { enterHide(o); return }
+  if (o.kind !== 'door' && !S.torch) { audio.play('click'); toast(T('needLight')); return } // too dark to go through a thing: the light that lets you search is the light she sees
+  gran.noise(o.x, o.z)
   if (o.kind === 'door') {
-    if (save.inv[o.key]) { o.open = 1; o.done = true; o.col.off = true; save.done[o.id] = 1; audio.play('creak'); toast(T('unlocked')) }
+    if (o.done) { o.open = o.open ? 0 : 1; o.shut = !o.open; o.col.off = !!o.open; audio.play(o.open ? 'creak' : 'slam'); if (!o.open) toast(T('shut')) }
+    else if (save.inv[o.key]) { o.open = 1; o.done = true; o.col.off = true; save.done[o.id] = 1; audio.play('creak'); toast(T('unlocked')) }
     else { o.shake = 0.5; audio.play('rattle'); S.shake = Math.max(S.shake, 0.12); toast(T('locked', { item: T('i_' + o.key) })) }
   } else if (o.kind === 'fuse') {
     if (save.inv.fuse) { save.done.fusebox = 1; delete save.inv.fuse; syncHouse(); audio.play('flick'); S.flick = 0.7; S.wob = 0.5; toast(T('fuseIn')) } else { audio.play('click'); toast(T('needFuse')) }
@@ -157,6 +168,44 @@ function found(o) {
   else if (o.kind === 'item') { save.inv[o.item] = 1; save.done[o.id] = 1; audio.play('newcard'); toast(T('got', { item: T('i_' + o.item) })) }
   else { audio.play('thump'); S.shake = Math.max(S.shake, 0.15); toast(T(o.msg || 'empty')); if (!o.again) save.done[o.id] = 1 }
   store(); syncHouse(); ui()
+}
+
+// ---- hiding: eyes at the gap, breath held while she is within two metres (over four seconds = a gasp = found)
+function enterHide(o) {
+  if (gran.seeing) { gran.grab(); caught(); return } // she watched you go in
+  const ry = o.ry || 0, f = o.d / 2 + 0.06; S.hide = { o, air: 0, loud: 0, bt: 0.5, near: false, hold: false, yaw: ry + PI }
+  S.mode = 'hide'; S.aim = S.hold = null; stopListen(); S.pos.set(o.x + Math.sin(ry) * f, o.eye || 1.4, o.z + Math.cos(ry) * f); S.yaw = ry + PI; S.pitch = 0; S.bob = 0
+  spot.visible = false; hand.visible = false; hideLight.intensity = 8; audio.play('creakSlow'); gran.noise(o.x, o.z, 4)
+  document.body.classList.add('hiding'); $('slit').className = o.hide; ui()
+}
+function exitHide(quiet) {
+  const h = S.hide; if (!h) return; S.hide = null; hideLight.intensity = 0; document.body.classList.remove('hiding'); $('slit').className = 'hide'; $('actBtn').style.removeProperty('--air')
+  const o = h.o, ry = o.ry || 0, f = o.d / 2 + 0.5, [x, z] = house.collide(o.x + Math.sin(ry) * f, o.z + Math.cos(ry) * f); S.pos.set(x, EYE, z); spot.visible = S.torch; hand.visible = true
+  if (!quiet) { S.mode = 'walk'; audio.play('creakSlow'); gran.noise(o.x, o.z, 4) } ui()
+}
+function hideTick(dt) {
+  const h = S.hide, near = gran.dist(S.pos.x, S.pos.z) < GRAN.near
+  if (near !== h.near) { h.near = near; if (!near) h.hold = false; ui() }
+  if (h.hold) { h.air += dt; if (h.air > 4) { audio.play('gasp', 1.6); gran.grab(); caught(); return } }
+  else { h.air = Math.max(0, h.air - dt * 2); h.bt -= dt; if (h.bt <= 0) { audio.play('breath', near ? 1.3 : 0.7); h.bt = R(1.7, 2.3) } }
+  if (near && !h.hold) { h.loud += dt; if (h.loud > 1.2) { gran.grab(); caught(); return } } else h.loud = Math.max(0, h.loud - dt * 0.5)
+  $('actBtn').style.setProperty('--air', Math.round(h.air * 25) + '%')
+}
+let subTimer = 0
+function say(k) { const e = $('sub'); e.textContent = T(k); e.classList.remove('hide'); clearTimeout(subTimer); subTimer = setTimeout(() => e.classList.add('hide'), 2800) }
+// she has you: her face for the first time, then the death
+function caught() {
+  if (S.mode === 'caught' || S.mode === 'death' || S.mode === 'card') return
+  exitHide(true); hideNote(); stopListen(); S.op = S.hold = null; S.mode = 'caught'; S.cz = { t: 0 }; S.timers.length = 0; face.visible = figure.visible = false
+  audio.heart(0); audio.chase(false); audio.play('stinger'); audio.play('gasp'); S.shake = 0.9; S.flash = 0.3; S.wob = 1; $('sub').classList.add('hide')
+  gran.g.visible = false; gran.face.visible = true; gran.faceTick(0); hand.visible = false; if (document.pointerLockElement) document.exitPointerLock(); ui()
+}
+function caughtTick(dt) { const z = S.cz; z.t += dt; gran.faceTick(z.t); S.pitch += (0.04 - S.pitch) * Math.min(1, dt * 8); if (z.t > 1.3 && !z.keep) { gran.face.visible = false; startDeath(GDEATH, null) } }
+function granTick(dt) {
+  GP.x = S.pos.x; GP.z = S.pos.z; GP.yaw = S.yaw; GP.torch = S.torch; GP.hidden = !!S.hide; gran.tick(dt, GP)
+  const want = Math.max(gran.heart(), S.hide ? 1.2 + S.hide.air * 0.3 : 0); if (!S.listen && S.mode !== 'search' && S.mode !== 'caught' && audio.heartRate !== want) audio.heart(want)
+  // without the light a clue is only there when your nose is on it
+  for (const o of signed) o.signG.visible = !(o.kind === 'stairs' && save.done.fusebox) && (S.torch || (o.x - S.pos.x) ** 2 + (o.z - S.pos.z) ** 2 < 1.3)
 }
 
 // ---- scares: silence -> small sound -> fake -> real, at random gaps
@@ -182,7 +231,7 @@ function startDeath(d, o) {
   hideNote(); stopListen(); S.mode = 'death'; S.op = S.hold = null; S.timers.length = 0; face.visible = figure.visible = false; if (document.pointerLockElement) document.exitPointerLock()
   const first = !save.book[d.id]; save.book[d.id] = (save.book[d.id] || 0) + 1; save.deaths++
   if (o) { save.marks[o.id] = 1; if (o.mark) o.mark.visible = true } store()
-  S.room = Math.ceil(d.id / 2) - 1
+  S.room = d.room ?? Math.ceil(d.id / 2) - 1; audio.chase(false); gran.face.visible = false; $('sub').classList.add('hide')
   const ox = o ? o.x : S.pos.x - Math.sin(S.yaw) * 1.6, oz = o ? o.z : S.pos.z - Math.cos(S.yaw) * 1.6, ang = Math.atan2(S.pos.x - ox, S.pos.z - oz)
   rig.position.set(ox, 0, oz); rig.rotation.y = ang; S.pos.set(0, EYE, Math.max(1.2, Math.hypot(S.pos.x - ox, S.pos.z - oz))); S.yaw = Math.atan2(Math.sin(S.yaw - ang), Math.cos(S.yaw - ang)); rig.add(camera)
   const k = kit(); d.kill(k); k.g.position.set(0, 0, -1.3); rig.add(k.g)
@@ -238,14 +287,14 @@ function respawn() {
   const sp = AREAS[S.area].spawn; S.pos.set(sp[0], EYE, sp[1]); S.yaw = sp[2]; S.pitch = camera.aspect < 1 ? -0.1 : 0; S.roll = S.lean = S.bob = 0; S.aim = S.hold = S.op = null; S.timers.length = 0; S.listen = false
   audio.listen(null); audio.heart(0); spot.visible = S.torch; S.sc = { t: 0, next: R(8, 12), step: 0 }; S.mode = 'walk'; setArea(S.area)
 }
-function retry() { clearDeath(); respawn(); S.blackA = 1; S.blackT = 0; S.blackV = 1.5 }
+function retry() { clearDeath(); respawn(); if (gran.state !== 'off') gran.reset(S.pos.x, S.pos.z); S.blackA = 1; S.blackT = 0; S.blackV = 1.5 }
 
 // ---- screens
 function ui() {
-  const m = S.mode, walk = m === 'walk' || m === 'search', o = walk ? S.aim : null, can = m === 'walk' && o && usable(o)
-  $('hud').classList.toggle('hide', m === 'title' || m === 'story' || m === 'end' || m === 'death' || m === 'card'); $('walkUi').classList.toggle('hide', !walk)
+  const m = S.mode, hid = m === 'hide' && !!S.hide, walk = m === 'walk' || m === 'search', o = walk ? S.aim : null, can = m === 'walk' && o && usable(o)
+  $('hud').classList.toggle('hide', m === 'title' || m === 'story' || m === 'end' || m === 'death' || m === 'card' || m === 'caught'); $('walkUi').classList.toggle('hide', !walk && !hid)
   $('ret').classList.toggle('on', !!o); const aim = $('aim'); aim.classList.toggle('hide', !o); if (o) aim.textContent = T(o.n) + (usable(o) ? '' : ' · ' + T('checked'))
-  const b = $('actBtn'); b.classList.toggle('hide', !can); b.classList.toggle('ear', S.listen); if (can) b.textContent = T(S.listen ? 'listening' : actLabel(o))
+  const b = $('actBtn'); b.classList.toggle('hide', !can && !hid); b.classList.toggle('ear', S.listen); b.classList.toggle('breath', hid && S.hide.near); b.classList.toggle('hold', hid && S.hide.hold); if (hid) b.textContent = T(S.hide.near ? 'holdBreath' : 'actOut'); else if (can) b.textContent = T(S.listen ? 'listening' : actLabel(o))
   const hint = $('hint'), showHint = walk && !save.heard; hint.classList.toggle('hide', !showHint); if (showHint) hint.textContent = T(save.used ? 'hintEar' : S.touch ? 'hintTouch' : 'hintPc')
   $('roomName').textContent = T('a_' + S.area); $('inv').textContent = Object.keys(save.inv).map((k) => T('i_' + k)).join(' · ')
   const tb = $('torchBtn'); tb.textContent = T('torch'); tb.classList.toggle('off', !S.torch)
@@ -275,9 +324,10 @@ function start() {
   if (!save.started && !save.introSeen) { save.introSeen = 1; store(); intro(start); return }
   audio.unlock(); $('title').classList.add('hide'); $('end').classList.add('hide'); clearDeath()
   if (!save.started) { save.started = 1; save.area = 'r102'; store() }
+  gran.begin(save.secs < GRAN.first ? GRAN.first - save.secs : R(8, 16))
   S.area = AREAS[save.area] ? save.area : 'r102'; syncHouse(); respawn(); S.sc = { t: 0, next: 8, step: 1 }; S.blackA = 1; S.blackT = 0; S.blackV = 0.8; audio.play('slam')
 }
-function home() { closeScreens(); hideNote(); clearDeath(); S.mode = 'title'; audio.heart(0); audio.listen(null); spot.visible = true; setArea('corr', true); $('end').classList.add('hide'); $('title').classList.remove('hide'); S.blackT = 0; applyText() }
+function home() { closeScreens(); hideNote(); exitHide(true); clearDeath(); gran.off(); audio.chase(false); S.mode = 'title'; audio.heart(0); audio.listen(null); spot.visible = true; setArea('corr', true); $('end').classList.add('hide'); $('title').classList.remove('hide'); S.blackT = 0; applyText() }
 function ending() {
   S.mode = 'end'; const time = clockText(); save.started = 0; store(); audio.heart(0); audio.listen(null); audio.box(false); audio.mood(0); audio.play('dawn'); if (document.pointerLockElement) document.exitPointerLock()
   $('black').style.background = 'linear-gradient(#15140f,#5a3a26 70%,#a8875a)'; S.blackA = S.blackT = 1
@@ -309,10 +359,13 @@ function closeScreens() { $('panel').classList.add('hide'); S.paused = false }
 function setTouch(v) { if (S.touch === v) return; S.touch = v; document.body.classList.toggle('touch', v); ui() }
 function joyAt(x, y, dx = 0, dy = 0) { const j = $('joy'); if (x === undefined) { j.style.left = j.style.top = j.style.bottom = ''; $('joyKnob').style.transform = ''; return } j.style.left = x - 56 + 'px'; j.style.top = y - 56 + 'px'; j.style.bottom = 'auto'; $('joyKnob').style.transform = `translate(${dx}px,${dy}px)` }
 const lockOn = () => document.pointerLockElement === canvas
-function look(dx, dy, k) { if (S.mode !== 'walk' && S.mode !== 'search') return; S.yaw -= dx * k; S.pitch = clamp(S.pitch - dy * k, -1.15, 1.0) }
+function look(dx, dy, k) {
+  if (S.mode === 'hide') { const h = S.hide; S.yaw = h.yaw + clamp(Math.atan2(Math.sin(S.yaw - dx * k - h.yaw), Math.cos(S.yaw - dx * k - h.yaw)), -0.75, 0.75); S.pitch = clamp(S.pitch - dy * k, -0.4, 0.4); return }
+  if (S.mode !== 'walk' && S.mode !== 'search') return; S.yaw -= dx * k; S.pitch = clamp(S.pitch - dy * k, -1.15, 1.0)
+}
 canvas.addEventListener('pointerdown', (e) => {
   if (S.paused) return; audio.unlock()
-  if (e.pointerType === 'mouse') { if (S.mode !== 'walk') return; if (lockOn()) actDown(); else { MS.drag = true; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}) } catch (err) { /* not allowed here */ } } return }
+  if (e.pointerType === 'mouse') { if (S.mode !== 'walk' && S.mode !== 'hide') return; if (lockOn()) actDown(); else { MS.drag = true; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}) } catch (err) { /* not allowed here */ } } return }
   setTouch(true)
   if (!TP.move && S.mode === 'walk' && e.clientX < window.innerWidth * 0.45 && e.clientY > window.innerHeight * 0.35) { TP.move = { id: e.pointerId, x0: e.clientX, y0: e.clientY }; joyAt(e.clientX, e.clientY) }
   else if (!TP.look) TP.look = { id: e.pointerId, x: e.clientX, y: e.clientY }
@@ -362,8 +415,10 @@ function update(dt) {
   const m = S.mode; S.t += dt
   for (let i = S.timers.length - 1; i >= 0; i--) if (S.t >= S.timers[i].at) S.timers.splice(i, 1)[0].fn()
   if (house.group.visible) lights(dt)
-  if (m === 'walk') { save.secs += dt; scareTick(dt); moveTick(dt); aimTick(); if (S.hold) { S.hold.t += dt; if (!S.listen && S.hold.t > 0.32) startListen(S.hold.o) } }
-  else if (m === 'search') { save.secs += dt; const p = S.op; p.t += dt; if (p.t >= p.wait) { S.op = null; found(p.o) } }
+  if (m === 'walk') { save.secs += dt; scareTick(dt); moveTick(dt); aimTick(); if (S.hold) { S.hold.t += dt; if (!S.listen && S.hold.t > 0.32) startListen(S.hold.o) } granTick(dt) }
+  else if (m === 'search') { save.secs += dt; granTick(dt); const p = S.op; if (p) { p.t += dt; if (p.t >= p.wait) { S.op = null; found(p.o) } } }
+  else if (m === 'hide') { save.secs += dt; hideTick(dt); if (S.mode === 'hide') granTick(dt) }
+  else if (m === 'caught') caughtTick(dt)
   else if (m === 'death' || m === 'card') deathTick(dt)
   S.lean += ((S.listen ? 1 : m === 'search' ? 0.7 : 0) - S.lean) * Math.min(1, dt * 5); S.shake *= Math.exp(-dt * 5); S.flash *= Math.exp(-dt * 7); S.wob *= Math.exp(-dt * 2.2)
   if (!(S.dz && S.dz.phase === 2)) {
@@ -373,7 +428,8 @@ function update(dt) {
     hand.position.set(handBase.x + Math.sin(S.t * 0.75) * 0.004, handBase.y + Math.sin(S.t * 1.5) * 0.008 - S.bob * 0.6 + L * 0.03, handBase.z); hand.rotation.z = Math.sin(S.t * 0.9) * 0.025
   }
   const dv = S.blackT - S.blackA; S.blackA += clamp(dv, -dt * S.blackV, dt * S.blackV)
-  $('black').style.opacity = Math.max(S.blackA, S.listen ? S.lean * 0.3 : 0).toFixed(3); $('flash').style.opacity = S.flash.toFixed(3)
+  $('black').style.opacity = Math.max(S.blackA, S.listen ? S.lean * 0.3 : 0, S.hide ? S.hide.air * 0.14 : 0).toFixed(3)
+  const fw = S.mode === 'walk' || S.mode === 'search' || S.mode === 'hide' ? gran.fear : 0; S.fear = (S.fear || 0) + (fw - (S.fear || 0)) * Math.min(1, dt * 3); $('fear').style.opacity = (S.fear * (0.78 + 0.22 * Math.sin(S.t * 9))).toFixed(3); $('flash').style.opacity = S.flash.toFixed(3)
   const ct = clockText(); if (ct !== clockShown) { clockShown = ct; $('clock').textContent = ct }
 }
 function frame(now) {
@@ -394,9 +450,13 @@ if (bridge && bridge.initialize) bridge.initialize().then(() => { try { bridge.p
 // debug hook for screenshots and checks
 window.__mh = { home, state: S, save, audio, house, touch: setTouch, settings: openPanel, close: closeScreens, end: ending, retry,
   // stand somewhere: go('corr', x, z, yaw, pitch); without x = the area entrance
-  go(area, x, z, yaw, pitch = 0) { $('title').classList.add('hide'); $('end').classList.add('hide'); clearDeath(); syncHouse(); S.area = area; respawn(); if (x !== undefined) { S.pos.x = x; S.pos.z = z; S.yaw = yaw; S.pitch = pitch } S.blackA = S.blackT = 0; S.sc.next = 999 },
+  go(area, x, z, yaw, pitch = 0) { $('title').classList.add('hide'); $('end').classList.add('hide'); exitHide(true); clearDeath(); syncHouse(); S.area = area; respawn(); if (x !== undefined) { S.pos.x = x; S.pos.z = z; S.yaw = yaw; S.pitch = pitch } S.blackA = S.blackT = 0; S.sc.next = 999 },
   // stand in front of a thing and look at it
   face(id, back = 0.95) { const o = house.byId[id], ry = o.ry || 0, far = o.d / 2 + back, cy = o.hy ?? (o.y || o.h / 2); this.go(o.area, o.x + Math.sin(ry) * far, o.z + Math.cos(ry) * far, ry, Math.atan2(cy - EYE, far)) },
   act(id) { search(house.byId[id]) }, hold(on) { if (on) actDown(); else actUp() }, give(k) { save.inv[k] = 1; ui() }, reset() { newRun(); syncHouse(); ui() },
-  die(i) { const o = house.things.find((x) => x.death === i); if (o) this.face(o.id); else if (S.mode !== 'walk') this.go('corr'); startDeath(DEATHS[i - 1], o) },
+  // the landlady for staged pictures: gran.place(x, z, yaw) stands her there without thinking, gran.state('순찰' | '확인' | '의심' | '쫓기' | '수색' | '잡기' | '위층') lets her go on from that state, gran.off() takes her away
+  gran: { it: gran, place(x, z, yaw) { gran.place(x, z, yaw) }, state(n) { GP.x = S.pos.x; GP.z = S.pos.z; GP.yaw = S.yaw; GP.torch = S.torch; GP.hidden = !!S.hide; gran.P = GP; gran.setState(n) }, off() { gran.off() }, begin(sec) { gran.begin(sec) },
+    info() { return gran.state + ' ' + gran.x.toFixed(1) + ',' + gran.z.toFixed(1) + ' nodes ' + gran.nodes.length + ' links ' + gran.nodes.reduce((s, n) => s + n.e.length, 0) / 2 + ' alone ' + gran.nodes.filter((n) => !n.e.length).length }, keep() { if (S.cz) S.cz.keep = true } },
+  hide(id) { this.face(id); enterHide(house.byId[id]) }, unhide() { exitHide() }, light(on) { if (S.torch !== !!on) torchToggle() },
+  die(i) { const o = house.things.find((x) => x.death === i); if (o) this.face(o.id); else if (S.mode !== 'walk') this.go('corr'); startDeath(i === 21 ? GDEATH : DEATHS[i - 1], o) },
 }
