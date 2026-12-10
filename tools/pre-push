@@ -1,0 +1,17 @@
+#!/bin/sh
+# web-play pre-push: a game folder goes up only when the first-input check passed on exactly these files
+# (node F:/ai-workspace/gamedev-kit/web/play_check.mjs F:/ai-workspace/web-play/<folder>).
+# 2026-12-11 사용자 "플레이가마든 itch든 만들면 움직이라든지 기본적인 버그가 너무 많아 … 도구로 막아줘".
+# Install (once per clone): cp tools/pre-push .git/hooks/pre-push
+ZERO=0000000000000000000000000000000000000000
+ALL=""
+while read local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$ZERO" ] && continue
+  if [ "$remote_sha" = "$ZERO" ]; then names=$(git ls-tree -d --name-only "$local_sha")
+  else names=$(git diff --name-only "$remote_sha" "$local_sha" | grep / | cut -d/ -f1 | sort -u); fi
+  ALL="$ALL $names"
+done
+[ -z "$(echo $ALL)" ] && exit 0
+python -I -X utf8 F:/ai-workspace/gamedev-kit/tools/play_record.py prepush "$(git rev-parse --show-toplevel)" $ALL && exit 0
+echo "push 막음: 위 NO PLAY 게임은 적힌 명령으로 첫 입력 검사를 통과한 뒤 다시 push (게임이 아닌 폴더면 gamedev-kit/web/play_check/games.json _not_games)"
+exit 1
