@@ -56,6 +56,11 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;border
 #torchBtn{pointer-events:auto;position:absolute;right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));font-size:13px;letter-spacing:1px;color:var(--bone);background:rgba(8,7,5,.72);border:1px solid var(--line);padding:6px 10px;white-space:nowrap}
 #torchBtn:before{content:"F";font:700 12px/1 var(--type);display:inline-block;border:1px solid var(--bone);padding:2px 5px;margin-right:8px;vertical-align:1px}
 #torchBtn.off{color:var(--dim);border-style:dashed}
+#torchBtn svg{width:44px;height:22px;display:inline-block;vertical-align:middle;fill:currentColor}
+#torchBtn svg .sw{fill:rgba(8,7,5,.9)}
+#torchBtn svg .beam{fill:#f3e3a6;opacity:.85}
+#torchBtn.off svg .beam{display:none}
+body.touch #torchBtn svg{width:52px;height:26px}
 #joy{display:none}
 body.touch #joy{display:block;position:absolute;left:calc(12px + var(--sl));bottom:calc(34px + var(--sb));width:112px;height:112px;border:2px solid rgba(214,204,178,.38);background:rgba(8,7,5,.3)}
 body.touch #joy:before{content:"";position:absolute;inset:18px;border:1px dashed rgba(214,204,178,.22)}

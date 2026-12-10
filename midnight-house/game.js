@@ -339,6 +339,8 @@ function respawn() {
 function retry() { clearDeath(); respawn(); if (gran.state !== 'off') gran.reset(S.pos.x, S.pos.z); S.blackA = 1; S.blackT = 0; S.blackV = 1.5 }
 
 // ---- screens
+// the flashlight button is a picture, not a word (12-11 사용자 "조작에 그냥 아이콘그림 쓸수 있으면 그걸 쓰는게 맞지"): a torch body + its beam, the beam gone when it is off
+const TORCH_ICON = '<svg viewBox="0 0 48 24" aria-hidden="true"><path class="beam" d="M30 8 L47 1 L47 23 L30 16 Z"/><rect x="3" y="8" width="17" height="8" rx="2"/><path d="M20 6 L30 4 L30 20 L20 18 Z"/><rect x="9" y="10.5" width="5" height="3" rx="1" class="sw"/></svg>'
 function ui() {
   const m = S.mode, hid = m === 'hide' && !!S.hide, walk = m === 'walk' || m === 'search', o = walk ? S.aim : null, can = m === 'walk' && o && usable(o)
   $('hud').classList.toggle('hide', m === 'title' || m === 'story' || m === 'end' || m === 'death' || m === 'card' || m === 'caught'); $('walkUi').classList.toggle('hide', !walk && !hid)
@@ -346,7 +348,7 @@ function ui() {
   const b = $('actBtn'); b.classList.toggle('hide', !can && !hid); b.classList.toggle('ear', S.listen); b.classList.toggle('breath', hid && S.hide.near); b.classList.toggle('hold', hid && S.hide.hold); if (hid) b.textContent = T(S.hide.near ? 'holdBreath' : 'actOut'); else if (can) b.textContent = T(S.listen ? 'listening' : actLabel(o))
   const hint = $('hint'), showHint = walk && !save.heard; hint.classList.toggle('hide', !showHint); if (showHint) hint.textContent = T(save.used ? 'hintEar' : S.touch ? 'hintTouch' : 'hintPc')
   $('roomName').textContent = T('a_' + S.area); $('inv').textContent = Object.keys(save.inv).map((k) => T('i_' + k)).join(' · ')
-  const tb = $('torchBtn'); tb.textContent = T('torch'); tb.classList.toggle('off', !S.torch)
+  const tb = $('torchBtn'); if (!tb.firstElementChild) tb.innerHTML = TORCH_ICON; tb.setAttribute('aria-label', T('torch')); tb.title = T('torch'); tb.classList.toggle('off', !S.torch)
 }
 function applyText() {
   document.documentElement.lang = save.set.lang
