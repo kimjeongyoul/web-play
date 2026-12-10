@@ -27,11 +27,10 @@ const save = load()
 function store() { try { localStorage.setItem(KEY, JSON.stringify(save)) } catch (e) { /* private mode */ } }
 const urlLang = /[?&]lang=(\w+)/.exec(location.search); if (urlLang && TEXT[urlLang[1]]) save.set.lang = urlLang[1]
 const T = (k, v) => { let s = (TEXT[save.set.lang] || TEXT.en)[k] ?? TEXT.en[k] ?? k; if (v) for (const n in v) s = s.replace('{' + n + '}', v[n]); return s }
-const bookCount = () => DEATHS.filter((d) => save.book[d.id]).length
 
 // ---- state
 const S = { mode: 'title', room: 0, area: 'corr', t: 0, pos: new THREE.Vector3(-3.4, EYE, -1.6), yaw: PI, pitch: 0, roll: 0, bob: 0, dist: 0, lean: 0, shake: 0, flash: 0, wob: 0, blackA: 1, blackT: 0, blackV: 1.5,
-  listen: false, hold: null, aim: null, torch: true, touch: false, paused: false, op: null, dz: null, flick: 0, timers: [], sc: { t: 0, next: 8, step: 1 }, fresh: new Set() }
+  listen: false, hold: null, aim: null, torch: true, touch: false, paused: false, op: null, dz: null, flick: 0, timers: [], sc: { t: 0, next: 8, step: 1 } }
 const K = {}, J = { x: 0, y: 0 }, TP = { move: null, look: null }, MS = { drag: false }
 
 // ---- scene
@@ -181,7 +180,7 @@ function scareTick(dt) {
 // ---- death: half a second of something in the face, a cut, then the view from the floor
 function startDeath(d, o) {
   hideNote(); stopListen(); S.mode = 'death'; S.op = S.hold = null; S.timers.length = 0; face.visible = figure.visible = false; if (document.pointerLockElement) document.exitPointerLock()
-  const first = !save.book[d.id]; save.book[d.id] = (save.book[d.id] || 0) + 1; save.deaths++; if (first) S.fresh.add(d.id)
+  const first = !save.book[d.id]; save.book[d.id] = (save.book[d.id] || 0) + 1; save.deaths++
   if (o) { save.marks[o.id] = 1; if (o.mark) o.mark.visible = true } store()
   S.room = Math.ceil(d.id / 2) - 1
   const ox = o ? o.x : S.pos.x - Math.sin(S.yaw) * 1.6, oz = o ? o.z : S.pos.z - Math.cos(S.yaw) * 1.6, ang = Math.atan2(S.pos.x - ox, S.pos.z - oz)
@@ -227,9 +226,8 @@ function deathTick(dt) {
 }
 function showCard() {
   const z = S.dz; S.mode = 'card'; z.cardAt = z.t; S.blackT = 0.42; S.blackV = 0.5; $('black').style.background = save.set.gore ? '#2a0000' : '#000'
-  $('dcTop').textContent = T('dead'); $('dcName').textContent = T('d' + z.d.id); $('dcNew').textContent = T('newTag'); $('dcNew').classList.toggle('hide', !z.first)
-  $('dcCount').textContent = T('collected', { n: bookCount() }); $('dcTap').textContent = T('tapNext')
-  const c = $('deathCard'); c.classList.remove('hide', 'tap'); setTimeout(() => c.classList.add('tap'), 800); audio.play('card'); if (z.first) audio.play('newcard'); ui()
+  $('dcTop').textContent = T('dead'); $('dcTap').textContent = T('tapNext')
+  const c = $('deathCard'); c.classList.remove('hide'); audio.play('card'); ui()
 }
 function clearDeath() {
   const z = S.dz; if (z && z.sg) { stage.remove(z.sg); disposeGroup(z.sg) } if (z && z.kg) { rig.remove(z.kg); disposeGroup(z.kg) }
@@ -249,12 +247,12 @@ function ui() {
   $('ret').classList.toggle('on', !!o); const aim = $('aim'); aim.classList.toggle('hide', !o); if (o) aim.textContent = T(o.n) + (usable(o) ? '' : ' · ' + T('checked'))
   const b = $('actBtn'); b.classList.toggle('hide', !can); b.classList.toggle('ear', S.listen); if (can) b.textContent = T(S.listen ? 'listening' : actLabel(o))
   const hint = $('hint'), showHint = walk && !save.heard; hint.classList.toggle('hide', !showHint); if (showHint) hint.textContent = T(save.used ? 'hintEar' : S.touch ? 'hintTouch' : 'hintPc')
-  $('roomName').textContent = T('a_' + S.area); $('bookN').textContent = bookCount(); $('inv').textContent = Object.keys(save.inv).map((k) => T('i_' + k)).join(' · ')
+  $('roomName').textContent = T('a_' + S.area); $('inv').textContent = Object.keys(save.inv).map((k) => T('i_' + k)).join(' · ')
   const tb = $('torchBtn'); tb.textContent = T('torch'); tb.classList.toggle('off', !S.torch)
 }
 function applyText() {
   document.documentElement.lang = save.set.lang
-  const set = { t1: 'title1', t2: 'title2', tSub: 'sub', tBookText: 'book', tSetText: 'settings', bookClose: 'close', panelClose: 'close', bookTitle: 'book', bookHint: 'bookHint', panelTitle: 'settings', endTitle: 'endTitle', endDeathsL: 'endDeaths', endBookL: 'endBook', replayBtn: 'replay', endBookBtn: 'book' }
+  const set = { t1: 'title1', t2: 'title2', tSub: 'sub', tSetText: 'settings', panelClose: 'close', panelTitle: 'settings', endTitle: 'endTitle', endDeathsL: 'endDeaths', replayBtn: 'replay' }
   for (const id in set) $(id).textContent = T(set[id])
   $('tapStart').textContent = T(save.started ? 'cont' : 'start'); ui()
 }
@@ -283,34 +281,12 @@ function home() { closeScreens(); hideNote(); clearDeath(); S.mode = 'title'; au
 function ending() {
   S.mode = 'end'; const time = clockText(); save.started = 0; store(); audio.heart(0); audio.listen(null); audio.box(false); audio.mood(0); audio.play('dawn'); if (document.pointerLockElement) document.exitPointerLock()
   $('black').style.background = 'linear-gradient(#15140f,#5a3a26 70%,#a8875a)'; S.blackA = S.blackT = 1
-  const n = bookCount(); $('endSub').textContent = T('endSub', { time }); $('endDeaths').textContent = save.deaths; $('endBook').textContent = n + '/20'; $('endMore').textContent = n < 20 ? T('endMore', { n: 20 - n }) : T('endAll')
+  $('endSub').textContent = T('endSub', { time }); $('endDeaths').textContent = save.deaths;
   $('endStory').innerHTML = ST().ending.map((l) => l.replace(/[&<>]/g, (c) => '&#' + c.charCodeAt(0) + ';')).join('<br>'); $('note').classList.add('hide')
   $('end').classList.remove('hide'); ui()
 }
 function newRun() { save.started = 0; save.deaths = 0; save.secs = 0; save.inv = {}; save.done = {}; save.marks = {}; save.area = 'r102'; delete save.used; delete save.heard; store() }
-// death book: a faded instant photo of what killed you, never of you. Taken with a flash, small and grainy.
-const thumbs = {}; let rt = null
-function thumb(d) {
-  if (thumbs[d.id]) return thumbs[d.id]
-  const W = 96, H = 72; rt = rt || new THREE.WebGLRenderTarget(W, H); const sc = new THREE.Scene(); sc.background = new THREE.Color(0x0a0806)
-  sc.add(new THREE.AmbientLight(0xb0a080, 0.45)); const fl = new THREE.PointLight(0xfff0d0, 22, 0, 1.5); sc.add(fl)
-  const k = kit(); d.kill(k); sc.add(k.g); const box = new THREE.Box3().setFromObject(k.g), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()).length()
-  const cam = new THREE.PerspectiveCamera(40, W / H, 0.1, 60); cam.position.set(c.x + s * 0.4, c.y + s * 0.25, c.z + s * 1.15); cam.lookAt(c); fl.position.copy(cam.position)
-  renderer.setRenderTarget(rt); renderer.render(sc, cam); const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(null)
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H)
-  for (let y = 0; y < H; y++) for (let i = 0; i < W * 4; i++) { const v = px[(H - 1 - y) * W * 4 + i]; im.data[y * W * 4 + i] = i % 4 === 3 ? 255 : Math.round(255 * Math.pow(v / 255, 1 / 2.2)) }
-  x.putImageData(im, 0, 0); disposeGroup(k.g); return (thumbs[d.id] = cv.toDataURL('image/png'))
-}
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
-function openBook() {
-  pause(); audio.play('page'); $('bookCount').textContent = bookCount() + '/20'; const box = $('cards'); box.textContent = ''
-  for (const d of DEATHS) {
-    const n = save.book[d.id] || 0, c = el('div', 'card' + (n ? '' : ' lock') + (S.fresh.has(d.id) ? ' new' : '')), pic = el('div', 'pic', n ? '' : '?')
-    if (n) pic.style.backgroundImage = `url(${thumb(d)})`
-    c.append(pic, el('span', 'no', String(d.id).padStart(2, '0'))); if (n) c.append(el('span', 'cnt', T('seen', { n }))); c.append(el('b', '', n ? T('d' + d.id) : T('unknown')), el('small', '', T('r' + Math.ceil(d.id / 2)))); box.append(c)
-  }
-  S.fresh.clear(); $('book').classList.remove('hide')
-}
 function openPanel() {
   pause(); audio.play('click'); const body = $('panelBody'); body.textContent = ''
   const row = (label, ctl, wide) => { const r = el('div', 'row' + (wide ? ' wide' : '')); if (label) r.append(el('span', '', label)); r.append(ctl); body.append(r) }
@@ -319,7 +295,7 @@ function openPanel() {
   row(T('music'), range('music')); row(T('sfx'), range('sfx'))
   row(T('language'), tog(LANGUAGES[save.set.lang], () => { const ks = Object.keys(LANGUAGES); save.set.lang = ks[(ks.indexOf(save.set.lang) + 1) % ks.length] }))
   row(T('shake'), tog(T(save.set.shake ? 'on' : 'off'), () => { save.set.shake = !save.set.shake }))
-  row(T('gore'), tog(T(save.set.gore ? 'strong' : 'weak'), () => { save.set.gore = !save.set.gore; for (const k in thumbs) delete thumbs[k] }))
+  row(T('gore'), tog(T(save.set.gore ? 'strong' : 'weak'), () => { save.set.gore = !save.set.gore }))
   row(T('full'), tog(T(document.fullscreenElement ? 'on' : 'off'), () => { try { if (document.fullscreenElement) document.exitFullscreen(); else { const p = document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}) } } catch (e) { /* not allowed here */ } }))
   if (S.mode !== 'title') {
     const b = el('button', 'sub', T('restart')); b.onclick = () => { closeScreens(); newRun(); $('deathCard').classList.add('hide'); start() }; row('', b, true)
@@ -327,7 +303,7 @@ function openPanel() {
   }
   $('panel').classList.remove('hide')
 }
-function closeScreens() { $('book').classList.add('hide'); $('panel').classList.add('hide'); S.paused = false }
+function closeScreens() { $('panel').classList.add('hide'); S.paused = false }
 
 // ---- input. Touch: left thumb = stick, anywhere else = look. Mouse: click locks the pointer, then move = look, click = act. Keys: WASD / arrows, E, F.
 function setTouch(v) { if (S.touch === v) return; S.touch = v; document.body.classList.toggle('touch', v); ui() }
@@ -369,8 +345,8 @@ window.addEventListener('keydown', (e) => {
 })
 const on = (id, fn) => $(id).addEventListener('click', (e) => { e.stopPropagation(); fn() })
 $('title').addEventListener('click', start)
-on('tBook', openBook); on('tSet', openPanel); on('bookBtn', openBook); on('setBtn', openPanel); on('bookClose', () => { audio.play('click'); closeScreens() }); on('panelClose', () => { audio.play('click'); closeScreens() })
-on('torchBtn', torchToggle); on('replayBtn', () => { newRun(); start() }); on('endBookBtn', openBook)
+on('tSet', openPanel); on('setBtn', openPanel); on('panelClose', () => { audio.play('click'); closeScreens() })
+on('torchBtn', torchToggle); on('replayBtn', () => { newRun(); start() })
 window.addEventListener('resize', resize)
 document.addEventListener('visibilitychange', () => { audio.vol.live = !document.hidden; audio.apply() })
 
@@ -416,7 +392,7 @@ resize(); syncHouse(); setArea('corr', true); S.mode = 'title'; $('title').class
 const bridge = window.bridge
 if (bridge && bridge.initialize) bridge.initialize().then(() => { try { bridge.platform.sendMessage('game_ready') } catch (e) { /* older bridge */ } }).catch(() => {})
 // debug hook for screenshots and checks
-window.__mh = { home, state: S, save, audio, house, touch: setTouch, book: openBook, settings: openPanel, close: closeScreens, end: ending, retry,
+window.__mh = { home, state: S, save, audio, house, touch: setTouch, settings: openPanel, close: closeScreens, end: ending, retry,
   // stand somewhere: go('corr', x, z, yaw, pitch); without x = the area entrance
   go(area, x, z, yaw, pitch = 0) { $('title').classList.add('hide'); $('end').classList.add('hide'); clearDeath(); syncHouse(); S.area = area; respawn(); if (x !== undefined) { S.pos.x = x; S.pos.z = z; S.yaw = yaw; S.pitch = pitch } S.blackA = S.blackT = 0; S.sc.next = 999 },
   // stand in front of a thing and look at it
