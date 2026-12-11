@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>anime2d</title>
+<style>
+html,body{margin:0;height:100%;background:#11141c;overflow:hidden;touch-action:none}
+canvas{display:block;margin:0 auto;width:100vw;height:56.25vw;max-height:100vh;max-width:177.78vh}
+
+#pad{position:fixed;right:3vmin;bottom:3vmin;display:none;gap:2.5vmin;align-items:flex-end;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad button{width:17vmin;height:17vmin;max-width:96px;max-height:96px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(20,24,34,.55);padding:0;touch-action:none}
+#pad button:active{background:rgba(255,209,102,.5)}
+#pad svg{width:56%;height:56%;pointer-events:none}
+#stick{position:fixed;width:26vmin;height:26vmin;max-width:150px;max-height:150px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,24,34,.35);display:none;pointer-events:none;transform:translate(-50%,-50%)}
+#stick i{position:absolute;left:50%;top:50%;width:40%;height:40%;margin:-20% 0 0 -20%;border-radius:50%;background:rgba(255,255,255,.6)}
+body.touch #pad{display:flex}
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<div id="stick"><i></i></div>
+<div id="pad">
+<button data-a="hurt" aria-label="hurt"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 2l2.2 5.6L20 5l-2.6 5.8L23 13l-5.6 2.2L20 21l-5.8-2.6L12 23l-2.2-4.6L4 21l2.6-5.8L1 13l5.6-2.2L4 5l5.8 2.6z"/></svg></button>
+<button data-a="jump" aria-label="jump"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M5 11l7-7 7 7"/></svg></button>
+<button data-a="slash" aria-label="slash"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 3l-11 11M20 3l-1 5-8 8-3-3 8-8zM6 14l4 4M4 20l3-3"/></svg></button>
+</div>
+<script>
+// Pose-swap 2D character: a few cut-out drawings + code tricks (squash, hop, lunge, arc, shake, hit-stop, flash).
+// Keys: arrows move, Z slash, X jump, C hurt.  ?auto=1 plays a demo loop.  ?shot=1 stops the clock (window.__a2d drives it).
+const Q = new URLSearchParams(location.search), AUTO = Q.has('auto'), SHOT = Q.has('shot')
+const cv = document.getElementById('c'), g = cv.getContext('2d')
+const W = 1280, H = 720, STAGE_W = 850, FLOOR_TOP = 470, FLOOR_BOT = 650, BODY = 380
+// name: [body-scale divisor (source px of a standing body), anchor x as a fraction of the cut width]
+const SPR = { side: [719, 0.5], front: [718, 0.5], back: [715, 0.52], windup: [570, 0.5], lunge: [445, 0.4], jump: [531, 0.42], knee: [470, 0.4],
+  walk1: [742, 0.5], walk2: [742, 0.5], walk3: [742, 0.5], walk4: [742, 0.5], run1: [690, 0.5], run2: [690, 0.5], run3: [690, 0.5], run4: [690, 0.5] }
+const FILE = { side: 'side2' }, img = {}
+let loaded = 0
+for (const n in SPR) { const im = new Image(); im.onload = () => loaded++; im.src = 'img/' + (FILE[n] || n) + '.png'; img[n] = im }
+const white = document.createElement('canvas'), wg = white.getContext('2d')
+// 8-frame walk redrawn from 3D pose guides, generated empty-handed; the knife is one picture pasted by code at the
+// hand place and angle of each frame (walk8.json from pose_guide/attach_prop.py): sheet -> knife -> fist on top.
+const W8 = { sheet: new Image(), fist: new Image(), knife: new Image(), place: null, n: 0 }
+for (const [k, f] of [['sheet', 'walk8.png'], ['fist', 'walk8_fist.png'], ['knife', 'knife.png']]) { W8[k].onload = () => W8.n++; W8[k].src = 'img/' + f }
+fetch('img/walk8.json').then((r) => r.json()).then((j) => { W8.place = j; W8.n++ })
+function walk8(x, footY, h, flip, t, fps = 11) {
+  const pl = W8.place; if (!pl || W8.n < 4) return
+  const C = pl.cell, k = h / (pl.foot - pl.top), i = Math.floor(t * fps) % pl.frames.length, fr = pl.frames[i]
+  const knife = () => { g.save(); g.translate(fr.x - C / 2, fr.y - pl.foot); g.rotate(fr.angle * Math.PI / 180); g.drawImage(W8.knife, 0, -pl.prop_h / 2, pl.len, pl.prop_h); g.restore() }
+  g.save(); g.translate(x, footY); g.scale(flip * k, k)
+  if (fr.behind) knife()
+  g.drawImage(W8.sheet, i * C, 0, C, C, -C / 2, -pl.foot, C, C)
+  if (!fr.behind) { knife(); g.drawImage(W8.fist, i * C, 0, C, C, -C / 2, -pl.foot, C, C) }
+  g.restore()
+}
+
+const P = { x: 300, z: 0.55, face: 1, view: 'side', st: 'idle', t: 0, y: 0, vx: 0 }
+const dummy = { x: 735, wob: 0, flash: 0 }
+const fx = { shake: 0, stop: 0, arc: 0, arcX: 0, arcY: 0, arcF: 1, dust: [], flash: 0, land: 0 }
+const keys = {}
+let clock = 0, autoT = 0
+
+const LABEL = { idle: '서기', move: '이동', slash: '베기', jump: '점프', hurt: '맞기' }
+function act(name) {
+  if (P.st === 'slash' || P.st === 'jump' || P.st === 'hurt') return
+  P.st = name; P.t = 0
+  if (name !== 'move') P.view = 'side'
+  if (name === 'jump') P.vx = (keys.ArrowRight ? 1 : keys.ArrowLeft ? -1 : 0) * 300
+  if (name === 'hurt') { P.vx = -P.face * 420; fx.flash = 0.1; fx.shake = 7 }
+}
+function step(dt) {
+  clock += dt
+  if (AUTO) script(dt)
+  fx.shake *= Math.pow(0.0005, dt); fx.arc = Math.max(0, fx.arc - dt); fx.flash = Math.max(0, fx.flash - dt); fx.land = Math.max(0, fx.land - dt)
+  dummy.wob *= Math.pow(0.02, dt); dummy.flash = Math.max(0, dummy.flash - dt)
+  for (const d of fx.dust) { d.t += dt; d.x += d.vx * dt }
+  fx.dust = fx.dust.filter((d) => d.t < 0.35)
+  if (fx.stop > 0) { fx.stop -= dt; return } // hit-stop: the world holds still for 3 frames
+  P.t += dt
+  const dx = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), dz = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)
+  if (P.st === 'idle' || P.st === 'move') {
+    if (dx || dz) {
+      if (P.st === 'idle') P.t = 0
+      P.st = 'move'; P.x += dx * 250 * dt; P.z += dz * 0.9 * dt
+      if (dx) { P.face = dx; P.view = 'side' } else P.view = dz > 0 ? 'front' : 'back'
+    } else if (P.st === 'move') { P.st = 'idle'; P.t = 0 }
+  } else if (P.st === 'slash') {
+    const before = P.t - dt
+    if (P.t > 0.09 && P.t < 0.2) P.x += P.face * 420 * dt * (1 - (P.t - 0.09) / 0.11) * 2
+    if (before <= 0.13 && P.t > 0.13) { // the blade lands
+      fx.arc = 0.2
+      if ((dummy.x - P.x) * P.face > 0 && Math.abs(dummy.x - P.x) < 290) { fx.stop = 3 / 60; fx.shake = 11; dummy.wob = P.face * 0.09; dummy.flash = 0.1 }
+    }
+    if (P.t > 0.46) { P.st = 'idle'; P.t = 0 }
+  } else if (P.st === 'jump') {
+    const a = P.t - 0.07, T = 0.62
+    if (a > 0) { P.x += P.vx * dt; P.y = 4 * 200 * (a / T) * (1 - a / T) }
+    if (a >= T) { P.y = 0; P.st = 'idle'; P.t = 0; fx.land = 0.14; for (const s of [-1, 1]) fx.dust.push({ x: P.x + s * 20, z: P.z, vx: s * 130, t: 0 }) }
+  } else if (P.st === 'hurt') {
+    P.x += P.vx * dt; P.vx *= Math.pow(0.002, dt)
+    if (P.t > 0.5) { P.st = 'idle'; P.t = 0 }
+  }
+  P.x = Math.max(70, Math.min(STAGE_W - 70, P.x)); P.z = Math.max(0.1, Math.min(0.95, P.z))
+}
+// demo loop for ?auto=1: [seconds, keys held, action]
+const SCRIPT = [[1.3], [1.1, 'ArrowRight'], [0.25], [0.6, 0, 'slash'], [0.5, 0, 'slash'], [0.4], [0.9, 'ArrowLeft'], [0.7, 'ArrowUp'], [0.7, 'ArrowDown'], [0.3, 'ArrowRight'],
+  [0.9, 'ArrowRight', 'jump'], [0.5], [0.8, 0, 'hurt'], [0.6], [0.8, 'ArrowLeft']]
+let si = -1, sLeft = 0
+function script(dt) {
+  sLeft -= dt
+  if (sLeft > 0) return
+  si = (si + 1) % SCRIPT.length; const [sec, key, a] = SCRIPT[si]; sLeft = sec
+  for (const k in keys) keys[k] = false
+  if (key) keys[key] = true
+  if (a) act(a)
+}
+
+function sprite(name, x, footY, h, flip, sx = 1, sy = 1, rot = 0, flash = 0) {
+  const im = img[name]; if (!im.naturalWidth) return
+  const k = h / SPR[name][0], w = im.naturalWidth * k, hh = im.naturalHeight * k, ax = SPR[name][1]
+  g.save(); g.translate(x, footY); g.rotate(rot); g.scale(flip * sx, sy)
+  g.drawImage(im, -w * ax, -hh, w, hh)
+  if (flash > 0) { // white flash: the sprite's own shape filled white
+    white.width = im.naturalWidth; white.height = im.naturalHeight; wg.drawImage(im, 0, 0); wg.globalCompositeOperation = 'source-in'; wg.fillStyle = '#fff'; wg.fillRect(0, 0, white.width, white.height)
+    g.globalAlpha = Math.min(1, flash); g.drawImage(white, -w * ax, -hh, w, hh)
+  }
+  g.restore()
+}
+const floorY = (z) => FLOOR_TOP + (FLOOR_BOT - FLOOR_TOP) * z
+function shadow(x, y, r, a) { g.fillStyle = `rgba(0,0,0,${a})`; g.beginPath(); g.ellipse(x, y, r, r * 0.2, 0, 0, 7); g.fill() }
+function drawDummy() {
+  const y = floorY(0.55); shadow(dummy.x, y, 46, 0.3)
+  g.save(); g.translate(dummy.x, y); g.rotate(dummy.wob * Math.cos(clock * 30))
+  g.fillStyle = dummy.flash > 0 ? '#fff' : '#8a6a48'; g.fillRect(-11, -270, 22, 270); g.fillRect(-64, -205, 128, 18)
+  g.fillStyle = dummy.flash > 0 ? '#fff' : '#c9b48a'; g.beginPath(); g.arc(0, -290, 36, 0, 7); g.fill(); g.restore()
+}
+function drawHero() {
+  const fy = floorY(P.z); let name = P.view, sx = 1, sy = 1, rot = 0, lift = P.y, flash = 0
+  if (P.st === 'idle') { const b = Math.sin(P.t * 2.6) * 0.012; sy = 1 + b; sx = 1 - b * 0.6; if (fx.land > 0) { const q = fx.land / 0.14; sy *= 1 - 0.16 * q; sx *= 1 + 0.12 * q } }
+  else if (P.st === 'move') { const ph = P.t * 11; lift = Math.abs(Math.sin(ph)) * 13; const c = Math.abs(Math.cos(ph)); sy = 1 - 0.03 * c * c * c; if (P.view === 'side') rot = P.face * 0.06; else sx = 1 + 0.03 * Math.sin(ph) }
+  else if (P.st === 'slash') { if (P.t < 0.09) { name = 'windup'; rot = -P.face * 0.05 } else { name = 'lunge'; const k = Math.max(0, 1 - (P.t - 0.09) / 0.16); rot = P.face * (0.03 + 0.09 * k); sx = 1 + 0.07 * k; sy = 1 - 0.04 * k } }
+  else if (P.st === 'jump') { if (P.t < 0.07) { sy = 0.84; sx = 1.1 } else { name = 'jump'; const up = P.t < 0.38; sy = up ? 1.06 : 1; sx = up ? 0.96 : 1 } }
+  else if (P.st === 'hurt') { name = 'knee'; rot = -P.face * 0.12 * Math.max(0, 1 - P.t / 0.3); flash = fx.flash / 0.1; if (P.t > 0.3 && Math.floor(P.t * 24) % 2) g.globalAlpha = 0.45 }
+  shadow(P.x, fy, 58 * (1 - P.y / 500), 0.34 * (1 - P.y / 400))
+  if (P.st === 'move' && P.view === 'side') walk8(P.x, fy, BODY, P.face, P.t) // the frames carry the motion: no hop, no lean
+  else sprite(name, P.x, fy - lift, BODY, P.face, sx, sy, rot, flash)
+  g.globalAlpha = 1
+  if (fx.arc > 0) { // blade trail: a bright arc that thins out
+    const q = fx.arc / 0.2, cx = P.x + P.face * 70, cy = fy - BODY * 0.46
+    g.save(); g.translate(cx, cy); g.scale(P.face, 1)
+    // crescent: outer arc out, a flatter inner arc back, so the trail is fat in the middle and sharp at both ends
+    const R = BODY * 0.5, a0 = -1.7 + (1 - q) * 1.1, a1 = 0.85, grad = g.createLinearGradient(0, -R, R, R * 0.6)
+    grad.addColorStop(0, `rgba(120,200,255,0)`); grad.addColorStop(0.55, `rgba(170,225,255,${0.75 * q})`); grad.addColorStop(1, `rgba(245,252,255,${q})`)
+    g.fillStyle = grad; g.beginPath(); g.ellipse(0, 0, R, R * 0.8, 0, a0, a1); g.ellipse(-R * 0.16, 0, R * 0.92, R * 0.74, 0, a1, a0, true); g.closePath(); g.fill()
+    g.restore()
+  }
+  for (const d of fx.dust) { g.fillStyle = `rgba(210,215,230,${0.5 * (1 - d.t / 0.35)})`; g.beginPath(); g.arc(d.x, floorY(d.z) - 6 - d.t * 30, 8 + d.t * 40, 0, 7); g.fill() }
+}
+function strip(title, names, x, y, fps) {
+  const w = 400, h = 300, cur = Math.floor(clock * fps) % 4
+  g.fillStyle = '#232a3a'; g.fillRect(x, y, w, h); g.fillStyle = '#2e3750'; g.fillRect(x, y + 196, w, 4)
+  g.fillStyle = '#e8ecf5'; g.font = '600 20px sans-serif'; g.textAlign = 'left'; g.fillText(title, x + 14, y + 28)
+  shadow(x + 84, y + 196, 34, 0.3); sprite(names[cur], x + 84, y + 196, 165, 1)
+  names.forEach((n, i) => { // the four frames in a row on one ground line: read the feet left to right
+    const tx = x + 190 + i * 54; g.globalAlpha = i === cur ? 1 : 0.55; sprite(n, tx, y + 196, 120, 1); g.globalAlpha = 1
+    g.fillStyle = i === cur ? '#ffd166' : '#55607c'; g.fillRect(tx - 18, y + 204, 36, 4)
+  })
+  // the same frames carried across the floor at walking speed
+  const span = w - 80, px = x + 40 + (clock * 90) % span; g.save(); g.beginPath(); g.rect(x, y + 212, w, 88); g.clip()
+  g.fillStyle = '#2e3750'; g.fillRect(x, y + 292, w, 3); sprite(names[cur], px, y + 292, 74, 1); g.restore()
+}
+function draw() {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#11141c'; g.fillRect(0, 0, W, H)
+  const sh = fx.shake > 0.4 ? fx.shake : 0, ox = Math.sin(clock * 90) * sh, oy = Math.cos(clock * 70) * sh * 0.6
+  g.save(); g.beginPath(); g.rect(0, 0, STAGE_W, H); g.clip(); g.translate(ox, oy)
+  const sky = g.createLinearGradient(0, 0, 0, FLOOR_TOP); sky.addColorStop(0, '#27304a'); sky.addColorStop(1, '#3d4a6b'); g.fillStyle = sky; g.fillRect(-20, -20, STAGE_W + 40, FLOOR_TOP + 20)
+  g.fillStyle = '#4a4f5e'; g.fillRect(-20, FLOOR_TOP - 60, STAGE_W + 40, H); g.fillStyle = '#5a6072'; g.fillRect(-20, FLOOR_TOP - 60, STAGE_W + 40, 6)
+  g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 2; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(-20, FLOOR_TOP - 20 + i * i * 6); g.lineTo(STAGE_W + 20, FLOOR_TOP - 20 + i * i * 6); g.stroke() }
+  if (P.z < 0.55) { drawHero(); drawDummy() } else { drawDummy(); drawHero() }
+  g.restore()
+  g.fillStyle = 'rgba(10,12,18,0.7)'; g.fillRect(24, 22, 110, 44); g.fillStyle = '#ffd166'; g.font = '700 24px sans-serif'; g.textAlign = 'center'; g.fillText(LABEL[P.st], 79, 53)
+  if (!document.body.classList.contains('touch')) { g.fillStyle = 'rgba(10,12,18,0.7)'; g.fillRect(24, H - 58, 470, 38); g.fillStyle = '#e8ecf5'; g.font = '18px sans-serif'; g.textAlign = 'left'
+  g.fillText('이동 ← → ↑ ↓     베기 Z     점프 X     맞기 C', 40, H - 33) }
+  strip('걷기 4컷', ['walk1', 'walk2', 'walk3', 'walk4'], 864, 30, 7); strip('달리기 4컷', ['run1', 'run2', 'run3', 'run4'], 864, 390, 9)
+}
+addEventListener('keydown', (e) => { keys[e.key] = true; const k = e.key.toLowerCase(); if (k === 'z') act('slash'); if (k === 'x') act('jump'); if (k === 'c') act('hurt'); if (e.key.startsWith('Arrow')) e.preventDefault() })
+addEventListener('keyup', (e) => { keys[e.key] = false })
+// touch: drag anywhere outside the buttons = stick, buttons = actions; WASD and Space also work on a keyboard
+const stickEl = document.getElementById('stick'); let stickId = null, sx0 = 0, sy0 = 0
+const setDir = (dx, dy) => { keys.ArrowRight = dx > 0.35; keys.ArrowLeft = dx < -0.35; keys.ArrowDown = dy > 0.35; keys.ArrowUp = dy < -0.35 }
+addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; document.body.classList.add('touch'); const b = e.target.closest && e.target.closest('#pad button'); if (b) { act(b.dataset.a); e.preventDefault(); return } if (stickId !== null) return; stickId = e.pointerId; sx0 = e.clientX; sy0 = e.clientY; stickEl.style.left = sx0 + 'px'; stickEl.style.top = sy0 + 'px'; stickEl.style.display = 'block' })
+addEventListener('pointermove', (e) => { if (e.pointerId !== stickId) return; const r = 40, dx = (e.clientX - sx0) / r, dy = (e.clientY - sy0) / r, m = Math.max(1, Math.hypot(dx, dy)); setDir(dx, dy); stickEl.firstElementChild.style.transform = 'translate(' + (dx / m * 30) + 'px,' + (dy / m * 30) + 'px)' })
+const stickEnd = (e) => { if (e.pointerId !== stickId) return; stickId = null; setDir(0, 0); stickEl.style.display = 'none'; stickEl.firstElementChild.style.transform = '' }
+addEventListener('pointerup', stickEnd); addEventListener('pointercancel', stickEnd)
+if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch')
+const WASD = { w: 'ArrowUp', a: 'ArrowLeft', s: 'ArrowDown', d: 'ArrowRight' }
+addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (WASD[k]) keys[WASD[k]] = true; if (e.key === ' ') { act('jump'); e.preventDefault() } })
+addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (WASD[k]) keys[WASD[k]] = false })
+// first-input probe for play_check: player position, changes only by input
+window.__playType = 'keys'
+window.__play = () => (AUTO ? null : [Math.round(P.x), Math.round((P.z || 0) * 100), Math.round(P.y || 0)])
+let last = performance.now()
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!SHOT) step(dt); draw(); requestAnimationFrame(frame) }
+requestAnimationFrame(frame)
+// test hooks: advance the clock in fixed 1/60 steps, hold keys, start actions
+window.__a2d = { P, fx, keys, act, ready: () => loaded === Object.keys(SPR).length && W8.n === 4, run: (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) step(1 / 60); draw(); return P.st }, hold: (k) => { for (const n in keys) keys[n] = false; if (k) keys[k] = true } }
+</script>
+</body>
+</html>
