@@ -114,6 +114,8 @@ export const audio = {
       case 'gEat': V({ f: 196, f2: 185, w: 'sawtooth', ft: 'lowpass', ff: 700, len: 0.7, atk: 0.1, hold: 0.6, vol: 0.12, vib: 6 }); V({ f: 147, f2: 139, w: 'sawtooth', ft: 'lowpass', ff: 600, len: 1.2, atk: 0.1, hold: 0.6, vol: 0.13, vib: 5, at: 0.75 }); V({ n: 1, ft: 'bandpass', ff: 1000, q: 2, len: 1.6, atk: 0.4, vol: 0.06 }); break
       case 'breath': V({ n: 1, ft: 'bandpass', ff: 700, ff2: 1100, q: 1.5, len: 0.7, atk: 0.3, vol: 0.07 }); V({ n: 1, ft: 'bandpass', ff: 900, ff2: 500, q: 1.5, len: 0.8, atk: 0.25, vol: 0.06, at: 0.85 }); break
       case 'hush': V({ n: 1, ft: 'bandpass', ff: 900, ff2: 2200, q: 2, len: 0.22, atk: 0.12, vol: 0.08 }); break
+      case 'meow': V({ w: 'sawtooth', f: R(430, 480), f2: R(640, 700), ft: 'bandpass', ff: 1300, ff2: 900, q: 3, len: 0.62, atk: 0.06, hold: 0.45, vol: 0.1, vib: 5, vibD: 12 }); V({ w: 'triangle', f: R(860, 960), f2: 600, len: 0.5, atk: 0.08, vol: 0.03, at: 0.1 }); break
+      case 'hiss': V({ n: 1, ft: 'highpass', ff: 2600, len: 0.85, atk: 0.04, hold: 0.55, vol: 0.15 }); V({ n: 1, ft: 'bandpass', ff: 5200, q: 2, len: 0.8, atk: 0.04, vol: 0.08 }); V({ w: 'sawtooth', f: 180, f2: 150, ft: 'bandpass', ff: 700, q: 5, len: 0.5, atk: 0.1, vol: 0.03, vib: 18, vibD: 20, at: 0.25 }); break
       case 'click': V({ f: 520, f2: 380, len: 0.06, vol: 0.12 }); break
       case 'page': V({ n: 1, ft: 'bandpass', ff: 2200, ff2: 700, len: 0.16, vol: 0.12 }); break
       case 'step': V({ f: R(80, 100), f2: 48, len: 0.09, vol: 0.2 }); V({ n: 1, ft: 'lowpass', ff: 500, len: 0.05, vol: 0.08 }); break

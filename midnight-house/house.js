@@ -2,7 +2,7 @@
 // The second floor stands east of the first one in plan (never above it), 3 m up: walls and sight stay 2D, floorY gives the height. The attic, the boiler room and the yard are places apart, reached by kind climb only.
 // x = east, z = south, 1 unit = 1 m. Every area is a rectangle with its own inner wall shell; doorways are cut where two shells meet.
 // Things to search are in THINGS: kind empty | item | note | trap (death id) | fuse | stairs. Doors are things too (kind door).
-import { THREE, kit, surfaceTex, doorTex, softTex } from './models.js'
+import { THREE, kit, R, surfaceTex, doorTex, softTex } from './models.js'
 import { ROOMS, addSign } from './rooms.js'
 import { DEATHS } from './deaths.js'
 const PI = Math.PI, Y2 = 3, HH = 2.7, DH = 2.1, T = 0.1, PAPER = 0xc9bd98
@@ -38,6 +38,10 @@ const paper = (a, x, y, z, rz = 0.06) => { a.B(0.26, 0.34, 0.008, PAPER, x, y, z
 const shutDoor = (a, c) => { a.B(0.93, 2.08, 0.05, c, 0, 1.04, 0); for (const y of [0.55, 1.5]) a.B(0.62, 0.7, 0.012, 0x241a12, 0, y, 0.024); for (const s of [-1, 1]) a.B(0.06, 2.14, 0.08, 0x241a12, s * 0.5, 1.07, 0); a.B(1.06, 0.06, 0.08, 0x241a12, 0, 2.13, 0); a.B(0.05, 0.14, 0.03, 'metal', 0.36, 1.0, 0.04) }
 // places to hide (kind hide): hide = which gap you look through (v = between two doors, h = under a blanket, c = past a curtain), eye = how high your eyes are in there
 const closet = (a) => { a.B(1.0, 2.0, 0.5, 0x2a1e14, 0, 1.0, -0.02); a.B(1.06, 0.06, 0.58, 0x33261a, 0, 2.0, 0); for (const s of [-1, 1]) { a.B(0.47, 1.8, 0.03, 0x40301f, s * 0.245, 1.02, 0.25, [0, s * -0.05, 0]); a.B(0.33, 0.7, 0.012, 0x35271a, s * 0.245, 1.45, 0.268); a.B(0.33, 0.7, 0.012, 0x35271a, s * 0.245, 0.6, 0.268); a.B(0.02, 0.1, 0.03, 0x7d6a34, s * 0.06, 1.05, 0.275) } a.B(0.018, 1.8, 0.02, '#000000', 0, 1.02, 0.262); a.B(1.0, 0.08, 0.5, 0x1c140d, 0, 0.04, 0) }
+// a padlock with a three-wheel number dial: the exits of a floor need a key and a number as well (12-11 사용자 "플레이타임이 너무 적은데")
+const padlock = (a, x, y, z, ry = 0) => { const p = a.G(x, y, z, [0, ry, 0]); p.B(0.1, 0.09, 0.045, 0x3a3c38, 0, 0, 0); p.T(0.032, 0.009, 'metal', 0, 0.062, 0); for (let i = 0; i < 3; i++) p.C(0.016, 0.016, 0.022, i === 1 ? 0x9a9070 : 0x7a7258, -0.03 + i * 0.03, -0.012, 0.028, [0, 0, PI / 2], 6); p.B(0.1, 0.004, 0.012, '#000000', 0, 0.006, 0.04); return p }
+// a torn bit of the ledger's first page lying on the floor (the ten hidden scraps)
+const scrap = (a) => { a.B(0.17, 0.004, 0.12, PAPER, 0, 0.004, 0, [0, 0.4, 0]); a.B(0.08, 0.004, 0.07, 0xb8ac88, 0.11, 0.005, 0.06, [0, -0.5, 0]); for (let i = 0; i < 3; i++) a.B(0.12 - i * 0.02, 0.002, 0.008, 0x2a2218, -0.01, 0.007, -0.03 + i * 0.025, [0, 0.4, 0]); a.B(0.03, 0.002, 0.03, 0x5a1a14, -0.05, 0.007, 0.04) }
 const JAR = 0x54382c
 const jar = (a, x, y, z, r, h) => { a.C(r * 0.62, r * 0.55, h * 0.22, JAR, x, y + h * 0.11, z, null, 8); a.C(r, r * 0.62, h * 0.4, JAR, x, y + h * 0.42, z, null, 8); a.C(r * 0.6, r, h * 0.3, JAR, x, y + h * 0.77, z, null, 8); a.C(r * 0.7, r * 0.72, h * 0.06, 0x1c1410, x, y + h * 0.95, z, null, 8); a.C(r * 0.12, r * 0.5, h * 0.08, 0x1c1410, x, y + h * 1.02, z, null, 8); a.B(r * 0.14, h * 0.26, 0.012, 0x93a6c0, x + r * 0.33, y + h * 0.6, z + r * 0.9, [0, 0.35, 0]) }
 // local space of a thing: origin on the floor (or at y for wall things), front = +z. w h d = size of the box you aim at and bump into.
@@ -63,7 +67,7 @@ const THINGS = [
     build(a) { a.C(0.006, 0.006, 0.55, 0x151515, 0, 2.42, 0, null, 4); a.C(0.06, 0.26, 0.16, 0x30332b, 0, 2.1, 0, null, 6); a.S(0.05, '#d8b878', 0, 2.03, 0); a.C(0.004, 0.004, 0.42, 0x8a8468, 0.12, 1.84, 0, null, 4); a.B(0.025, 0.05, 0.025, 0x8a8468, 0.12, 1.62, 0) } },
   { id: 'phone', area: 'corr', kind: 'empty', msg: 'phoneMsg', x: -4.2, y: 1.3, z: 1.82, ry: PI, w: 0.5, h: 0.5, d: 0.16, solid: false,
     build(a) { a.B(0.3, 0.42, 0.14, 0x363b32, 0, 0, 0); a.B(0.07, 0.3, 0.07, 0x121216, -0.2, 0.02, 0.03); a.C(0.08, 0.08, 0.02, 0x8a8672, 0.02, 0.05, 0.08, [PI / 2, 0, 0], 8); a.B(0.012, 0.3, 0.012, 0x121216, -0.2, -0.28, 0.03, [0, 0, 0.2]) } },
-  { id: 'pot', area: 'corr', kind: 'empty', x: 5.55, z: 0.42, w: 0.4, h: 1.0, d: 0.4, build(a) { a.C(0.19, 0.13, 0.32, 0x4a2e22, 0, 0.16, 0, null, 6); for (const [rx, rz, h] of [[0.2, 0.15, 0.7], [-0.25, -0.1, 0.55], [0.05, -0.3, 0.62]]) a.B(0.016, h, 0.016, 0x2a2a16, rz * 0.3, 0.3 + h / 2, rx * 0.3, [rx, 0, rz]) } },
+  { id: 'pot', area: 'corr', kind: 'item', item: 'stairKey', spot: 'stairKey', x: 5.55, z: 0.42, w: 0.4, h: 1.0, d: 0.4, build(a) { a.C(0.19, 0.13, 0.32, 0x4a2e22, 0, 0.16, 0, null, 6); for (const [rx, rz, h] of [[0.2, 0.15, 0.7], [-0.25, -0.1, 0.55], [0.05, -0.3, 0.62]]) a.B(0.016, h, 0.016, 0x2a2a16, rz * 0.3, 0.3 + h / 2, rx * 0.3, [rx, 0, rz]) } },
   { id: 'fusebox', area: 'corr', kind: 'fuse', x: 4.7, y: 1.5, z: 0.16, w: 0.44, h: 0.52, d: 0.12, solid: false,
     build(a, o) { a.B(0.36, 0.46, 0.1, 0x45473f, 0, 0, 0); a.B(0.3, 0.4, 0.02, 0x54564c, 0, 0, 0.055); a.B(0.05, 0.11, 0.02, '#000000', 0.05, 0.02, 0.066); for (let i = 0; i < 3; i++) a.B(0.03, 0.06, 0.025, 0x1c1c1c, -0.1, 0.1 - i * 0.1, 0.066); o.lamp = a.B(0.04, 0.09, 0.03, '#c89a3a', 0.05, 0.02, 0.07); o.lamp.visible = false; a.C(0.012, 0.012, 1.2, 0x2a2a2a, 0.1, 0.83, 0, null, 4) } },
   { id: 'stairs', area: 'corr', kind: 'stairs', death: 9, x: 7.0, z: 1, w: 0.7, h: 1.5, d: 2.2, sign: { x: 0.02, z: 0, ry: -PI / 2 }, block: [7.0, 0, 7.25, 2],
@@ -87,13 +91,13 @@ const THINGS = [
     build(a) { a.B(0.9, 1.9, 0.8, 0x80847a, 0, 0.95, 0); a.B(0.9, 0.025, 0.02, '#000000', 0, 1.25, 0.4); for (const y of [1.45, 0.95]) a.B(0.035, 0.3, 0.05, 'metal', -0.36, y, 0.42) } },
   { id: 'cooker', area: 'kitchen', kind: 'trap', death: 5, x: -2.6, z: 3.9, ry: PI / 2, w: 0.9, h: 1.15, d: 0.6,
     build(a) { a.B(0.9, 0.75, 0.6, 0x40322a, 0, 0.375, 0); a.B(0.94, 0.04, 0.64, 0x5a5c56, 0, 0.77, 0); a.C(0.2, 0.22, 0.26, 0x22242a, 0, 0.92, 0, null, 7); a.C(0.16, 0.2, 0.07, 0x55585a, 0, 1.08, 0, null, 7); a.B(0.05, 0.04, 0.05, 0x15151a, 0, 1.13, 0); a.S(0.02, '#8a1a0c', 0, 0.9, 0.21) } },
-  { id: 'cupboard', area: 'kitchen', kind: 'empty', x: 0, z: 6.15, ry: PI, w: 1.2, h: 1.9, d: 0.5,
+  { id: 'cupboard', area: 'kitchen', kind: 'empty', spot: 'stairKey', x: 0, z: 6.15, ry: PI, w: 1.2, h: 1.9, d: 0.5,
     build(a) { a.B(1.2, 1.9, 0.5, 0x3a2c1e, 0, 0.95, 0); for (const s of [-1, 1]) { a.B(0.54, 0.78, 0.02, 0x161c1e, s * 0.29, 1.42, 0.25); a.B(0.54, 0.8, 0.03, 0x48382a, s * 0.29, 0.46, 0.25, [0, s * 0.05, 0]) } a.B(1.2, 0.05, 0.54, 0x2a1d12, 0, 0.9, 0.02) } },
-  { id: 'sink', area: 'kitchen', kind: 'empty', x: 2.6, z: 4.6, ry: -PI / 2, w: 1.6, h: 0.9, d: 0.6,
+  { id: 'sink', area: 'kitchen', kind: 'item', item: 'code1', spot: 'code1', x: 2.6, z: 4.6, ry: -PI / 2, w: 1.6, h: 0.9, d: 0.6,
     build(a) { a.B(1.6, 0.85, 0.6, 0x55574f, 0, 0.425, 0); a.B(0.6, 0.02, 0.4, '#070909', 0.3, 0.86, 0); a.B(0.03, 0.26, 0.03, 'metal', 0.3, 0.98, -0.24); a.B(0.03, 0.03, 0.16, 'metal', 0.3, 1.1, -0.17); a.C(0.1, 0.07, 0.05, 0x8a8672, -0.4, 0.88, 0.05, null, 6); a.C(0.1, 0.07, 0.05, 0x8a8672, -0.42, 0.92, 0.04, [0.2, 0, 0], 6) } },
   { id: 'table', area: 'kitchen', kind: 'note', note: 2, x: 0.3, z: 4.2, w: 1.2, h: 0.8, d: 0.8,
     build(a) { a.B(1.2, 0.05, 0.8, 0x46351f, 0, 0.74, 0); legs(a, 1.2, 0.72, 0.8, 0x33261a); a.B(0.22, 0.006, 0.3, PAPER, 0.15, 0.77, 0.05, [0, 0.4, 0]); a.C(0.1, 0.06, 0.07, 0x8a8672, -0.3, 0.8, 0.1, null, 6); a.B(0.02, 0.01, 0.18, 'metal', -0.12, 0.775, 0.16, [0, 0.5, 0]) } },
-  { id: 'rice', area: 'kitchen', kind: 'empty', x: 2.6, z: 6.1, w: 0.42, h: 0.66, d: 0.42, build(a, o) { a.B(0.4, 0.6, 0.4, 0x625a44, 0, 0.3, 0); o.move = a.B(0.43, 0.04, 0.43, 0x464032, 0, 0.62, 0); o.by = [0.12, 0, 0.1] } },
+  { id: 'rice', area: 'kitchen', kind: 'empty', spot: 'stairKey', x: 2.6, z: 6.1, w: 0.42, h: 0.66, d: 0.42, build(a, o) { a.B(0.4, 0.6, 0.4, 0x625a44, 0, 0.3, 0); o.move = a.B(0.43, 0.04, 0.43, 0x464032, 0, 0.62, 0); o.by = [0.12, 0, 0.1] } },
   // ---- 욕실
   { id: 'toilet', area: 'bath', kind: 'trap', death: 7, x: 2.9, z: -3.1, w: 0.5, h: 0.95, d: 0.75,
     build(a) { a.C(0.2, 0.14, 0.4, 0xa09e90, 0, 0.2, 0.08, null, 6); a.B(0.4, 0.04, 0.46, 0x94927f, 0, 0.42, 0.08); a.B(0.46, 0.5, 0.2, 0xa09e90, 0, 0.66, -0.26); a.B(0.5, 0.04, 0.24, 0x94927f, 0, 0.93, -0.26) } },
@@ -111,13 +115,14 @@ const THINGS = [
   { id: 'closet2', n: 'o_closet', area: 'f2corr', kind: 'hide', hide: 'v', eye: 1.42, x: 14.3, z: 1.64, ry: PI, w: 1.0, h: 2.0, d: 0.56, build: closet },
   { id: 'door201', area: 'f2corr', kind: 'empty', msg: 'roomMsg', again: 1, x: 16.6, z: 0.14, w: 0.95, h: 2.1, d: 0.12, solid: false, build(a) { shutDoor(a, 0x3a2e22) ; a.B(0.2, 0.1, 0.012, PAPER, 0, 1.62, 0.04); for (let i = 0; i < 3; i++) a.B(0.03, 0.06, 0.004, 0x1c1c1c, -0.06 + i * 0.06, 1.62, 0.048) } },
   { id: 'door202', area: 'f2corr', kind: 'empty', msg: 'roomMsg', again: 1, x: 18.1, z: 0.14, w: 0.95, h: 2.1, d: 0.12, solid: false, build(a) { shutDoor(a, 0x33302a); a.B(0.2, 0.1, 0.012, PAPER, 0, 1.62, 0.04, [0, 0, -0.2]); for (let i = 0; i < 4; i++) a.B(0.5 - i * 0.08, 0.05, 0.03, 0x4a3a26, 0.05 * i - 0.1, 0.5 + i * 0.36, 0.05, [0, 0, 0.5 - i * 0.3]) } },
-  { id: 'photo', area: 'f2corr', kind: 'empty', msg: 'photoMsg', x: 15.2, y: 1.55, z: 0.13, w: 0.8, h: 0.6, d: 0.1, solid: false,
+  { id: 'photo', area: 'f2corr', kind: 'empty', spot: 'atticKey', msg: 'photoMsg', x: 15.2, y: 1.55, z: 0.13, w: 0.8, h: 0.6, d: 0.1, solid: false,
     build(a) { a.B(0.74, 0.54, 0.03, 0x2a1e14, 0, 0, 0); a.B(0.64, 0.44, 0.01, 0x6a6452, 0, 0, 0.018); for (let i = 0; i < 6; i++) { a.B(0.07, 0.16, 0.006, 0x2c2a26, -0.25 + i * 0.1, -0.08, 0.025); a.B(0.05, 0.05, 0.006, 0x8a8068, -0.25 + i * 0.1, 0.04, 0.025); a.B(0.07, 0.012, 0.004, 0x1a0606, -0.25 + i * 0.1, 0.04, 0.03, [0, 0, 0.5 - i * 0.2]) } } },
-  { id: 'stand', area: 'f2corr', kind: 'empty', x: 17.4, z: 1.66, ry: PI, w: 0.5, h: 1.1, d: 0.4,
+  { id: 'stand', area: 'f2corr', kind: 'item', item: 'atticKey', spot: 'atticKey', x: 17.4, z: 1.66, ry: PI, w: 0.5, h: 1.1, d: 0.4,
     build(a) { a.B(0.5, 0.04, 0.4, 0x46351f, 0, 0.7, 0); legs(a, 0.5, 0.68, 0.4, 0x33261a); a.B(0.44, 0.1, 0.34, 0x3a2b1c, 0, 0.62, 0); a.C(0.05, 0.08, 0.22, 0x5a6a62, 0, 0.83, 0, null, 6); for (const [r, h] of [[0.2, 0.3], [-0.25, 0.26], [0.05, 0.34]]) { a.C(0.006, 0.006, h, 0x3a3a22, r * 0.2, 0.94 + h / 2, 0, [0, 0, -r], 4); a.S(0.03, 0x4a2a1a, r * 0.2 - r * h * 0.5, 0.94 + h, 0) } } },
-  { id: 'ladder', area: 'f2corr', kind: 'climb', need: 'hook', to: 'attic', at: [34.2, 0, PI / 2], x: 18.3, z: 1, ry: -PI / 2, w: 0.9, h: 2.7, d: 0.9, solid: false,
+  { id: 'ladder', area: 'f2corr', kind: 'climb', need: ['hook', 'atticKey', 'code2'], to: 'attic', at: [34.2, 0, PI / 2], x: 18.3, z: 1, ry: -PI / 2, w: 0.9, h: 2.7, d: 0.9, solid: false,
     build(a, o) { a.B(1.0, 0.05, 1.0, 0x2a1e14, 0, 2.67, 0); a.B(0.84, 0.02, 0.84, 0x40301f, 0, 2.64, 0); a.B(0.03, 0.06, 0.03, 'metal', 0, 2.6, 0.3); a.T(0.035, 0.008, 'metal', 0, 2.55, 0.3)
-      const dn = a.G(0, 0, 0), l = dn.G(0, 0, 0.5, [-0.2, 0, 0]); for (const s of [-1, 1]) l.B(0.05, 2.9, 0.07, 0x4a3a26, s * 0.24, 1.42, 0); for (let i = 0; i < 9; i++) l.B(0.46, 0.035, 0.05, 0x5a4830, 0, 0.25 + i * 0.3, 0); dn.B(0.8, 0.03, 0.8, '#000000', 0, 2.625, 0); o.down = dn.g } },
+      const dn = a.G(0, 0, 0), l = dn.G(0, 0, 0.5, [-0.2, 0, 0]); for (const s of [-1, 1]) l.B(0.05, 2.9, 0.07, 0x4a3a26, s * 0.24, 1.42, 0); for (let i = 0; i < 9; i++) l.B(0.46, 0.035, 0.05, 0x5a4830, 0, 0.25 + i * 0.3, 0); dn.B(0.8, 0.03, 0.8, '#000000', 0, 2.625, 0); o.down = dn.g
+      const lk = a.G(0, 0, 0); lk.B(0.04, 0.1, 0.16, 'metal', 0.3, 2.6, 0.22); padlock(lk, 0.3, 2.5, 0.3); o.take = lk.g } },
   // ---- 세탁실
   { id: 'washer', area: 'laundry', kind: 'trap', death: 11, x: 12.45, z: -3.55, w: 0.7, h: 0.95, d: 0.65,
     build(a) { a.B(0.7, 0.86, 0.65, 0x85877c, 0, 0.43, 0); a.B(0.7, 0.1, 0.2, 0x6c6e64, 0, 0.9, -0.22); a.C(0.23, 0.23, 0.03, 0x55585a, 0, 0.45, 0.325, [PI / 2, 0, 0], 12); a.C(0.18, 0.18, 0.035, '#06090a', 0, 0.45, 0.33, [PI / 2, 0, 0], 12); for (let i = 0; i < 3; i++) a.C(0.025, 0.025, 0.03, 0x2a2c2a, -0.22 + i * 0.1, 0.9, -0.11, [PI / 2, 0, 0], 6); a.B(0.5, 0.012, 0.3, 0x4a3a2a, 0.05, 0.866, 0.1, [0, 0.2, 0]); a.B(0.06, 0.5, 0.004, 0x3a2c22, 0.3, 0.3, 0.327, [0, 0, 0.08]) } },
@@ -146,7 +151,7 @@ const THINGS = [
     build(a) { a.B(1.9, 0.1, 0.9, 0x7a735e, 0, 0.05, 0); a.B(1.3, 0.1, 0.92, 0x6a2a34, 0.28, 0.15, 0, [0, 0, 0.02]); a.B(0.5, 0.16, 0.5, 0x6a2a34, 0.2, 0.24, 0.05, [0, 0.3, 0]); a.B(0.4, 0.1, 0.3, 0x8a8370, -0.7, 0.15, 0); for (let i = 0; i < 5; i++) a.B(0.02, 0.012, 0.92, 0x8a6a34, -0.3 + i * 0.3, 0.205, 0) } },
   { id: 'screen', area: 'granny', kind: 'hide', hide: 'c', eye: 1.3, x: 14.35, z: 6.1, ry: PI, w: 1.5, h: 1.7, d: 0.5,
     build(a) { for (let i = 0; i < 4; i++) { const s = i % 2 ? 1 : -1; a.B(0.4, 1.7, 0.03, 0x2a1c14, -0.57 + i * 0.38, 0.85, 0.08 * s, [0, s * 0.35, 0]); a.B(0.32, 1.1, 0.012, 0x5a5440, -0.57 + i * 0.38, 0.95, 0.08 * s + 0.02, [0, s * 0.35, 0]); a.C(0.004, 0.004, 0.8, 0x2a2a22, -0.57 + i * 0.38, 0.95, 0.08 * s + 0.035, [0, 0, 0.2 * s], 4); a.S(0.03, 0x4a1c1c, -0.5 + i * 0.36, 1.3, 0.08 * s + 0.03) } } },
-  { id: 'portrait', area: 'granny', kind: 'empty', msg: 'portraitMsg', x: 13.63, y: 1.7, z: 5.0, ry: PI / 2, w: 0.6, h: 0.75, d: 0.1, solid: false,
+  { id: 'portrait', area: 'granny', kind: 'empty', spot: 'atticKey', msg: 'portraitMsg', x: 13.63, y: 1.7, z: 5.0, ry: PI / 2, w: 0.6, h: 0.75, d: 0.1, solid: false,
     build(a) { a.B(0.5, 0.64, 0.03, 0x1c120c, 0, 0, 0); a.B(0.4, 0.54, 0.01, 0x5a5648, 0, 0, 0.018); a.B(0.22, 0.24, 0.006, 0x2a2824, 0, -0.14, 0.025); a.S(0.075, 0x8a8068, 0, 0.06, 0.02); a.B(0.16, 0.05, 0.02, 0x6a6a62, 0, 0.13, 0.03); for (const s of [-1, 1]) a.B(0.3, 0.03, 0.01, 0x0c0c0c, s * 0.14, 0.26, 0.03, [0, 0, s * -0.7]) } },
   // ---- 다락 (떨어진 곳, 사다리로만)
   { id: 'hatch', area: 'attic', kind: 'climb', to: 'f2corr', at: [17.2, 1, PI / 2], x: 35.1, z: 0, ry: -PI / 2, w: 0.9, h: 0.7, d: 0.9, solid: false,
@@ -191,21 +196,38 @@ const THINGS = [
   { id: 'backdoor', area: 'yard', kind: 'empty', msg: 'backMsg', again: 1, x: 66, z: 30.06, w: 1.0, h: 2.1, d: 0.12, solid: false,
     build(a, o) { shutDoor(a, 0x33291f); a.B(1.5, 0.12, 0.5, 0x33312d, 0, 0.06, 0.3); a.B(1.8, 0.06, 0.8, 0x1c1e20, 0, 2.32, 0.34, [0.2, 0, 0])
       const s = a.G(0, 0, 0), K = '#020203'; s.B(0.93, 2.08, 0.012, '#8a6230', 0, 1.04, 0.06); s.B(0.9, 0.012, 1.6, '#3a2a14', 0, 0.125, 1.0); s.C(0.15, 0.24, 1.3, K, 0, 0.65, 0.1); s.S(0.15, K, 0.03, 1.42, 0.18, [0.9, 1.15, 0.9]); s.B(0.3, 0.3, 0.2, K, 0, 1.2, 0.12, [0.4, 0, 0]); for (const m of [-1, 1]) s.C(0.035, 0.025, 1.0, K, m * 0.22, 0.8, 0.14, [0, 0, m * 0.06], 5); o.sil = s.g; s.g.visible = false } },
-  { id: 'jars', area: 'yard', kind: 'empty', x: 70.95, z: 33.4, ry: -PI / 2, w: 3.2, h: 1.1, d: 1.6,
+  { id: 'jars', area: 'yard', kind: 'item', item: 'lockKey', spot: 'lockKey', x: 70.95, z: 33.4, ry: -PI / 2, w: 3.2, h: 1.1, d: 1.6,
     build(a) { a.B(3.2, 0.22, 1.6, 0x4c4a44, 0, 0.11, 0); for (const [x, z, r, h] of [[-1.2, -0.4, 0.3, 0.75], [-0.5, -0.45, 0.24, 0.6], [0.15, -0.4, 0.32, 0.85], [0.95, -0.42, 0.27, 0.66], [-0.9, 0.3, 0.2, 0.45], [-0.25, 0.35, 0.22, 0.5], [0.5, 0.32, 0.18, 0.4], [1.2, 0.3, 0.24, 0.55]]) jar(a, x, 0.22, z, r, h) } },
   { id: 'jar', area: 'yard', kind: 'trap', death: 20, x: 69.5, z: 36.3, ry: -PI / 2, w: 1.0, h: 1.25, d: 1.0, build(a) { jar(a, 0, 0, 0, 0.46, 1.1); a.B(0.5, 0.06, 0.4, 0x4c4a44, 0.1, 1.2, 0, [0, 0.4, 0.05]) } },
   { id: 'shed', area: 'yard', kind: 'trap', death: 19, x: 60.8, z: 35.6, ry: PI / 2, w: 1.8, h: 2.1, d: 1.3,
     build(a) { a.B(1.8, 2.0, 1.3, 0x2c241a, 0, 1.0, 0); a.B(2.0, 0.08, 1.6, 0x3a3c3c, 0, 2.08, 0.1, [0.12, 0, 0]); for (let i = 0; i < 7; i++) a.B(0.02, 2.0, 0.02, 0x1a140e, -0.78 + i * 0.26, 1.0, 0.655); a.B(0.8, 1.8, 0.04, 0x3a2e20, 0.1, 0.92, 0.7, [0, -0.14, 0]); a.B(0.07, 1.8, 0.03, '#000000', -0.33, 0.92, 0.66); a.B(0.04, 0.12, 0.04, 'metal', 0.42, 0.95, 0.76) } },
   { id: 'lastNote', n: 'o_note', area: 'yard', kind: 'note', note: 9, x: 67.75, y: 1.4, z: 38.88, ry: PI, w: 0.4, h: 0.5, d: 0.12, solid: false, build(a) { paper(a, 0, 0, 0, 0.07) } },
-  { id: 'tap', area: 'yard', kind: 'empty', x: 63.0, z: 38.45, ry: PI, w: 1.0, h: 0.9, d: 0.7,
+  { id: 'tap', area: 'yard', kind: 'empty', spot: 'lockKey', x: 63.0, z: 38.45, ry: PI, w: 1.0, h: 0.9, d: 0.7,
     build(a) { a.B(1.0, 0.3, 0.7, 0x4c4a44, 0, 0.15, 0); a.B(0.84, 0.02, 0.54, '#05080c', 0, 0.3, 0); a.C(0.02, 0.02, 0.9, 0x4a4038, -0.3, 0.45, -0.25, null, 6); a.B(0.16, 0.03, 0.03, 0x4a4038, -0.24, 0.86, -0.25); a.C(0.16, 0.12, 0.26, 0x5a2a22, 0.25, 0.44, 0.05, null, 7) } },
   { id: 'broom', area: 'yard', kind: 'empty', msg: 'broomMsg', x: 68.4, z: 30.2, w: 0.4, h: 1.4, d: 0.3, solid: false,
     build(a) { a.C(0.015, 0.015, 1.3, 0x4a3a26, 0, 0.75, 0, [0.14, 0, 0.1], 5); a.K(0.14, 0.4, 0x5a4a2a, -0.07, 0.2, 0.1, [PI + 0.14, 0, 0.1], 6) } },
-  { id: 'gate', area: 'yard', kind: 'gate', key: 'gateKey', x: 66, z: 38.9, ry: PI, w: 2.3, h: 2.2, d: 0.24,
+  { id: 'gate', area: 'yard', kind: 'gate', key: 'gateKey', keys: ['gateKey', 'lockKey', 'code3'], x: 66, z: 38.9, ry: PI, w: 2.3, h: 2.2, d: 0.24,
     build(a, o) { for (const s of [-1, 1]) a.B(0.22, 2.5, 0.26, 0x2a1d12, s * 1.2, 1.25, 0); a.B(2.9, 0.16, 0.5, 0x2a1d12, 0, 2.5, 0); a.B(3.3, 0.1, 1.0, 0x1c1e20, 0, 2.66, 0); a.B(3.0, 0.1, 0.5, 0x232527, 0, 2.78, 0)
       o.leaves = [-1, 1].map((s) => { const p = a.G(s * 1.09, 0, 0.02); p.B(1.07, 2.3, 0.06, 0x3a2a1a, -s * 0.545, 1.17, 0); for (const y of [0.35, 1.17, 2.0]) p.B(1.07, 0.1, 0.02, 0x241a12, -s * 0.545, y, 0.04); for (let i = 0; i < 4; i++) p.C(0.025, 0.025, 0.02, 0x1c1c1c, -s * (0.2 + i * 0.22), 2.0, 0.055, [PI / 2, 0, 0], 6); p.g.userData.s = s; return p.g })
-      o.bar = a.B(1.5, 0.11, 0.07, 0x4a3a26, 0, 1.1, 0.1); o.lock = a.B(0.12, 0.16, 0.05, 0x2a2c2c, 0.5, 1.02, 0.14); o.sw = 0 },
-    tick(o) { o.sw += ((o.open ? 1 : 0) - o.sw) * 0.05; for (const p of o.leaves) p.rotation.y = p.userData.s * o.sw * 1.25; o.bar.visible = o.lock.visible = !o.open } },
+      o.bar = a.B(1.5, 0.11, 0.07, 0x4a3a26, 0, 1.1, 0.1); o.lock = a.B(0.12, 0.16, 0.05, 0x2a2c2c, 0.5, 1.02, 0.14); o.pad = padlock(a, -0.42, 1.0, 0.17).g; a.B(0.16, 0.04, 0.03, 'metal', -0.42, 1.1, 0.15); o.sw = 0 },
+    tick(o) { o.sw += ((o.open ? 1 : 0) - o.sw) * 0.05; for (const p of o.leaves) p.rotation.y = p.userData.s * o.sw * 1.25; o.bar.visible = o.lock.visible = o.pad.visible = !o.open } },
+  // ---- new pieces (12-11): the stair chain, the number spots, the ten scraps of the ledger's first page
+  { id: 'stairLock', area: 'corr', kind: 'lock', need: ['stairKey', 'code1'], lockMsg: 'chainMsg', x: 6.5, z: 1, ry: -PI / 2, w: 2.0, h: 1.2, d: 0.2, solid: false, block: [6.45, -0.5, 6.55, 2.5], pass: 1,
+    build(a, o) { const c = a.G(0, 0, 0); for (const s of [-1, 1]) { c.B(0.06, 1.15, 0.06, 0x2a2c2c, s * 0.98, 0.575, 0); c.B(0.22, 0.04, 0.22, 0x2a2c2c, s * 0.98, 0.02, 0) }
+      for (const h of [0.6, 1.02]) for (let i = 0; i < 20; i++) { const x = -0.95 + i * 0.1, k = x / 0.95; c.B(0.085, 0.024, 0.012, 'metal', x, h - 0.13 * (1 - k * k), 0, [i % 2 ? PI / 2 : 0, 0, 0]) }
+      padlock(c, 0, 0.84, 0.04); c.B(0.5, 0.14, 0.01, PAPER, 0, 0.36, 0.01, [0, 0, 0.03]); c.B(0.36, 0.02, 0.004, 0x5a1a14, 0, 0.36, 0.017); o.take = c.g } },
+  { id: 'calendar', area: 'kitchen', kind: 'empty', spot: 'code1', x: 2.86, y: 1.5, z: 3.0, ry: -PI / 2, w: 0.42, h: 0.56, d: 0.08, solid: false,
+    build(a) { a.B(0.36, 0.5, 0.012, PAPER, 0, 0, 0); a.B(0.36, 0.12, 0.014, 0x6a2a24, 0, 0.19, 0.002); for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) a.B(0.03, 0.025, 0.004, (r * 6 + c) % 7 === 3 ? 0x6a2a24 : 0x4a4232, -0.13 + c * 0.052, 0.08 - r * 0.06, 0.008); a.B(0.012, 0.03, 0.02, 'metal', 0, 0.26, 0.01) } },
+  { id: 'washboard', area: 'laundry', kind: 'item', item: 'code2', spot: 'code2', x: 11.75, z: -0.95, ry: PI / 2, w: 0.42, h: 0.66, d: 0.16, solid: false,
+    build(a) { const b = a.G(0, 0, 0, [-0.22, 0, 0]); b.B(0.36, 0.62, 0.025, 0x6a5a3a, 0, 0.31, 0); for (let i = 0; i < 9; i++) b.B(0.28, 0.018, 0.02, 0x8a7a55, 0, 0.12 + i * 0.045, 0.014); for (const s of [-1, 1]) b.B(0.035, 0.66, 0.04, 0x4a3a26, s * 0.18, 0.33, 0) } },
+  { id: 'radio', area: 'granny', kind: 'empty', spot: 'code2', x: 14.8, z: 2.32, w: 0.46, h: 0.32, d: 0.24,
+    build(a) { a.B(0.42, 0.26, 0.2, 0x4a2e1c, 0, 0.13, 0); a.B(0.2, 0.18, 0.01, 0x1c1610, -0.08, 0.14, 0.1); for (let i = 0; i < 5; i++) a.B(0.18, 0.008, 0.004, 0x5a4a30, -0.08, 0.07 + i * 0.035, 0.106); a.B(0.1, 0.05, 0.01, 0xa89a6a, 0.12, 0.18, 0.1); a.C(0.018, 0.018, 0.02, 0x8a8468, 0.1, 0.08, 0.11, [PI / 2, 0, 0], 6); a.C(0.018, 0.018, 0.02, 0x8a8468, 0.15, 0.08, 0.11, [PI / 2, 0, 0], 6); a.B(0.006, 0.4, 0.006, 'metal', 0.16, 0.45, -0.05, [0.3, 0, -0.4]) } },
+  { id: 'coal', area: 'boiler', kind: 'item', item: 'code3', spot: 'code3', x: 32.3, z: 12.7, ry: PI, w: 0.5, h: 0.55, d: 0.5,
+    build(a) { a.C(0.22, 0.18, 0.46, 0x2a2c2c, 0, 0.23, 0, null, 8); a.C(0.225, 0.225, 0.03, 0x3a3c3a, 0, 0.46, 0, null, 8); for (let i = 0; i < 7; i++) a.B(0.08, 0.06, 0.07, '#0a0a0a', R(-0.12, 0.12), 0.47 + R(0, 0.04), R(-0.12, 0.12), [R(0, 1), R(0, 1), 0]); a.B(0.04, 0.5, 0.04, 0x4a3a26, 0.12, 0.6, 0.1, [0.3, 0, -0.3]) } },
+  { id: 'treeHole', area: 'yard', kind: 'empty', spot: 'code3', x: 63.9, y: 0.95, z: 33.72, ry: PI, w: 0.3, h: 0.36, d: 0.12, solid: false,
+    build(a) { a.B(0.13, 0.2, 0.04, '#020202', 0, 0, 0.01); a.B(0.19, 0.035, 0.05, 0x6a5238, 0, 0.115, 0); a.B(0.19, 0.035, 0.05, 0x6a5238, 0, -0.115, 0); for (const s of [-1, 1]) a.B(0.035, 0.24, 0.05, 0x5a4430, s * 0.08, 0, 0); a.B(0.07, 0.012, 0.03, PAPER, 0.01, -0.09, 0.03, [0, 0, 0.2]) } },
+  ...[['r102', -2.0, -4.2], ['corr', -5.0, 1.8], ['entry', -9.3, -0.8], ['kitchen', -2.7, 2.3], ['bath', 3.3, -0.2], ['f2corr', 11.3, 1.85], ['laundry', 15.4, -3.8], ['granny', 18.3, 2.2], ['attic', 35.6, 2.2], ['boiler', 30.25, 12.7]]
+    .map(([area, x, z], i) => { const r = AREAS[area].rects[0]; return { id: 's' + i, n: 'o_scrap', area, kind: 'secret', secret: i, x, z, ry: Math.atan2((r[0] + r[2]) / 2 - x, (r[1] + r[3]) / 2 - z), w: 0.34, h: 0.08, d: 0.3, solid: false, build: scrap } }), // turned toward the middle of the room
 ]
 // things you only look at, in world space. build may give back a tick(t); cols = boxes you bump into
 const DECOR = [
@@ -268,7 +290,7 @@ export function buildHouse() {
   for (const d of THINGS) {
     const o = { ...d, n: d.n || 'o_' + d.id }, k = kit(); d.build(k, o); k.g.position.set(d.x, (d.y || 0) + (AREAS[d.area].y || 0), d.z); k.g.rotation.y = d.ry || 0; g.add(k.g); o.g = k.g
     const turned = Math.abs(Math.sin(d.ry || 0)) > 0.5, wx = turned ? d.d : d.w, wz = turned ? d.w : d.d
-    if (d.block) cols.push(o.col = { b: d.block, h: 0.5, pass: true }); else if (d.solid !== false) cols.push({ b: [d.x - wx / 2, d.z - wz / 2, d.x + wx / 2, d.z + wz / 2], h: d.h })
+    if (d.block) cols.push(o.col = { b: d.block, h: 0.5, pass: true }); // the stairs before the fuse, the chain before its key and number: she walks through else if (d.solid !== false) cols.push({ b: [d.x - wx / 2, d.z - wz / 2, d.x + wx / 2, d.z + wz / 2], h: d.h })
     const cy = d.hy ?? (d.y ? 0 : d.h / 2); hitBox(o, d.w + 0.08, d.h, d.d + 0.08, k.g, cy)
     if (d.death) { // the clue that tells a trap from a safe thing, and the mark left on it once it has killed you
       const s = d.sign || {}, dk = k.G(s.x || 0, 0, s.z ?? d.d / 2 + 0.01, [0, s.ry || 0, 0]), pk = dk.G(-0.6 * (s.sx || 1), 0, 0); pk.g.scale.set(s.sx || 1, s.sy || 1, 1)

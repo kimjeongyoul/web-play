@@ -1,6 +1,6 @@
 // 자정 하숙집: the game itself. First person: no body, only a hand with a flashlight.
 // Flow: title -> story -> walk (move, look, aim at a thing) -> hold = listen / tap = search -> nothing | item | note | death -> card -> walk again at the area entrance ... -> end
-import { THREE, kit, M, R, setGore, makeFace, makeFigure, makeHand, makeTorch, surfaceTex, wallPiece } from './models.js'
+import { THREE, kit, M, R, setGore, makeFace, makeFigure, makeHand, makeTorch, surfaceTex, wallPiece, softTex } from './models.js'
 import { ROOMS } from './rooms.js'
 import { DEATHS } from './deaths.js'
 import { TEXT, LANGUAGES } from './text.js'
@@ -9,6 +9,8 @@ import { STORY } from './story.js'
 import { makePost } from './post.js'
 import { AREAS, buildHouse } from './house.js'
 import { makeGrandma, GDEATH, GRAN } from './grandma.js'
+import { makePortal } from './portal.js'
+import { makeCat, CAT_ICON } from './cat.js'
 
 const $ = (id) => document.getElementById(id)
 const PI = Math.PI, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x) }, lerp = (a, b, k) => a + (b - a) * k
@@ -17,21 +19,25 @@ const EYE = 1.55, BULB = 7.0, BEAM = 46, SPEED = 1.9, REACH = 2.1, JR = 46
 
 // ---- save: death book + settings + what you carry, what you opened, where you are
 const KEY = 'midnight_house_v2'
-const blank = () => ({ book: {}, set: { music: 0.7, sfx: 0.9, lang: (navigator.language || 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en', shake: true, gore: true }, deaths: 0, secs: 0, inv: {}, done: {}, marks: {}, area: 'r102', started: 0 })
+const blank = () => ({ savedAt: 0, floors: {}, book: {}, set: { music: 0.7, sfx: 0.9, lang: (navigator.language || 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en', shake: true, gore: true }, deaths: 0, secs: 0, inv: {}, done: {}, marks: {}, area: 'r102', started: 0 })
 function load() {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) || 'null'), b = blank(); if (s) return { ...b, ...s, set: { ...b.set, ...s.set }, book: s.book || {}, inv: s.inv || {}, done: s.done || {}, marks: s.marks || {} }
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null'), b = blank(); if (s) return merge(s)
     const old = JSON.parse(localStorage.getItem('midnight_house_v1') || 'null'); if (old) { b.book = old.book || {}; b.set = { ...b.set, ...old.set }; return b } // the death book of the first version is kept
   } catch (e) { /* private mode */ } return blank()
 }
+function merge(s) { const b = blank(); return { ...b, ...s, set: { ...b.set, ...s.set }, book: s.book || {}, inv: s.inv || {}, done: s.done || {}, marks: s.marks || {}, floors: s.floors || {} } }
 const save = load()
-function store() { try { localStorage.setItem(KEY, JSON.stringify(save)) } catch (e) { /* private mode */ } }
+// every save goes to this device and, inside a portal, to the portal too (portal.js); on start the newer of the two wins
+function store() { save.savedAt = Date.now(); const t = JSON.stringify(save); try { localStorage.setItem(KEY, t) } catch (e) { /* private mode */ } if (P) P.saveSet(KEY, t) }
+const BUILD = '2026-12-11'
+const P = makePortal({ build: BUILD, hold: (v) => adHold(v), audio: () => liveAudio(), portalPause: () => { if ((S.mode === 'walk' || S.mode === 'search' || S.mode === 'hide') && !S.paused) openPanel() } })
 const urlLang = /[?&]lang=(\w+)/.exec(location.search); if (urlLang && TEXT[urlLang[1]]) save.set.lang = urlLang[1]
 const T = (k, v) => { let s = (TEXT[save.set.lang] || TEXT.en)[k] ?? TEXT.en[k] ?? k; if (v) for (const n in v) s = s.replace('{' + n + '}', v[n]); return s }
 
 // ---- state
 const S = { mode: 'title', room: 0, area: 'corr', t: 0, pos: new THREE.Vector3(-3.4, EYE, -1.6), yaw: PI, pitch: 0, roll: 0, bob: 0, dist: 0, lean: 0, shake: 0, flash: 0, wob: 0, blackA: 1, blackT: 0, blackV: 1.5,
-  listen: false, hold: null, aim: null, torch: true, touch: false, paused: false, op: null, dz: null, flick: 0, timers: [], sc: { t: 0, next: 8, step: 1 } }
+  listen: false, hold: null, aim: null, torch: true, touch: false, paused: false, ad: false, stuck: 0, glow: null, op: null, dz: null, flick: 0, timers: [], sc: { t: 0, next: 8, step: 1 } }
 const K = {}, J = { x: 0, y: 0 }, TP = { move: null, look: null }, MS = { drag: false }
 
 // ---- scene
@@ -57,8 +63,59 @@ function layout() {
   const at = {}; for (const k in SPOTS) { const a = SPOTS[k], r = rnd(), pick = save.seed ? a[Math.floor(r * a.length)] : a.find((o) => o.home); for (const o of a) { o.kind = o === pick ? 'item' : 'empty'; o.item = o === pick ? k : undefined } at[k] = pick.id }
   return at
 }
-const gran = makeGrandma(house, AREAS, audio, SPEED, { say, caught }); scene.add(gran.g, gran.lamp); camera.add(gran.face)
+const gran = makeGrandma(house, AREAS, audio, SPEED, { say, caught, heard }); scene.add(gran.g, gran.lamp); camera.add(gran.face)
 const GP = { x: 0, z: 0, yaw: 0, torch: true, hidden: false }
+const cat = makeCat(audio); scene.add(cat.g)
+const catCtx = { x: 0, z: 0, yaw: 0, show: false, hear: GRAN.hear, gran, floorY: (x, z) => house.floorY(x, z), collide: (x, z) => house.collide(x, z), areaAt: (x, z) => house.areaAt(x, z) }
+// the hint: the next thing that moves the run on, glowing for 30 s (through walls, so it can be found from the next room)
+const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xffd27a, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); glow.renderOrder = 9; glow.visible = false; scene.add(glow)
+const glowLight = new THREE.PointLight(0xffc870, 0, 3.5, 1.4); scene.add(glowLight)
+const HINT = ['item:roomKey', 'd102', 'item:keyring', 'dBath', 'dKit', 'item:fuse', 'fusebox', 'item:stairKey', 'item:code1', 'stairLock', 'item:grannyKey', 'dGran', 'item:hook', 'item:atticKey', 'item:code2', 'ladder', 'item:boilerKey', 'cellar', 'item:gateKey', 'item:lockKey', 'item:code3', 'gate']
+// the exit of a floor takes three pieces: the chain's own (fuse, hook, bar key), a key and a number from a scrap of paper (12-11 사용자 "플레이타임이 너무 적은데")
+const EXITS = { stairLock: ['fuse', 'stairKey', 'code1'], ladder: ['hook', 'atticKey', 'code2'], gate: ['gateKey', 'lockKey', 'code3'] }
+const needOf = (o) => [].concat(o.need || o.keys || o.key || [])
+const CODES = { code1: 'stairLock', code2: 'ladder', code3: 'gate' }
+// the number for each lock comes from the seed of the run, three digits
+const codeOf = (k) => { let x = ((save.seed || 7) + Object.keys(CODES).indexOf(k) * 7919) >>> 0; x = Math.imul(x ^ (x >>> 13), 0x5bd1e995) >>> 0; return String(100 + (x % 900)).split('').join(' ') }
+// what to do now, for the corner of the screen: the first step of HINT not done yet. Only the area is told, never the thing (12-11 사용자 "뭔 탈출조건 근데 뭐야")
+function goal() {
+  for (const h of HINT) {
+    if (h.startsWith('item:')) { const k = h.slice(5); if (save.inv[k] || usedUp(k)) continue; const o = house.things.find((t) => t.kind === 'item' && t.item === k); return { find: k, area: o ? o.area : null } }
+    const o = house.byId[h]; if (o && (o.kind === 'gate' || !save.done[o.id])) return { open: o }
+  }
+  return null
+}
+// the key chain, seven slots: the key (or fuse, hook, bar key) and the thing it opens
+const CHAIN = [['roomKey', 'd102'], ['keyring', 'dBath'], ['fuse', 'fusebox'], ['grannyKey', 'dGran'], ['hook', 'ladder'], ['boilerKey', 'cellar'], ['gateKey', 'gate']]
+const usedUp = (k) => { const c = CHAIN.find((x) => x[0] === k); if (c) return !!save.done[c[1]]; for (const e in EXITS) if (EXITS[e].includes(k)) return !!save.done[e]; return false }
+const IC = { num: '<path d="M9.5 3 7.5 21M16.5 3l-2 18M4 8.5h17M3 15.5h17"/>', scrap: '<path d="M5 3h10l4 4v5l-2 2 2 2v5H5l2-3-2-3 2-3-2-3z"/><path d="M8 8h6M8 11h5"/>', key: '<circle cx="7" cy="12" r="3.6"/><path d="M10.6 12H21M17 12v3.5M20 12v3"/>', keyring: '<circle cx="12" cy="6.5" r="3.8"/><path d="M9.5 9.5 6 20M6 20l2.4.8M14.5 9.5 18 20M18 20l-2.4.8"/>', fuse: '<rect x="5" y="8.5" width="14" height="7" rx="1.5"/><path d="M2 12h3M19 12h3M9 8.5v7M15 8.5v7"/>', hook: '<circle cx="12" cy="3.6" r="1.6"/><path d="M12 5.2V15a4 4 0 1 1-4-4"/>', bar: '<path d="M5 3v18M19 3v18M2.5 10.5h19M2.5 14h19"/>' }
+const CHAIN_IC = { roomKey: 'key', keyring: 'keyring', fuse: 'fuse', grannyKey: 'key', hook: 'hook', boilerKey: 'key', gateKey: 'bar', stairKey: 'key', atticKey: 'key', lockKey: 'key', code1: 'num', code2: 'num', code3: 'num' }
+const secrets = () => house.things.filter((o) => o.kind === 'secret'), secretsGot = () => secrets().filter((o) => save.done[o.id]).length
+const svgIc = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'
+function goalUi() {
+  const ch = $('chain'); if (!ch.firstElementChild) ch.innerHTML = CHAIN.map(([k]) => '<i data-k="' + k + '">' + svgIc(CHAIN_IC[k]) + '</i>').join('')
+  const g = goal(), now = g && g.find
+  for (const i of ch.children) { const k = i.dataset.k, used = usedUp(k), got = !!save.inv[k] && !used, opens = g && g.open && CHAIN.some((c) => c[1] === g.open.id && c[0] === k); i.className = used ? 'used' : opens ? 'got now' : got ? 'got' : k === now ? 'now' : ''; i.title = T('i_' + k) }
+  ch.setAttribute('aria-label', T('i_chain'))
+  // the three pieces of the exit the goal is about, after the chain: got = bright, used = dim, the one to find now = gold
+  const ex = g && (g.open && (EXITS[g.open.id] ? g.open.id : g.open.id === 'fusebox' ? 'stairLock' : null) || Object.keys(EXITS).find((e) => EXITS[e].includes(g.find))), pc = $('pieces')
+  pc.classList.toggle('hide', !ex); if (ex) { const ks = EXITS[ex]; if (pc.dataset.e !== ex) { pc.dataset.e = ex; pc.innerHTML = ks.map((k) => '<i data-k="' + k + '">' + svgIc(CHAIN_IC[k]) + '</i>').join('') } for (const i of pc.children) { const k = i.dataset.k, got = save.inv[k] || (k === 'fuse' && save.done.fusebox); i.className = save.done[ex] ? 'used' : got ? 'got' : k === now ? 'now' : ''; i.title = T('i_' + k) } }
+  const n = secretsGot(), sc = $('scraps'); sc.classList.toggle('hide', !n); if (n) { if (!sc.firstElementChild) sc.innerHTML = svgIc('scrap') + '<b></b>'; sc.lastElementChild.textContent = n + '/' + secrets().length }
+  $('goalLine').textContent = !g ? '' : g.find ? T('goalFind', { item: T('i_' + g.find) }) + (g.area ? ' · ' + T('goalAt', { area: T('a_' + g.area) }) : '') : g.open.kind === 'gate' ? T('goalOut') : T('goalOpen', { thing: T(g.open.n) }) + ' · ' + T('a_' + (g.open.area || house.areaAt(g.open.x, g.open.z - 0.3) || house.areaAt(g.open.x, g.open.z + 0.3)))
+}
+function nextThing() {
+  for (const h of HINT) {
+    if (h.startsWith('item:')) { const k = h.slice(5), o = house.things.find((t) => t.kind === 'item' && t.item === k); if (o && !save.inv[k] && !save.done[o.id]) return o }
+    else { const o = house.byId[h]; if (o && (o.kind === 'gate' || !save.done[o.id])) return o }
+  }
+  return null
+}
+function glowOn(o, sec = 30) {
+  const m = house.hits.find((h) => h.userData.o === o), box = new THREE.Box3(); if (m) box.setFromObject(m); const c = m ? box.getCenter(new THREE.Vector3()) : new THREE.Vector3(o.x, house.floorY(o.x, o.z) + 1, o.z)
+  glow.position.copy(c); glowLight.position.copy(c); S.glow = { o, left: sec }; glow.visible = true
+}
+function glowOff() { const was = !!S.glow; S.glow = null; glow.visible = false; glowLight.intensity = 0; if (was) ui() }
+function glowTick(dt) { const g = S.glow; if (!g) return; g.left -= dt; if (g.left <= 0 || save.done[g.o.id] || (g.o.item && save.inv[g.o.item])) { glowOff(); return } const p = 0.55 + 0.45 * Math.sin(S.t * 5); glow.material.opacity = 0.75 * p; glow.scale.setScalar(0.9 + p * 0.5); glowLight.intensity = 2.5 * p }
 const hideLight = new THREE.PointLight(0x8a94a0, 0, 5.5, 1.3); camera.add(hideLight) // eyes used to the dark: only while hidden
 // outdoors (the yard): moonlight instead of the bulb, bluish fog, rain that falls around the camera, rain sound
 const MOON = 5, moon = new THREE.DirectionalLight(0x9ab4dc, 0); moon.position.set(-6, 6, -5); const moonFill = new THREE.DirectionalLight(0x6f86ac, 0); moonFill.position.set(5, 4, 3); scene.add(moon, moonFill)
@@ -144,9 +201,16 @@ function syncHouse() {
     if (o.mark) o.mark.visible = !!save.marks[o.id]
     if (o.down) o.down.visible = !!save.done[o.id]
   }
-  const f = !!save.done.fusebox, st = house.byId.stairs; house.byId.fusebox.lamp.visible = f; st.col.off = f; st.signG.visible = !f; house.stairLight.intensity = f ? 3.2 : 0
+  for (const o of house.things) if (o.kind === 'lock' && o.col) o.col.off = !!o.done
+  const f = !!save.done.fusebox, st = house.byId.stairs; house.byId.fusebox.lamp.visible = f; st.col.off = f && !!save.done.stairLock; st.signG.visible = !f; house.stairLight.intensity = f ? 3.2 : 0
 }
-function setArea(a, keep) { if (!a) return; S.area = a; if (!keep) save.area = a; const A = AREAS[a], b = A.bulb; bulbLight.position.set(b[0], A.by ?? (A.y || 0) + (A.hh || 2.7) - 0.55, b[1]); audio.mood(Math.min(1, Object.keys(AREAS).indexOf(a) / 9))
+// floors (groups of areas): the first step onto a new floor in a run is a stop the game already makes (new place, new note) = room for an interstitial
+const FLOOR = { r102: 'f1', corr: 'f1', entry: 'f1', kitchen: 'f1', bath: 'f1', stair: 'f1', f2corr: 'f2', laundry: 'f2', granny: 'f2', attic: 'attic', boiler: 'cellar', yard: 'yard' }
+function floorStep(a) {
+  const f = FLOOR[a]; if (!f || save.floors[f] || !save.started || S.mode !== 'walk') return
+  save.floors[f] = 1; P.track('floor_reached', { floor: f, secs: Math.round(save.secs), deaths: save.deaths }); if (f !== 'f1') P.interstitial('floor')
+}
+function setArea(a, keep) { if (!a) return; S.area = a; if (!keep) { save.area = a; floorStep(a) } const A = AREAS[a], b = A.bulb; bulbLight.position.set(b[0], A.by ?? (A.y || 0) + (A.hh || 2.7) - 0.55, b[1]); audio.mood(Math.min(1, Object.keys(AREAS).indexOf(a) / 9))
   const out = !!A.open, sky = out ? 0x1a2430 : 0x010101; S.out = out; S.sil = false; scene.fog.color.setHex(sky); scene.background.setHex(sky); scene.fog.near = out ? 3 : 2.5; scene.fog.far = out ? 24 : 16; moon.intensity = out ? MOON : 0; moonFill.intensity = out ? 1.8 : 0; amb.intensity = out ? 1.6 : 0.34; amb.color.setHex(out ? 0x6f86ac : 0x8a8468); rainSound(out); ui()
 }
 const later = (sec, fn) => S.timers.push({ at: S.t + sec, fn })
@@ -164,15 +228,16 @@ function moveTick(dt) {
   const a = house.areaAt(x, z); if (a && a !== S.area) setArea(a)
 }
 // ---- the thing under the centre dot
-const usable = (o) => o.kind === 'door' || o.kind === 'hide' || o.kind === 'climb' ? true : o.kind === 'stairs' ? !save.done.fusebox : !(o.done && (o.kind === 'empty' || o.kind === 'item' || o.kind === 'fuse'))
-const actLabel = (o) => o.kind === 'hide' ? 'actHide' : o.kind === 'climb' ? (o.need && !save.done[o.id] ? 'actOpen' : o.act || 'actClimb') : o.kind === 'door' && o.open ? 'actClose' : o.kind === 'note' ? 'actRead' : o.kind === 'door' || !(o.msg || o.kind === 'fuse' || o.kind === 'stairs') ? 'actOpen' : 'actLook'
+const usable = (o) => o.kind === 'door' || o.kind === 'hide' || o.kind === 'climb' ? true : o.kind === 'lock' ? !o.done : o.kind === 'stairs' ? !save.done.fusebox : !(o.done && (o.kind === 'empty' || o.kind === 'item' || o.kind === 'fuse'))
+const actLabel = (o) => o.kind === 'hide' ? 'actHide' : o.kind === 'climb' ? (o.need && !save.done[o.id] ? 'actOpen' : o.act || 'actClimb') : o.kind === 'door' && o.open ? 'actClose' : o.kind === 'note' || o.kind === 'secret' ? 'actRead' : o.kind === 'door' || !(o.msg || o.kind === 'fuse' || o.kind === 'stairs') ? 'actOpen' : 'actLook'
 const trapNow = (o) => o.kind === 'trap' || (o.kind === 'stairs' && !save.done.fusebox)
 function aimTick() {
   camera.updateMatrixWorld(); ray.setFromCamera(ndc.set(0, 0), camera); ray.far = REACH
-  let o = null; for (const h of ray.intersectObjects(house.hits, false)) { const c = h.object.userData.o; if (c.kind === 'door' || c.area === S.area) { o = c; break } }
+  let o = null; for (const h of ray.intersectObjects(house.hits, false)) { const c = h.object.userData.o; if (c.kind === 'lock' && c.done) continue; if (c.kind === 'door' || c.area === S.area) { o = c; break } }
   if (o !== S.aim) { S.aim = o; if (S.hold) { S.hold = null; stopListen() } ui() }
 }
 function actDown() {
+  if (S.ad) return
   if (S.mode === 'hide' && !S.paused) { if (S.hide.near) { if (!S.hide.hold) { S.hide.hold = true; audio.play('hush'); ui() } } else exitHide(); return }
   if (S.mode !== 'walk' || S.paused || S.hold || !S.aim || !usable(S.aim)) return; S.hold = { t: 0, o: S.aim }
 }
@@ -186,33 +251,42 @@ function search(o) {
   if (o.kind === 'hide') { enterHide(o); return }
   if (o.kind === 'climb') { climb(o); return }
   if (o.kind === 'gate') { // the key lifts the bar: the leaves swing and the night is over
-    if (save.inv[o.key]) { o.open = 1; audio.play('rattle'); audio.play('creakSlow'); S.mode = 'search'; S.op = null; S.shake = Math.max(S.shake, 0.15); later(1.7, ending) } else { audio.play('rattle'); S.shake = Math.max(S.shake, 0.12); toast(T('locked', { item: T('i_' + o.key) })) }
+    if (needOf(o).every((k) => save.inv[k])) { o.open = 1; audio.play('rattle'); audio.play('creakSlow'); S.mode = 'search'; S.op = null; S.shake = Math.max(S.shake, 0.15); later(1.7, ending) } else { audio.play('rattle'); S.shake = Math.max(S.shake, 0.12); toast(T('locked', { item: missing(o) })) }
     ui(); return
+  }
+  if (o.kind === 'lock') { // the stair chain: its key and its number, no light needed (you feel the dial)
+    gran.noise(o.x, o.z)
+    if (needOf(o).every((k) => save.inv[k])) { save.done[o.id] = 1; S.stuck = 0; for (const k of needOf(o)) delete save.inv[k]; syncHouse(); audio.play('rattle'); audio.play('creakSlow'); toast(T('unlocked')) }
+    else { audio.play('rattle'); S.shake = Math.max(S.shake, 0.12); toast(T(o.lockMsg || 'locked', { item: missing(o) })) }
+    store(); ui(); return
   }
   if (o.kind !== 'door' && !S.torch) { audio.play('click'); toast(T('needLight')); return } // too dark to go through a thing: the light that lets you search is the light she sees
   gran.noise(o.x, o.z)
   if (o.kind === 'door') {
     if (o.done) { o.open = o.open ? 0 : 1; o.shut = !o.open; o.col.off = !!o.open; audio.play(o.open ? 'creak' : 'slam'); if (!o.open) toast(T('shut')) }
-    else if (save.inv[o.key]) { o.open = 1; o.done = true; o.col.off = true; save.done[o.id] = 1; audio.play('creak'); toast(T('unlocked')) }
+    else if (save.inv[o.key]) { o.open = 1; o.done = true; o.col.off = true; save.done[o.id] = 1; S.stuck = 0; audio.play('creak'); toast(T('unlocked')) }
     else { o.shake = 0.5; audio.play('rattle'); S.shake = Math.max(S.shake, 0.12); toast(T('locked', { item: T('i_' + o.key) })) }
   } else if (o.kind === 'fuse') {
-    if (save.inv.fuse) { save.done.fusebox = 1; delete save.inv.fuse; syncHouse(); audio.play('flick'); S.flick = 0.7; S.wob = 0.5; toast(T('fuseIn')) } else { audio.play('click'); toast(T('needFuse')) }
+    if (save.inv.fuse) { save.done.fusebox = 1; S.stuck = 0; delete save.inv.fuse; syncHouse(); audio.play('flick'); S.flick = 0.7; S.wob = 0.5; toast(T('fuseIn')) } else { audio.play('click'); toast(T('needFuse')) }
   } else if (o.kind === 'note') { audio.play('page'); showNote(o.note); save.done[o.id] = 1 }
+  else if (o.kind === 'secret') { audio.play('page'); save.done[o.id] = 1; showNote(-1, ST().secrets[o.secret]); P.track('scrap_found', { n: secretsGot() }) }
   else { S.mode = 'search'; S.op = { o, t: 0, wait: o.death ? R(0.9, 1.5) : 0.7 }; audio.play('creakSlow'); audio.duck(2); audio.heart(1.9) }
   store(); ui()
 }
 // the attic ladder: the ring pulls it down once, after that it takes you up and the hatch takes you down. The cellar door and the steps out to the yard work the same way.
 function climb(o) {
   if (o.need && !save.done[o.id]) {
-    if (save.inv[o.need]) { save.done[o.id] = 1; delete save.inv[o.need]; syncHouse(); audio.play('creakSlow'); gran.noise(o.x, o.z); toast(T(o.openMsg || 'ladderDown')) } else { audio.play('rattle'); toast(T(o.lockMsg || 'needHook', { item: T('i_' + o.need) })) }
+    if (needOf(o).every((k) => save.inv[k])) { save.done[o.id] = 1; S.stuck = 0; for (const k of needOf(o)) delete save.inv[k]; syncHouse(); audio.play('creakSlow'); gran.noise(o.x, o.z); toast(T(o.openMsg || 'ladderDown')) } else { audio.play('rattle'); toast(T(o.lockMsg || 'needHook', { item: missing(o) })) }
     store(); ui(); return
   }
   audio.play('creakSlow'); S.pos.x = o.at[0]; S.pos.z = o.at[1]; S.yaw = o.at[2]; S.pitch = 0; S.aim = S.hold = null; S.blackA = 1; S.blackT = 0; S.blackV = 1.5; setArea(o.to); store()
 }
+// what a lock still needs, by name: "퓨즈 · 계단 번호"
+const missing = (o) => needOf(o).filter((k) => !save.inv[k]).map((k) => T('i_' + k)).join(' · ')
 function found(o) {
   S.mode = 'walk'; audio.heart(0)
   if (trapNow(o)) { startDeath(DEATHS[o.death - 1], o); return }
-  if (o.kind === 'item') { save.inv[o.item] = 1; save.done[o.id] = 1; audio.play('newcard'); toast(T('got', { item: T('i_' + o.item) })) }
+  if (o.kind === 'item') { save.inv[o.item] = 1; save.done[o.id] = 1; S.stuck = 0; audio.play('newcard'); toast(T('got', { item: T('i_' + o.item) })); if (CODES[o.item]) showNote(-1, T('codeNote', { n: codeOf(o.item), lock: T(house.byId[CODES[o.item]].n) })) }
   else { audio.play('thump'); S.shake = Math.max(S.shake, 0.15); toast(T(o.msg || 'empty')); if (!o.again) save.done[o.id] = 1 }
   store(); syncHouse(); ui()
 }
@@ -238,6 +312,23 @@ function hideTick(dt) {
   if (near && !h.hold) { h.loud += dt; if (h.loud > 1.2) { gran.grab(); caught(); return } } else h.loud = Math.max(0, h.loud - dt * 0.5)
   $('actBtn').style.setProperty('--air', Math.round(h.air * 25) + '%')
 }
+// she heard you and is coming to look: an ear at the edge of the screen on her side, 1.5 s, no words
+const EAR_ICON = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 13a7 7 0 0 1 14 0c0 4-4 5.5-4 9.5a4 4 0 0 1-7.5 2"/><path d="M13 13a3 3 0 0 1 6 0c0 2-2.5 2.5-2.5 4.5"/><path class="w" d="M26 8q3 5 0 10M29 5q5 8 0 16"/></svg>'
+let earTimer = 0
+function heard(gx, gz) {
+  if (S.mode !== 'walk' && S.mode !== 'search' && S.mode !== 'hide') return
+  const dx = gx - S.pos.x, dz = gz - S.pos.z, sn = Math.sin(S.yaw), cs = Math.cos(S.yaw), a = Math.atan2(dx * cs - dz * sn, -dx * sn - dz * cs), e = $('ear')
+  if (!e.firstElementChild) e.innerHTML = EAR_ICON
+  e.style.left = (50 + Math.sin(a) * 42).toFixed(1) + '%'; e.style.top = (50 - Math.cos(a) * 38).toFixed(1) + '%'; e.firstElementChild.style.transform = Math.sin(a) < -0.2 ? 'scaleX(-1)' : ''
+  e.classList.add('hide'); void e.offsetWidth; e.classList.remove('hide'); clearTimeout(earTimer); earTimer = setTimeout(() => e.classList.add('hide'), 1500)
+}
+// a place to hide within 3 m (and not behind a wall): the centre dot turns into the hiding picture
+const hides = house.things.filter((o) => o.kind === 'hide')
+function hideNearTick() {
+  let near = false; const fy = house.floorY(S.pos.x, S.pos.z)
+  for (const o of hides) { const ry = o.ry || 0, f = o.d / 2 + 0.35, x = o.x + Math.sin(ry) * f, z = o.z + Math.cos(ry) * f; if (Math.hypot(x - S.pos.x, z - S.pos.z) < 3 && Math.abs(house.floorY(o.x, o.z) - fy) < 1 && gran.los(S.pos.x, S.pos.z, x, z)) { near = true; break } }
+  if (near !== !!S.hideNear) { S.hideNear = near; $('ret').classList.toggle('hideNear', near) }
+}
 let subTimer = 0
 function say(k) { const e = $('sub'); e.textContent = T(k); e.classList.remove('hide'); clearTimeout(subTimer); subTimer = setTimeout(() => e.classList.add('hide'), 2800) }
 // she has you: her face for the first time, then the death
@@ -248,6 +339,10 @@ function caught() {
   gran.g.visible = false; gran.face.visible = true; gran.faceTick(0); hand.visible = false; if (document.pointerLockElement) document.exitPointerLock(); ui()
 }
 function caughtTick(dt) { const z = S.cz; z.t += dt; gran.faceTick(z.t); S.pitch += (0.04 - S.pitch) * Math.min(1, dt * 8); if (z.t > 1.3 && !z.keep) { gran.face.visible = false; startDeath(GDEATH, null) } }
+function catTick(dt) {
+  const was = cat.on; catCtx.x = S.pos.x; catCtx.z = S.pos.z; catCtx.yaw = S.yaw; catCtx.ahead = clamp(EYE / Math.tan(camera.fov * PI / 360 * 0.72), 1.9, 3.8); catCtx.show = S.mode === 'walk' || S.mode === 'search'; cat.tick(dt, catCtx)
+  if (was && !cat.on) { toast(T('catGone')); ui() } const b = $('catBadge'); if (cat.on) b.style.setProperty('--left', Math.round(cat.left / 1.8) + '%')
+}
 function granTick(dt) {
   GP.x = S.pos.x; GP.z = S.pos.z; GP.yaw = S.yaw; GP.torch = S.torch; GP.hidden = !!S.hide; gran.tick(dt, GP)
   const want = Math.max(gran.heart(), S.hide ? 1.2 + S.hide.air * 0.3 : 0); if (!S.listen && S.mode !== 'search' && S.mode !== 'caught' && audio.heartRate !== want) audio.heart(want)
@@ -277,6 +372,8 @@ function scareTick(dt) {
 function startDeath(d, o) {
   hideNote(); stopListen(); S.mode = 'death'; S.op = S.hold = null; S.timers.length = 0; face.visible = figure.visible = false; if (document.pointerLockElement) document.exitPointerLock()
   const first = !save.book[d.id]; save.book[d.id] = (save.book[d.id] || 0) + 1; save.deaths++
+  S.diedAt = { area: S.area, x: S.pos.x, z: S.pos.z, yaw: S.yaw }; save.adeaths = save.adeaths || {}; save.adeaths[S.area] = (save.adeaths[S.area] || 0) + 1
+  P.message('gameplay_stopped'); P.track('progression_failed', { area: S.area, death: d.id, deaths: save.deaths, secs: Math.round(save.secs) })
   if (o) { save.marks[o.id] = 1; if (o.mark) o.mark.visible = true } store()
   S.room = d.room ?? Math.ceil(d.id / 2) - 1; audio.chase(false); gran.face.visible = false; $('sub').classList.add('hide')
   const ox = o ? o.x : S.pos.x - Math.sin(S.yaw) * 1.6, oz = o ? o.z : S.pos.z - Math.cos(S.yaw) * 1.6, ang = Math.atan2(S.pos.x - ox, S.pos.z - oz)
@@ -336,18 +433,36 @@ function respawn() {
   const sp = AREAS[S.area].spawn; S.pos.set(sp[0], EYE, sp[1]); S.yaw = sp[2]; S.pitch = camera.aspect < 1 ? -0.1 : 0; S.roll = S.lean = S.bob = 0; S.aim = S.hold = S.op = null; S.timers.length = 0; S.listen = false
   audio.listen(null); audio.heart(0); spot.visible = S.torch; S.sc = { t: 0, next: R(8, 12), step: 0 }; S.mode = 'walk'; setArea(S.area)
 }
-function retry() { clearDeath(); respawn(); if (gran.state !== 'off') gran.reset(S.pos.x, S.pos.z); S.blackA = 1; S.blackT = 0; S.blackV = 1.5 }
+function retryHere() {
+  const d = S.diedAt; clearDeath(); respawn(); if (d && d.area === S.area) { const [x, z] = house.collide(d.x, d.z); S.pos.x = x; S.pos.z = z; S.yaw = d.yaw }
+  if (gran.state !== 'off') gran.reset(S.pos.x, S.pos.z); S.blackA = 1; S.blackT = 0; S.blackV = 2.5; P.message('gameplay_started'); P.track('continue_here', { area: S.area })
+}
+// the three rewarded buttons: the reward only on 'rewarded'; nothing at all without a bridge
+function adCont() { P.rewardedAd('continue', (ok) => { if (ok && S.mode === 'card') retryHere(); else ui() }); ui() }
+function adCat(fromCard) { P.rewardedAd('cat', (ok) => { if (ok) { catGo(); if (fromCard && S.mode === 'card') retry() } else toast(T('adNone')); ui() }); ui() }
+function catGo() { cat.start(S.pos.x, S.pos.z, S.yaw); toast(T('catCome')); P.track('cat_called', { area: S.area }) }
+function adHint() { P.rewardedAd('hint', (ok) => { if (ok) { const o = nextThing(); if (o) glowOn(o); S.stuck = 0; P.track('hint_used', { area: S.area, thing: o ? o.id : '' }) } else toast(T('adNone')); ui() }); ui() }
+function retry() { clearDeath(); respawn(); if (gran.state !== 'off') gran.reset(S.pos.x, S.pos.z); S.blackA = 1; S.blackT = 0; S.blackV = 1.5; P.message('gameplay_started'); P.interstitial('retry') }
 
 // ---- screens
 // the flashlight button is a picture, not a word (12-11 사용자 "조작에 그냥 아이콘그림 쓸수 있으면 그걸 쓰는게 맞지"): a torch body + its beam, the beam gone when it is off
 const TORCH_ICON = '<svg viewBox="0 0 48 24" aria-hidden="true"><path class="beam" d="M30 8 L47 1 L47 23 L30 16 Z"/><rect x="3" y="8" width="17" height="8" rx="2"/><path d="M20 6 L30 4 L30 20 L20 18 Z"/><rect x="9" y="10.5" width="5" height="3" rx="1" class="sw"/></svg>'
+const CONT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 A9 9 0 1 1 3.6 15 L6.4 13.9 A6 6 0 1 0 12 6 L12 9.5 L6.5 4.8 L12 0 Z"/><path d="M10 9 L16 12 L10 15 Z"/></svg>'
+const HINT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2 H16 L20 6 V22 H5 Z M15 3 V7 H19" fill-rule="evenodd"/><path class="eye" d="M10 9.5 Q10 7.5 12.5 7.5 Q15 7.5 15 9.5 Q15 11 13.2 11.6 Q12.6 11.9 12.6 13 H11.4 Q11.4 11.2 12.6 10.7 Q13.6 10.3 13.6 9.6 Q13.6 8.8 12.5 8.8 Q11.4 8.8 11.4 9.8 Z M11.3 14.2 H12.7 V15.6 H11.3 Z"/></svg>'
+// a rewarded button: icon + short word + AD tag; shown only when an ad can come (portal.js canReward), so itch and web-play never see one
+function adButton(id, icon, key, show) { const b = $(id); b.classList.toggle('hide', !show); if (!show) return; const txt = T(key); if (b.dataset.t !== txt) { b.innerHTML = icon + '<span></span><b>AD</b>'; b.querySelector('span').textContent = txt; b.dataset.t = txt; b.setAttribute('aria-label', txt) } b.disabled = P.adPending }
 function ui() {
   const m = S.mode, hid = m === 'hide' && !!S.hide, walk = m === 'walk' || m === 'search', o = walk ? S.aim : null, can = m === 'walk' && o && usable(o)
   $('hud').classList.toggle('hide', m === 'title' || m === 'story' || m === 'end' || m === 'death' || m === 'card' || m === 'caught'); $('walkUi').classList.toggle('hide', !walk && !hid)
   $('ret').classList.toggle('on', !!o); const aim = $('aim'); aim.classList.toggle('hide', !o); if (o) aim.textContent = T(o.n) + (usable(o) ? '' : ' · ' + T('checked'))
   const b = $('actBtn'); b.classList.toggle('hide', !can && !hid); b.classList.toggle('ear', S.listen); b.classList.toggle('breath', hid && S.hide.near); b.classList.toggle('hold', hid && S.hide.hold); if (hid) b.textContent = T(S.hide.near ? 'holdBreath' : 'actOut'); else if (can) b.textContent = T(S.listen ? 'listening' : actLabel(o))
   const hint = $('hint'), showHint = walk && !save.heard; hint.classList.toggle('hide', !showHint); if (showHint) hint.textContent = T(save.used ? 'hintEar' : S.touch ? 'hintTouch' : 'hintPc')
-  $('roomName').textContent = T('a_' + S.area); $('inv').textContent = Object.keys(save.inv).map((k) => T('i_' + k)).join(' · ')
+  $('roomName').textContent = T('a_' + S.area); goalUi()
+  const can2 = P.canReward(), card = m === 'card'
+  adButton('adCont', CONT_ICON, 'adCont', card && can2 && !!S.diedAt)
+  adButton('adCatCard', CAT_ICON, 'adCat', card && can2 && !cat.on && (save.adeaths && save.adeaths[S.area]) >= 2)
+  adButton('adHint', HINT_ICON, 'adHint', m === 'walk' && can2 && S.stuck >= 180 && !S.glow)
+  const cb = $('catBadge'); cb.classList.toggle('hide', !cat.on); if (!cb.firstElementChild) cb.innerHTML = CAT_ICON
   const tb = $('torchBtn'); if (!tb.firstElementChild) tb.innerHTML = TORCH_ICON; tb.setAttribute('aria-label', T('torch')); tb.title = T('torch'); tb.classList.toggle('off', !S.torch)
 }
 function applyText() {
@@ -357,12 +472,20 @@ function applyText() {
   $('tapStart').textContent = T(save.started ? 'cont' : 'start'); ui()
 }
 function applySet() { audio.vol.music = save.set.music; audio.vol.sfx = save.set.sfx; audio.apply(); setGore(save.set.gore); store() }
-function pause() { S.paused = true; for (const k in K) K[k] = false; J.x = J.y = 0; S.hold = null; stopListen(); if (document.pointerLockElement) document.exitPointerLock() }
+function pause() { if (!S.paused && S.mode !== 'title') P.message('gameplay_stopped'); S.paused = true; for (const k in K) K[k] = false; J.x = J.y = 0; S.hold = null; stopListen(); if (document.pointerLockElement) document.exitPointerLock() }
 const clockText = () => { const m = Math.min(359, Math.floor(save.secs / 2)); return '0' + Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') }
 const ST = () => STORY[save.set.lang] || STORY.en
 let noteTimer = 0
 const hideNote = () => { clearTimeout(noteTimer); $('note').classList.add('hide') }
-function showNote(n) { clearTimeout(noteTimer); const el = $('note'); el.textContent = ST().notes[n] || ''; el.classList.remove('hide'); noteTimer = setTimeout(() => el.classList.add('hide'), 6500) }
+// a longer note stays longer: about the time it takes to read it
+function showNote(n, text) { clearTimeout(noteTimer); const el = $('note'), t = text ?? ST().notes[n] ?? ''; el.textContent = t; el.classList.remove('hide'); noteTimer = setTimeout(() => el.classList.add('hide'), Math.max(6500, t.length * (save.set.lang === 'ko' ? 80 : 45))) }
+// the notes picked up so far, in the order of the story: read again from the pause menu
+const readNotes = () => [...house.things.filter((o) => o.kind === 'note' && save.done[o.id]).sort((a, b) => a.note - b.note).map((o) => ST().notes[o.note]), ...secrets().filter((o) => save.done[o.id]).sort((a, b) => a.secret - b.secret).map((o) => ST().secrets[o.secret])]
+function openNotes() {
+  audio.play('page'); const body = $('panelBody'); body.textContent = ''; $('panelTitle').textContent = T('notesTitle')
+  for (const t of readNotes()) body.append(el('div', 'paper', t))
+  const b = el('button', 'sub', T('back')); b.onclick = () => { $('panelTitle').textContent = T('settings'); openPanel() }; const r = el('div', 'row wide'); r.append(b); body.append(r); body.scrollTop = 0
+}
 function intro(then) {
   audio.unlock(); const lines = ST().intro; let i = 0; const box = $('story'), p = $('storyText')
   $('title').classList.add('hide'); $('storyTap').textContent = T('tapNext'); box.classList.remove('hide'); S.mode = 'story'
@@ -374,19 +497,21 @@ function start() {
   if (S.mode === 'story') return
   if (!save.started && !save.introSeen) { save.introSeen = 1; store(); intro(start); return }
   audio.unlock(); $('title').classList.add('hide'); $('end').classList.add('hide'); clearDeath()
-  if (!save.started) { save.started = 1; save.area = 'r102'; if (!save.seed) save.seed = newSeed(); store() }
+  if (!save.started) { save.started = 1; save.area = 'r102'; save.floors = {}; if (!save.seed) save.seed = newSeed(); store(); P.track('progression_started', { seed: save.seed % 1000 }) }
+  P.showBanner(false); P.message('gameplay_started')
   gran.begin(save.secs < GRAN.first ? GRAN.first - save.secs : R(4, 8))
   S.area = AREAS[save.area] ? save.area : 'r102'; syncHouse(); respawn(); S.sc = { t: 0, next: 8, step: 1 }; S.blackA = 1; S.blackT = 0; S.blackV = 0.8; audio.play('slam')
 }
-function home() { closeScreens(); hideNote(); exitHide(true); clearDeath(); gran.off(); audio.chase(false); S.mode = 'title'; audio.heart(0); audio.listen(null); spot.visible = true; setArea('corr', true); $('end').classList.add('hide'); $('title').classList.remove('hide'); S.blackT = 0; applyText() }
+function home() { closeScreens(); hideNote(); exitHide(true); clearDeath(); gran.off(); cat.g.visible = false; audio.chase(false); S.mode = 'title'; audio.heart(0); audio.listen(null); spot.visible = true; setArea('corr', true); $('end').classList.add('hide'); $('title').classList.remove('hide'); S.blackT = 0; applyText(); P.message('gameplay_stopped'); P.showBanner(true) }
 function ending() {
-  S.mode = 'end'; const time = clockText(); save.started = 0; store(); audio.heart(0); audio.listen(null); audio.box(false); audio.mood(0); audio.play('dawn'); rainSound(false); if (document.pointerLockElement) document.exitPointerLock()
+  S.mode = 'end'; const time = clockText(); P.track('progression_completed', { secs: Math.round(save.secs), deaths: save.deaths }); P.message('gameplay_stopped'); save.started = 0; store(); audio.heart(0); audio.listen(null); audio.box(false); audio.mood(0); audio.play('dawn'); rainSound(false); if (document.pointerLockElement) document.exitPointerLock()
   $('black').style.background = 'linear-gradient(#15140f,#5a3a26 70%,#a8875a)'; S.blackA = S.blackT = 1
   $('endSub').textContent = T('endSub', { time }); $('endDeaths').textContent = save.deaths;
-  $('endStory').innerHTML = ST().ending.map((l) => l.replace('{time}', time).replace(/[&<>]/g, (c) => '&#' + c.charCodeAt(0) + ';')).join('<br>'); $('note').classList.add('hide')
+  const esc = (l) => l.replace('{time}', time).replace(/[&<>]/g, (c) => '&#' + c.charCodeAt(0) + ';'), all = secretsGot() === secrets().length
+  $('endStory').innerHTML = ST().ending.map(esc).join('<br>') + (all ? '<span class="trueEnd">' + ST().trueEnd.map(esc).join('<br>') + '</span>' : ''); $('note').classList.add('hide'); if (all) P.track('true_ending', { secs: Math.round(save.secs) })
   $('end').classList.remove('hide'); ui()
 }
-function newRun() { save.seed = newSeed(); save.started = 0; save.deaths = 0; save.secs = 0; save.inv = {}; save.done = {}; save.marks = {}; save.area = 'r102'; delete save.used; delete save.heard; store() }
+function newRun() { save.seed = newSeed(); save.started = 0; save.floors = {}; save.adeaths = {}; cat.stop(); glowOff(); S.stuck = 0; save.deaths = 0; save.secs = 0; save.inv = {}; save.done = {}; save.marks = {}; save.area = 'r102'; delete save.used; delete save.heard; store() }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
 function openPanel() {
   pause(); audio.play('click'); const body = $('panelBody'); body.textContent = ''
@@ -398,13 +523,15 @@ function openPanel() {
   row(T('shake'), tog(T(save.set.shake ? 'on' : 'off'), () => { save.set.shake = !save.set.shake }))
   row(T('gore'), tog(T(save.set.gore ? 'strong' : 'weak'), () => { save.set.gore = !save.set.gore }))
   row(T('full'), tog(T(document.fullscreenElement ? 'on' : 'off'), () => { try { if (document.fullscreenElement) document.exitFullscreen(); else { const p = document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}) } } catch (e) { /* not allowed here */ } }))
+  if ((S.mode === 'walk' || S.mode === 'search' || S.mode === 'hide') && P.canReward() && !cat.on) { const c = el('button', 'adBtn'); c.id = 'adCatMenu'; c.innerHTML = CAT_ICON + '<span></span><b>AD</b>'; c.querySelector('span').textContent = T('adCat'); c.onclick = () => { closeScreens(); adCat(false) }; row('', c, true) }
+  const nr = readNotes().length; if (S.mode !== 'title' && nr) { const n = el('button', 'sub', T('notesBtn') + ' · ' + nr); n.id = 'notesBtn'; n.onclick = openNotes; row('', n, true) }
   if (S.mode !== 'title') {
     const b = el('button', 'sub', T('restart')); b.onclick = () => { closeScreens(); newRun(); $('deathCard').classList.add('hide'); start() }; row('', b, true)
     const h = el('button', 'sub', T('home')); h.onclick = home; row('', h, true)
   }
   $('panel').classList.remove('hide')
 }
-function closeScreens() { $('panel').classList.add('hide'); S.paused = false }
+function closeScreens() { $('panel').classList.add('hide'); if (S.paused && (S.mode === 'walk' || S.mode === 'hide')) P.message('gameplay_started'); S.paused = false }
 
 // ---- input. Touch: left thumb = stick, anywhere else = look. Mouse: click locks the pointer, then move = look, click = act. Keys: WASD / arrows, E, F.
 function setTouch(v) { if (S.touch === v) return; S.touch = v; document.body.classList.toggle('touch', v); ui() }
@@ -415,7 +542,7 @@ function look(dx, dy, k) {
   if (S.mode !== 'walk' && S.mode !== 'search') return; S.yaw -= dx * k; S.pitch = clamp(S.pitch - dy * k, -1.15, 1.0)
 }
 canvas.addEventListener('pointerdown', (e) => {
-  if (S.paused) return; audio.unlock()
+  if (S.paused || S.ad) return; audio.unlock()
   if (e.pointerType === 'mouse') { if (S.mode !== 'walk' && S.mode !== 'hide') return; if (lockOn()) actDown(); else { MS.drag = true; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}) } catch (err) { /* not allowed here */ } } return }
   setTouch(true)
   if (!TP.move && S.mode === 'walk' && e.clientX < window.innerWidth * 0.45 && e.clientY > window.innerHeight * 0.35) { TP.move = { id: e.pointerId, x0: e.clientX, y0: e.clientY }; joyAt(e.clientX, e.clientY) }
@@ -428,7 +555,7 @@ canvas.addEventListener('pointermove', (e) => {
   else if (TP.look && e.pointerId === TP.look.id) { look(e.clientX - TP.look.x, e.clientY - TP.look.y, 0.0055); TP.look.x = e.clientX; TP.look.y = e.clientY }
 })
 function pointerUp(e) {
-  if (S.mode === 'card' && !S.paused && S.dz.t - S.dz.cardAt > 0.8) retry()
+  if (S.mode === 'card' && !S.paused && !S.ad && S.dz.t - S.dz.cardAt > 0.8) retry()
   if (e.pointerType === 'mouse') { MS.drag = false; if (lockOn()) actUp(); return }
   if (TP.move && e.pointerId === TP.move.id) { TP.move = null; J.x = J.y = 0; joyAt() }
   if (TP.look && e.pointerId === TP.look.id) TP.look = null
@@ -441,6 +568,7 @@ window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); K[k] = 
 window.addEventListener('blur', () => { for (const k in K) K[k] = false })
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase()
+  if (S.ad) return
   if (S.paused) { if (k === 'escape') closeScreens(); return }
   if (k === 'enter' || k === ' ') { if (S.mode === 'title') start(); else if (S.mode === 'card' && S.dz.t - S.dz.cardAt > 0.8) retry(); return }
   if (k.startsWith('arrow')) e.preventDefault()
@@ -450,9 +578,11 @@ window.addEventListener('keydown', (e) => {
 const on = (id, fn) => $(id).addEventListener('click', (e) => { e.stopPropagation(); fn() })
 $('title').addEventListener('click', start)
 on('tSet', openPanel); on('setBtn', openPanel); on('panelClose', () => { audio.play('click'); closeScreens() })
-on('torchBtn', torchToggle); on('replayBtn', () => { newRun(); start() })
+on('torchBtn', torchToggle); on('adCont', adCont); on('adCatCard', () => adCat(true)); on('adHint', adHint); on('replayBtn', () => { newRun(); start() })
 window.addEventListener('resize', resize)
-document.addEventListener('visibilitychange', () => { audio.vol.live = !document.hidden; audio.apply() })
+// sound only while the page is seen, the portal allows it and no ad is open
+function liveAudio() { audio.vol.live = !document.hidden && (!P || (P.audioOn && !P.adOpen && !P.adPending && !P.portalPaused)); audio.apply() }
+document.addEventListener('visibilitychange', liveAudio)
 
 // ---- frame
 let last = performance.now(), clockShown = ''
@@ -463,6 +593,8 @@ function lights(dt) {
   const A = AREAS[S.area]; if (A.swing) bulbLight.position.x = A.bulb[0] + Math.sin(Math.sin(S.t * 1.3) * 0.4) * 0.63
   bulbLight.intensity = S.out ? 0 : BULB * lit; spot.intensity = BEAM * (S.flick > 0 && Math.random() < 0.3 ? 0.2 : 1)
 }
+let sampleT = 0, sampleF = 0
+function playTick(dt) { P.playSec += dt; S.stuck += dt; if ((S.stuck >= 180) !== !!S.stuckUi) { S.stuckUi = S.stuck >= 180; ui() } glowTick(dt); sampleT += dt; sampleF++; if (sampleT >= 30) { P.track('performance_sample', { fps: Math.round(sampleF / sampleT), area: S.area, secs: Math.round(save.secs) }); sampleT = sampleF = 0 } }
 function update(dt) {
   const m = S.mode; S.t += dt
   for (let i = S.timers.length - 1; i >= 0; i--) if (S.t >= S.timers[i].at) S.timers.splice(i, 1)[0].fn()
@@ -470,7 +602,8 @@ function update(dt) {
   rain.visible = !!S.out && house.group.visible; if (rain.visible) rain.position.set(camera.position.x, -(S.t * 9 % 6), camera.position.z)
   // the last look back: once you hold the gate key and are past the middle of the yard, she stands in the back door. She never steps out.
   const bd = house.byId.backdoor; if (S.out && m === 'walk' && !S.sil && save.inv.gateKey && S.pos.z > 34.6) { S.sil = true; audio.play('creakSlow', 1.2); say('gBack'); S.wob = Math.max(S.wob, 0.5) } bd.sil.visible = !!(S.out && S.sil)
-  if (m === 'walk') { save.secs += dt; scareTick(dt); moveTick(dt); aimTick(); if (S.hold) { S.hold.t += dt; if (!S.listen && S.hold.t > 0.32) startListen(S.hold.o) } granTick(dt) }
+  if (m === 'walk' || m === 'search' || m === 'hide') { playTick(dt); catTick(dt) } else if (cat.on) cat.g.visible = false
+  if (m === 'walk') { save.secs += dt; scareTick(dt); moveTick(dt); aimTick(); hideNearTick(); if (S.hold) { S.hold.t += dt; if (!S.listen && S.hold.t > 0.32) startListen(S.hold.o) } granTick(dt) }
   else if (m === 'search') { save.secs += dt; granTick(dt); const p = S.op; if (p) { p.t += dt; if (p.t >= p.wait) { S.op = null; found(p.o) } } }
   else if (m === 'hide') { save.secs += dt; hideTick(dt); if (S.mode === 'hide') granTick(dt) }
   else if (m === 'caught') caughtTick(dt)
@@ -490,21 +623,28 @@ function update(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now
-  if (!S.paused) {
+  if (!S.paused && !S.ad) {
     if (S.mode === 'title') { S.t += dt; lights(dt); camera.position.set(-5.3, EYE + Math.sin(S.t * 1.5) * 0.006, 1.1); camera.rotation.set(-0.04, -PI / 2 + Math.sin(S.t * 0.2) * 0.22, 0); const dv = S.blackT - S.blackA; S.blackA += clamp(dv, -dt, dt); $('black').style.opacity = S.blackA.toFixed(3) }
     else update(dt)
   }
-  post.render(scene, camera, S.t, clamp(S.wob + S.shake * 0.5 + S.flash)); lensDraw(S.paused ? 0 : dt)
+  post.render(scene, camera, S.t, clamp(S.wob + S.shake * 0.5 + S.flash)); lensDraw(S.paused || S.ad ? 0 : dt)
 }
 
 // ---- go
 setGore(save.set.gore); audio.vol.music = save.set.music; audio.vol.sfx = save.set.sfx
 setTouch((window.matchMedia && window.matchMedia('(pointer:coarse)').matches) || navigator.maxTouchPoints > 0)
 resize(); syncHouse(); setArea('corr', true); S.mode = 'title'; $('title').classList.remove('hide'); applyText(); requestAnimationFrame(frame)
-const bridge = window.bridge
-if (bridge && bridge.initialize) bridge.initialize().then(() => { try { bridge.platform.sendMessage('game_ready') } catch (e) { /* older bridge */ } }).catch(() => {})
+// an open ad holds the world: no clock, no landlady, no input, no sound (PLAYBOOK 925)
+function adHold(v) { S.ad = v; if (v) { for (const k in K) K[k] = false; J.x = J.y = 0; TP.move = TP.look = null; joyAt(); S.hold = null; stopListen(); if (document.pointerLockElement) document.exitPointerLock() } else last = performance.now(); ui() }
+P.init().then(async () => {
+  if (!P.ready) return
+  liveAudio(); const t = await P.saveGet(KEY); let raw = null; try { raw = t && JSON.parse(t) } catch (e) { raw = null }
+  // the portal copy wins only when it is newer and the run has not begun on this page
+  if (raw && typeof raw === 'object' && Number(raw.savedAt) > (save.savedAt || 0) && S.mode === 'title') { const m = merge(raw); for (const k in save) delete save[k]; Object.assign(save, m); if (urlLang && TEXT[urlLang[1]]) save.set.lang = urlLang[1]; applySet(); syncHouse(); applyText() }
+  if (S.mode === 'title') P.showBanner(true)
+})
 // debug hook for screenshots and checks
-window.__mh = { home, state: S, save, audio, house, touch: setTouch, settings: openPanel, close: closeScreens, end: ending, retry,
+window.__mh = { home, state: S, portal: P, cat, nextThing, glowOn, retryHere, save, audio, house, touch: setTouch, settings: openPanel, close: closeScreens, end: ending, retry,
   // stand somewhere: go('corr', x, z, yaw, pitch); without x = the area entrance
   go(area, x, z, yaw, pitch = 0) { $('title').classList.add('hide'); $('end').classList.add('hide'); exitHide(true); clearDeath(); syncHouse(); S.area = area; respawn(); if (x !== undefined) { S.pos.x = x; S.pos.z = z; S.yaw = yaw; S.pitch = pitch } S.blackA = S.blackT = 0; S.sc.next = 999 },
   // stand in front of a thing and look at it

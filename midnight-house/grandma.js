@@ -4,7 +4,15 @@
 import { THREE, kit, R } from './models.js'
 const PI = Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), pick = (a) => a[Math.floor(Math.random() * a.length)]
 // every number of the table in one place. chaseK = times the player's walking speed.
-export const GRAN = { walk: 0.9, chaseK: 1.1, seeOn: 12, seeOff: 4, cone: PI / 4, hear: 8, suspect: 1, lose: 5, search: 15, door: 2, look: 3, room: 10, touch: 0.75, near: 2, first: 41, rest: [0.6, 2.2], away: [6, 13], fake: [5, 9], f2Odds: 0.22, f2Legs: [4, 6] } // first: she comes down 41 s in (footsteps above from 35 s); rest/away/fake: seconds between legs, off the floor, footsteps only; f2: a stay on the upper floor of 4-6 legs
+// first: she comes down 41 s in (footsteps above from 35 s); away: seconds in her room after the upstairs round (footsteps only); retreat: seconds in her room after a chase she lost
+export const GRAN = { walk: 0.9, chaseK: 0.95, seeOn: 12, seeOff: 4, cone: PI / 4, hear: 8, suspect: 1, lose: 5, search: 15, door: 2, look: 3, touch: 0.75, near: 2, first: 41, away: [30, 60], retreat: [40, 60] }
+// her round (12-11 사용자 "피하는 루틴이라도 있는거니? 동선이나"): the same order every time. Ground floor round (down the stairs, back up them),
+// away in her room, upstairs round (out of her room, back into it), away, and again. [x, z, seconds she stands there]; the long stops are
+// the rooms she looks into. Each round takes 60-90 s (tools/route_check.mjs).
+export const ROUND = {
+  f1: [[6.3, 1, 2], [2.5, 1, 2], [-1.3, 5.0, 8], [-1.2, 1, 1], [-7.8, 1, 4], [-4.6, 1, 2], [1.2, 1, 2], [4.6, 1, 2], [9.6, 1, 0.5]],
+  f2: [[16, 4.3, 2], [15.2, 1, 2], [11.8, 1, 3], [13.6, -1.6, 9], [18.2, 1, 4], [16.3, 1, 1.5], [16, 4.3, 10]],
+}
 const NAMES = { 위층: 'up', 순찰: 'patrol', 확인: 'check', 의심: 'suspect', 쫓기: 'chase', 수색: 'search', 잡기: 'catch' }
 const MUFF = { gStep: 'gStepM', spoon: 'spoonM' }
 
@@ -118,9 +126,8 @@ export function makeGrandma(house, AREAS, audio, speed, on) {
   for (let i = nodes.length - 1; i >= 0; i--) if (!nodes[i].e.length) nodes.splice(i, 1)
   const nearest = (x, z, ok) => { let best = null, bd = 1e9; for (const n of nodes) { if (ok && !ok(n)) continue; const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n } } return best }
   const st = house.byId.stairs, stairNode = nearest(st ? st.x : 6, st ? st.z : 1)
-  const HALL = { corr: 1, entry: 1, kitchen: 1, stair: 1, f2corr: 1 } // her round: both corridors, the stairs between them, the entrance and the kitchen
-  const rounds = nodes.filter((n) => n.tag !== 'door' && HALL[n.area]), rooms = nodes.filter((n) => n.tag === 'room' && !HALL[n.area])
-  const UP2 = { f2corr: 1, laundry: 1, granny: 1 }, rounds2 = rounds.filter((n) => UP2[n.area]), rooms2 = rooms.filter((n) => UP2[n.area])
+  const HALL = { corr: 1, entry: 1, kitchen: 1, stair: 1, f2corr: 1 }, rounds = nodes.filter((n) => n.tag !== 'door' && HALL[n.area]) // after a death she starts from the farthest of these
+  const UP2 = { f2corr: 1, laundry: 1, granny: 1 }, floorOf = (x, z) => (UP2[house.areaAt(x, z)] ? 'f2' : 'f1')
   const route = (ax, az, bx, bz) => {
     if (clear(ax, az, bx, bz)) return [[bx, bz]]
     const dist = new Map(), prev = new Map(), open = []
@@ -139,7 +146,8 @@ export function makeGrandma(house, AREAS, audio, speed, on) {
 
   const G = {
     g, lamp, face: faceKit.g, nodes, state: 'off', x: 0, z: 0, yaw: 0, headYaw: 0, t: 0, walked: 0, path: [], dwell: 0, fear: 0, seeing: false, present: false,
-    sawT: 99, lastX: 0, lastZ: 0, susT: 0, lookT: 0, searchT: 0, repT: 0, doorT: 0, doorO: null, relock: null, upT: 0, stepT: 0, first: false, fakes: 0, f2: 0, back: null, goUp: false, roomStay: false, spoonT: 3, stepAt: 0, bag: [], P: null,
+    sawT: 99, lastX: 0, lastZ: 0, susT: 0, lookT: 0, searchT: 0, repT: 0, doorT: 0, doorO: null, relock: null, upT: 0, stepT: 0, first: false, back: null, goUp: false, spoonT: 3, stepAt: 0, P: null,
+    floor: 'f1', ri: 0, lapT: -1, laps: [], chased: false, retreat: false, chases: 0,
   }
   const sound = (name, v = 1) => {
     const P = G.P; if (!P) return; const dx = G.x - P.x, dz = G.z - P.z, d = Math.hypot(dx, dz) || 0.01; let vol = v * Math.pow(Math.max(0, 1 - d / 15), 1.5); if (vol < 0.02) return
@@ -166,41 +174,49 @@ export function makeGrandma(house, AREAS, audio, speed, on) {
   }
   const goTo = (x, z) => { G.path = route(G.x, G.z, x, z) }
   const set = (s) => {
-    const was = G.state; G.state = s; G.present = s !== 'off' && s !== 'up'; g.visible = G.present; G.dwell = 0; G.goUp = false; G.roomStay = false
+    const was = G.state; G.state = s; G.present = s !== 'off' && s !== 'up'; g.visible = G.present; G.dwell = 0; G.goUp = false
     if (was === 'chase' && s !== 'chase') audio.chase(false)
     if (s === 'suspect') { G.susT = 0; G.path = []; sound('gWho', 1.3); on.say('gWho') }
-    else if (s === 'chase') { G.repT = 0; audio.chase(true); sound('gEat', 1.4); on.say('gEat') }
+    else if (s === 'chase') { if (was !== 'chase' && !G.chased) G.chases++; G.chased = true; G.repT = 0; audio.chase(true); sound('gEat', 1.4); on.say('gEat') }
     else if (s === 'search') { G.searchT = GRAN.search; G.lookT = 0; G.path = [] }
     else if (s === 'check') { G.lookT = GRAN.look; goTo(G.lastX, G.lastZ) }
     else if (s === 'catch') G.path = []
     else if (s === 'patrol') nextPatrol()
   }
   const goUpstairs = (sec) => { G.state = 'up'; G.present = false; g.visible = false; G.upT = sec; G.stepT = R(3, 6); G.path = [] }
+  // the next stop of her round (a noise or a chase in between does not lose her place)
   function nextPatrol() {
-    const P = G.P, r = Math.random(); G.goUp = G.roomStay = false
-    let n
-    // a stay upstairs: several legs in a row between the upper corridor, the laundry and her own room
-    if (!G.f2 && rounds2.length && Math.random() < GRAN.f2Odds) G.f2 = Math.round(R(GRAN.f2Legs[0], GRAN.f2Legs[1]))
-    if (G.f2 > 0) { G.f2--; if (rooms2.length && Math.random() < 0.35) { n = pick(rooms2); G.roomStay = true } else { const far = rounds2.filter((m) => Math.hypot(m.x - G.x, m.z - G.z) > 1); n = pick(far.length ? far : rounds2) } }
-    else if (r < 0.14 && !(P && Math.hypot(P.x - stairNode.x, P.z - stairNode.z) < 10)) { n = stairNode; G.goUp = true }
-    else if (r < 0.36 && rooms.length) { n = pick(rooms); G.roomStay = true }
-    else { if (!G.bag.length) G.bag = rounds.slice().sort(() => Math.random() - 0.5); n = G.bag.pop(); if (Math.hypot(n.x - G.x, n.z - G.z) < 1 && G.bag.length) n = G.bag.pop() }
-    goTo(n.x, n.z)
+    G.goUp = false; const r = ROUND[G.floor]; if (G.ri === 0 && G.lapT < 0) G.lapT = G.t
+    const p = r[Math.min(G.ri, r.length - 1)]; goTo(p[0], p[1])
   }
-  // nothing found: mostly back to the round, sometimes a fake leave (walk off, then come back to the same spot once)
-  const nothing = () => { const fx = G.lastX, fz = G.lastZ; set('patrol'); if (Math.random() < 0.3) { const far = rounds.filter((n) => { const d = Math.hypot(n.x - fx, n.z - fz); return d > 3.5 && d < 8 }); if (far.length) { const n = pick(far); goTo(n.x, n.z); G.goUp = G.roomStay = false; G.back = [fx, fz] } } }
+  // a stop is over: the next one, or at the end of the round the other floor (f1 -> up the stairs to f2) or her room (f2 -> away)
+  function stopDone() {
+    G.ri++; if (G.ri < ROUND[G.floor].length) { nextPatrol(); return }
+    if (G.lapT >= 0) G.laps.push([G.floor, G.t - G.lapT]); G.lapT = -1; G.ri = 0; G.floor = G.floor === 'f1' ? 'f2' : 'f1'; leave(R(GRAN.away[0], GRAN.away[1]))
+  }
+  const startAt = () => (G.floor === 'f2' ? { x: ROUND.f2[0][0], z: ROUND.f2[0][1], yaw: 0 } : { x: stairNode.x, z: stairNode.z, yaw: -PI / 2 }) // where the next round begins: her door upstairs, the foot of the stairs downstairs
+  // into her room (or up the stairs) and gone for sec seconds; never while the player watches from close by
+  function leave(sec) { const P = G.P; if (P && !P.hidden && Math.hypot(P.x - G.x, P.z - G.z) < 8 && los(G.x, G.z, P.x, P.z)) { G.dwell = 1.5; G.goUp = sec; return } G.chased = G.retreat = false; goUpstairs(sec) }
+  // nothing found: back to the round where she left it, sometimes a fake leave (walk off, then come back to the same spot once).
+  // After a chase she gives up for a while: back to her room (from upstairs) or up the stairs (from downstairs), 40-60 s away.
+  const nothing = () => {
+    const fx = G.lastX, fz = G.lastZ; set('patrol')
+    if (G.chased) { G.retreat = true; const f2 = floorOf(G.x, G.z) === 'f2', p = f2 ? ROUND.f2[ROUND.f2.length - 1] : ROUND.f1[ROUND.f1.length - 1]; goTo(p[0], p[1]); G.floor = f2 ? 'f1' : 'f2'; G.ri = 0; G.lapT = -1; return } // the next round is on the other floor
+    if (Math.random() < 0.3) { const far = rounds.filter((n) => { const d = Math.hypot(n.x - fx, n.z - fz); return d > 3.5 && d < 8 }); if (far.length) { const n = pick(far); goTo(n.x, n.z); G.back = [fx, fz] } }
+  }
   function searchPoint() { for (let i = 0; i < 8; i++) { const x = G.lastX + R(-4, 4), z = G.lastZ + R(-4, 4), [cx, cz] = house.collide(x, z, 0.3); if (house.areaAt(x, z) && Math.hypot(cx - x, cz - z) < 0.02) { goTo(x, z); return } } const n = nearest(G.lastX + R(-3, 3), G.lastZ + R(-3, 3)); goTo(n.x, n.z) }
 
   Object.assign(G, {
     los, route,
     // start of a run: upstairs for sec seconds, footsteps a little before she comes down
-    begin(sec) { G.first = true; G.fakes = 0; G.f2 = 0; G.back = null; G.relock = null; G.doorT = 0; audio.chase(false); goUpstairs(Math.max(sec, 5)); G.stepT = Math.max(0.4, G.upT - 6) },
+    begin(sec) { G.first = true; G.floor = 'f1'; G.ri = 0; G.lapT = -1; G.chased = G.retreat = false; G.back = null; G.relock = null; G.doorT = 0; audio.chase(false); goUpstairs(Math.max(sec, 5)); G.stepT = Math.max(0.4, G.upT - 6) },
     // after a death: back on her round, as far from the player as the house allows
-    reset(px, pz) { let far = rounds[0], bd = -1; for (const n of rounds) { const d = Math.hypot(n.x - px, n.z - pz); if (d > bd) { bd = d; far = n } } G.x = far.x; G.z = far.z; G.sawT = 99; G.back = null; G.doorT = 0; G.headYaw = 0; faceKit.g.visible = false; set('patrol') },
+    reset(px, pz) { let bd = -1; for (const f in ROUND) ROUND[f].forEach((p, i) => { const d = Math.hypot(p[0] - px, p[1] - pz); if (d > bd) { bd = d; G.x = p[0]; G.z = p[1]; G.floor = f; G.ri = i } }); G.lapT = -1; G.chased = G.retreat = false; G.sawT = 99; G.back = null; G.doorT = 0; G.headYaw = 0; faceKit.g.visible = false; set('patrol') },
     off() { set('off'); G.path = []; faceKit.g.visible = false },
     place(x, z, yaw = 0) { G.x = x; G.z = z; G.yaw = yaw; G.headYaw = 0; G.path = []; G.doorT = 0; G.state = 'stand'; G.present = true; g.visible = true; G.pose() },
-    setState(name) { const s = NAMES[name] || name; if (s === 'up') goUpstairs(R(8, 14)); else { if (G.P) { G.lastX = G.P.x; G.lastZ = G.P.z; G.sawT = 0 } set(s); if (s === 'catch') on.caught() } },
-    noise(x, z, r = GRAN.hear) { if ((G.state === 'patrol' || G.state === 'check' || G.state === 'search') && Math.hypot(x - G.x, z - G.z) <= r) { G.lastX = x; G.lastZ = z; G.back = null; set('check') } },
+    setState(name) { const s = NAMES[name] || name; if (s === 'up') goUpstairs(R(GRAN.away[0], GRAN.away[1])); else { if (G.P) { G.lastX = G.P.x; G.lastZ = G.P.z; G.sawT = 0 } set(s); if (s === 'catch') on.caught() } },
+    // a sound within r: she comes to look (on.heard shows the ear at the screen edge, 12-11 사용자 "소리나면 온다던가")
+    noise(x, z, r = GRAN.hear) { if ((G.state === 'patrol' || G.state === 'check' || G.state === 'search') && Math.hypot(x - G.x, z - G.z) <= r) { G.lastX = x; G.lastZ = z; G.back = null; set('check'); if (on.heard) on.heard(G.x, G.z) } },
     dist(x, z) { return G.present ? Math.hypot(x - G.x, z - G.z) : 99 },
     // found in a hiding place, or seen going in: she is on you at once
     grab() { G.state = 'catch'; G.path = [] },
@@ -216,9 +232,8 @@ export function makeGrandma(house, AREAS, audio, speed, on) {
         G.seeing = false; G.upT -= dt; G.stepT -= dt
         if (G.stepT <= 0) { audio.play('stepsAbove', 0.9, R(-0.6, 0.6)); G.stepT = R(6, 12) }
         if (G.upT > 0) return
-        if (!G.first && G.fakes < 2 && Math.random() < 0.35) { G.fakes++; G.upT = R(GRAN.fake[0], GRAN.fake[1]); return } // footsteps only: she does not come down this time
-        if (Math.hypot(P.x - stairNode.x, P.z - stairNode.z) < 9 && los(P.x, P.z, stairNode.x, stairNode.z)) { G.upT = 2; return } // never pops up in front of you
-        G.first = false; G.fakes = 0; G.x = stairNode.x; G.z = stairNode.z; G.yaw = -PI / 2; G.sawT = 99; set('patrol'); sound('creakSlow', 1.3); return
+        const at = startAt(); if (Math.hypot(P.x - at.x, P.z - at.z) < 9 && los(P.x, P.z, at.x, at.z)) { G.upT = 2; return } // never pops up in front of you
+        G.first = false; G.ri = 0; G.lapT = -1; G.x = at.x; G.z = at.z; G.yaw = at.yaw; G.sawT = 99; set('patrol'); sound('creakSlow', 1.3); return
       }
       const d = Math.hypot(P.x - G.x, P.z - G.z), see = sees(P, d)
       if (see) { G.lastX = P.x; G.lastZ = P.z; G.sawT = 0 } else G.sawT += dt
@@ -229,8 +244,8 @@ export function makeGrandma(house, AREAS, audio, speed, on) {
         if (see) set('suspect')
         else if (G.dwell > 0) {
           G.dwell -= dt; hy = Math.sin(G.t * 0.9) * 0.75
-          if (G.dwell <= 0) { if (G.back) { G.lastX = G.back[0]; G.lastZ = G.back[1]; G.back = null; set('check') } else if (G.goUp) goUpstairs(R(GRAN.away[0], GRAN.away[1])); else nextPatrol() }
-        } else if (step(dt, GRAN.walk)) G.dwell = G.back ? 1 : G.goUp ? 0.6 : G.roomStay ? GRAN.room : R(GRAN.rest[0], GRAN.rest[1])
+          if (G.dwell <= 0) { if (G.back) { G.lastX = G.back[0]; G.lastZ = G.back[1]; G.back = null; set('check') } else if (G.goUp) leave(G.goUp); else if (G.retreat) leave(R(GRAN.retreat[0], GRAN.retreat[1])); else stopDone() }
+        } else if (step(dt, GRAN.walk)) G.dwell = G.back ? 1 : G.retreat ? 0.6 : ROUND[G.floor][Math.min(G.ri, ROUND[G.floor].length - 1)][2]
         G.spoonT -= dt; if (G.spoonT <= 0) { G.spoonT = R(2.2, 4.6); sound('spoon', 1) }
       } else if (s === 'check') {
         if (see) set('suspect')
