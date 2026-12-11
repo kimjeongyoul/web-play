@@ -428,7 +428,7 @@ function clearDeath() {
   const z = S.dz; if (z && z.sg) { stage.remove(z.sg); disposeGroup(z.sg) } if (z && z.kg) { rig.remove(z.kg); disposeGroup(z.kg) }
   S.dz = null; scene.add(camera); stage.visible = false; house.group.visible = true; hand.visible = true; bulbLight.visible = true; lens.kind = null; $('deathCard').classList.add('hide'); $('black').style.background = '#000'
 }
-// back at the entrance of the area you died in; keys and opened things stay
+// the area entrance (start, a new run); after a death retry() puts you back where you died (12-11 사용자 "광고를 보든 안보든 그래야되는거 아냐?")
 function respawn() {
   const sp = AREAS[S.area].spawn; S.pos.set(sp[0], EYE, sp[1]); S.yaw = sp[2]; S.pitch = camera.aspect < 1 ? -0.1 : 0; S.roll = S.lean = S.bob = 0; S.aim = S.hold = S.op = null; S.timers.length = 0; S.listen = false
   audio.listen(null); audio.heart(0); spot.visible = S.torch; S.sc = { t: 0, next: R(8, 12), step: 0 }; S.mode = 'walk'; setArea(S.area)
@@ -442,7 +442,7 @@ function adCont() { P.rewardedAd('continue', (ok) => { if (ok && S.mode === 'car
 function adCat(fromCard) { P.rewardedAd('cat', (ok) => { if (ok) { catGo(); if (fromCard && S.mode === 'card') retry() } else toast(T('adNone')); ui() }); ui() }
 function catGo() { cat.start(S.pos.x, S.pos.z, S.yaw); toast(T('catCome')); P.track('cat_called', { area: S.area }) }
 function adHint() { P.rewardedAd('hint', (ok) => { if (ok) { const o = nextThing(); if (o) glowOn(o); S.stuck = 0; P.track('hint_used', { area: S.area, thing: o ? o.id : '' }) } else toast(T('adNone')); ui() }); ui() }
-function retry() { clearDeath(); respawn(); if (gran.state !== 'off') gran.reset(S.pos.x, S.pos.z); S.blackA = 1; S.blackT = 0; S.blackV = 1.5; P.message('gameplay_started'); P.interstitial('retry') }
+function retry() { const d = S.diedAt; clearDeath(); respawn(); if (d && d.area === S.area) { const [x, z] = house.collide(d.x, d.z); S.pos.x = x; S.pos.z = z; S.yaw = d.yaw } if (gran.state !== 'off') gran.reset(S.pos.x, S.pos.z); S.blackA = 1; S.blackT = 0; S.blackV = 1.5; P.message('gameplay_started'); P.interstitial('retry') }
 
 // ---- screens
 // the flashlight button is a picture, not a word (12-11 사용자 "조작에 그냥 아이콘그림 쓸수 있으면 그걸 쓰는게 맞지"): a torch body + its beam, the beam gone when it is off
@@ -459,8 +459,8 @@ function ui() {
   const hint = $('hint'), showHint = walk && !save.heard; hint.classList.toggle('hide', !showHint); if (showHint) hint.textContent = T(save.used ? 'hintEar' : S.touch ? 'hintTouch' : 'hintPc')
   $('roomName').textContent = T('a_' + S.area); goalUi()
   const can2 = P.canReward(), card = m === 'card'
-  adButton('adCont', CONT_ICON, 'adCont', card && can2 && !!S.diedAt)
-  adButton('adCatCard', CAT_ICON, 'adCat', card && can2 && !cat.on && (save.adeaths && save.adeaths[S.area]) >= 2)
+  adButton('adCont', CONT_ICON, 'adCont', false) // 12-11: everyone comes back where they died, no ad for it
+  adButton('adCatCard', CAT_ICON, 'adCat', card && can2 && !cat.on && (save.adeaths && save.adeaths[S.area]) >= 1)
   adButton('adHint', HINT_ICON, 'adHint', m === 'walk' && can2 && S.stuck >= 180 && !S.glow)
   const cb = $('catBadge'); cb.classList.toggle('hide', !cat.on); if (!cb.firstElementChild) cb.innerHTML = CAT_ICON
   const tb = $('torchBtn'); if (!tb.firstElementChild) tb.innerHTML = TORCH_ICON; tb.setAttribute('aria-label', T('torch')); tb.title = T('torch'); tb.classList.toggle('off', !S.torch)
