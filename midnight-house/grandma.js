@@ -9,9 +9,11 @@ export const GRAN = { walk: 0.9, chaseK: 0.95, seeOn: 12, seeOff: 4, cone: PI / 
 // her round (12-11 사용자 "피하는 루틴이라도 있는거니? 동선이나"): the same order every time. Ground floor round (down the stairs, back up them),
 // away in her room, upstairs round (out of her room, back into it), away, and again. [x, z, seconds she stands there]; the long stops are
 // the rooms she looks into. Each round takes 60-90 s (tools/route_check.mjs).
+// No stop within 2.5 m of a hiding place (12-11 clear_sim: the corridor closet was 0.5 m from a 2 s stop, 6 s within 2 m = out of breath every time;
+// route_check HIDE line checks all eight).
 export const ROUND = {
-  f1: [[6.3, 1, 2], [2.5, 1, 2], [-1.3, 5.0, 8], [-1.2, 1, 1], [-7.8, 1, 4], [-4.6, 1, 2], [1.2, 1, 2], [4.6, 1, 2], [9.6, 1, 0.5]],
-  f2: [[16, 4.3, 2], [15.2, 1, 2], [11.8, 1, 3], [13.6, -1.6, 9], [18.2, 1, 4], [16.3, 1, 1.5], [16, 4.3, 10]],
+  f1: [[6.85, 1.2, 2], [1.8, 1.6, 2], [-1.3, 5.0, 8], [-1.2, 1, 1], [-8.6, -0.3, 4], [-3.4, 1.4, 2], [1.2, 1, 2], [6.85, 2.0, 2], [9.6, 1, 0.5]],
+  f2: [[17, 4, 2], [17.2, 1, 2], [11.6, 1, 3], [12.5, -2.9, 9], [18.2, 1, 4], [17, 1.5, 1.5], [17, 4, 10]],
 }
 const NAMES = { 위층: 'up', 순찰: 'patrol', 확인: 'check', 의심: 'suspect', 쫓기: 'chase', 수색: 'search', 잡기: 'catch' }
 const MUFF = { gStep: 'gStepM', spoon: 'spoonM' }
