@@ -63,7 +63,7 @@ const FEET = HD ? 0.64 : 0.705 // grass top in the ground picture, fraction of i
 const WHO = HD ? 'baekho_hd' : /c=baekho/.test(location.search) ? 'baekho' : 'hero' // ?c=baekho: the KRYPTOVYN tiger (baekho/README.md)
 const HERO = { hero: { w: 31, h: 52, n: 4 }, baekho: { w: 46, h: 72, n: 4 }, baekho_hd: { w: 48, h: 76, n: 4 } }[WHO] // layers/<who>.json, grid px (scene is 384 grid px wide)
 const ground = els.find((e) => e[3].endsWith('_ground'))[0], heroEl = document.createElement('div')
-heroEl.style.cssText = `position:absolute;background:url(layers/${WHO}.png?v=3) 0 0 no-repeat;image-rendering:${RENDER}`
+heroEl.style.cssText = `position:absolute;background:url(layers/${WHO}.png?v=4) 0 0 no-repeat;image-rendering:${RENDER}`
 ground.appendChild(heroEl)
 const hero = { x: -0.25, y: 0, vy: 0, face: 1, walk: 0 } // x: -0.45..0.45 of the scene width
 function placeHero() {
