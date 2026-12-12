@@ -24,30 +24,47 @@ const FRAG = {
   f15: [6, 'ic_crown'], f20: [6, 'lm_throne'], f21: [6, 'ic_cup'],
 }
 // ---------- zones (game px; ground top = GY, heights are above the ground) ----------
-// mounds: [x, h, w] solid earth to hop over · ledges: [x, h, w] one-way slabs · frags: [id, x, h] · lm: [name, x, flip]
+// mounds: [x, h, w] solid earth to hop over · ledges: [x, h, w] one-way slabs · frags: [id, x, h, buried] · lm: [name, x, flip]
+// lantern path (BALANCE.md): gaps [x, w] holes in the path · glow [x, h, w] light slabs, solid only inside the shine
+// doors [x] shadow trees that let Moru through only while lit · embers [x] refill oil + respawn point
 const ZONES = [
   { len: 2400, spawn: 140, lm: ['lm_bridge', 1480, 0], mounds: [[380, 16, 40], [1220, 18, 44]],
     ledges: [[540, 30, 50], [610, 58, 44], [1560, 30, 48], [1630, 58, 70]],
-    frags: [['f01', 950, 0], ['f02', 632, 58], ['f03', 1684, 58]], lantern: 2280 },
+    frags: [['f01', 950, 0, 1], ['f02', 632, 58], ['f03', 1684, 58, 1]], lantern: 2280,
+    gaps: [[790, 100]], glow: [[790, 0, 100]], doors: [2040], embers: [260, 1080, 1880] },
   { len: 2600, spawn: 200, lm: ['lm_feast', 760, 0], mounds: [[560, 16, 40], [1900, 20, 40]],
     ledges: [[1400, 30, 50], [1470, 58, 40], [1530, 86, 44]],
-    frags: [['f06', 50, 0], ['f04', 940, 0], ['f05', 1552, 86]], lantern: 2480 },
+    frags: [['f06', 50, 0, 1], ['f04', 940, 0], ['f05', 1552, 86, 1]], lantern: 2480,
+    gaps: [[1090, 110], [2290, 90]], glow: [[1090, 0, 32], [1150, 0, 50], [2290, 0, 90]], doors: [2410], embers: [330, 990, 1720, 2200] },
   { len: 2700, spawn: 140, lm: ['lm_arch', 1180, 0], mounds: [[600, 18, 40], [1820, 16, 40]],
     ledges: [[1500, 30, 50], [1580, 58, 48], [2000, 30, 40], [2060, 58, 40], [2120, 86, 50]],
-    npc: ['bat', 960, 'f07'], frags: [['f08', 1604, 58], ['f09', 2150, 86]], lantern: 2580 },
+    npc: ['bat', 960, 'f07'], frags: [['f08', 1604, 58, 1], ['f09', 2150, 86, 1]], lantern: 2580,
+    gaps: [[690, 120], [1680, 100], [2350, 90]], glow: [[690, 0, 40], [750, 0, 60], [1680, 10, 34], [1734, 0, 46], [2350, 0, 90]],
+    doors: [1370, 2300], embers: [420, 1240, 2240] },
   { len: 2800, spawn: 200, lm: ['lm_flag', 1300, 0], mounds: [[700, 18, 40], [2100, 22, 44]],
     ledges: [[1600, 30, 44], [1670, 58, 44]],
-    npc: ['deer', 1060, 'f10'], frags: [['f12', 40, 0], ['f11', 1692, 58]], lantern: 2680 },
+    npc: ['deer', 1060, 'f10'], frags: [['f12', 40, 0, 1], ['f11', 1772, 86, 1]], lantern: 2680,
+    gaps: [[860, 130], [2300, 110]], glow: [[860, 0, 36], [916, 16, 30], [966, 0, 24], [1750, 86, 44], [2300, 0, 40], [2360, 12, 50]],
+    doors: [1950, 2460], embers: [380, 1480, 1860, 2220] },
   { len: 2800, spawn: 140, lm: ['lm_house', 1260, 0], mounds: [[600, 18, 44], [1800, 20, 40]],
     ledges: [[1280, 30, 44], [1340, 58, 60], [2000, 30, 40], [2070, 58, 40], [2140, 86, 40]],
-    npc: ['wolf', 900, 'f13'], frags: [['f14', 1372, 58], ['f15', 2160, 86]], lantern: 2680 },
+    npc: ['wolf', 900, 'f13'], frags: [['f14', 1372, 58, 1], ['f15', 2160, 86, 1]], lantern: 2680,
+    gaps: [[700, 130], [2300, 110]], glow: [[700, 0, 40], [760, 0, 70], [2300, 15, 30], [2350, 30, 26]],
+    doors: [795, 2500], embers: [420, 1150, 1700, 2220] },
   { len: 2600, spawn: 230, lm: ['lm_bridge', -60, 1], mounds: [[800, 18, 44], [1800, 20, 40], [2000, 16, 40]],
     ledges: [[1300, 30, 48], [1370, 58, 48]],
-    frags: [['f18', 40, 0], ['f16', 470, 0], ['f17', 1394, 58]], lantern: 2480 },
+    frags: [['f18', 40, 0, 1], ['f16', 470, 0], ['f17', 1394, 58, 1]], lantern: 2480,
+    gaps: [[900, 260], [1600, 120], [2120, 100]],
+    glow: [[900, 0, 40], [960, 10, 40], [1020, 0, 40], [1080, 10, 40], [1140, 0, 20], [1600, 0, 40], [1660, 8, 60], [2120, 0, 100]],
+    doors: [1550, 2260], embers: [330, 870, 1480, 2080] },
   { len: 2400, spawn: 200, lm: ['lm_throne', 1250, 0], mounds: [[560, 18, 40], [1000, 16, 40]],
     ledges: [[1330, 30, 44], [1390, 58, 44]],
-    frags: [['f21', 40, 0], ['f19', 800, 0], ['f20', 1412, 58]], lantern: 2150, armor: 2250 },
+    frags: [['f21', 40, 0], ['f19', 830, 0, 1], ['f20', 1472, 86, 1]], lantern: 2150, armor: 2250,
+    gaps: [[640, 110], [1640, 120]], glow: [[640, 0, 35], [705, 0, 45], [1450, 86, 44], [1640, 10, 35], [1695, 22, 30], [1745, 0, 15]],
+    doors: [790, 1880], embers: [400, 1120, 1560] },
 ]
+// lantern numbers (BALANCE.md): oil seconds, light radius in game px
+const OIL = 6, R_SMALL = 22, R_SHINE = 70
 const SCENE_H = 192
 let A = null, GY = 160 // art meta (img/art.json), ground top row
 const IMG = {}
@@ -79,6 +96,9 @@ const hero = { x: 140, y: 0, vy: 0, face: 1, walk: 0, ground: true }
 let state = 'load', zone = 0, cam = 0, paused = false, box = null, light = null, ending = null, tNow = 0, moved = 0
 let got = new Set(save.got)
 const keys = {}
+// lantern: oil left (s), shine 0..1 (eased), checkpoint = last ember, flash after a fall
+const lamp = { oil: OIL, s: 0, on: 0, cp: 0, flash: 0, falls: 0, hint: 0 }
+let shineHold = null // phone: the lantern button (hold = shine, slide = walk)
 const ash = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 0.8, p: Math.random() * 6 }))
 
 function startZone(z, fromLeft = true) {
@@ -87,6 +107,8 @@ function startZone(z, fromLeft = true) {
   hero.x = fromLeft ? Z.spawn : Z.spawn; hero.y = 0; hero.vy = 0; hero.face = 1; hero.walk = 0
   cam = Math.max(0, hero.x - VW * 0.35)
   light = save.lit[z] ? { t: 99, done: 1 } : null
+  lamp.oil = OIL; lamp.s = 0; lamp.on = 0; lamp.cp = Z.spawn; lamp.flash = 0
+  $('bShine').classList.toggle('hide', !PHONE)
   state = 'play'; ending = null
   $('end').classList.add('hide'); $('title').classList.add('hide'); $('hud').classList.remove('hide')
   banner(T().zones[z], z + 1)
@@ -97,14 +119,41 @@ let banT = 0
 function banner(name, n) { const b = $('banner'); b.innerHTML = `<small>${n} / 7</small>${name}`; b.style.opacity = 1; clearTimeout(banT); banT = setTimeout(() => { b.style.opacity = 0 }, 2600) }
 
 // ---------- world geometry ----------
+// the lantern Moru carries (world px, y up = negative) and how much of a point its light reaches (0..1)
+const lampAt = () => ({ x: hero.x + hero.face * 14, y: hero.y - 26 })
+function reach(x, y, w = 0) {
+  if (!lamp.on) return 0
+  const L = lampAt(), nx = Math.max(x, Math.min(x + w, L.x)), R = R_SMALL + (R_SHINE - R_SMALL) * lamp.s
+  return Math.max(0, Math.min(1, (R - Math.hypot(nx - L.x, y - L.y)) / 10))
+}
+const DOOR_W = 16
+const doorOpen = (d) => reach(d - DOOR_W / 2, -20, DOOR_W) > 0.5
+const inGap = (x) => ZONES[zone].gaps.some(([g, w]) => x > g + 2 && x < g + w - 2)
 function solids() {
   const Z = ZONES[zone]
-  return [...Z.mounds.map(([x, h, w]) => ({ x, w, top: h, solid: 1 })), ...Z.ledges.map(([x, h, w]) => ({ x, w, top: h, solid: 0 }))]
+  const out = [...Z.mounds.map(([x, h, w]) => ({ x, w, top: h, solid: 1 })), ...Z.ledges.map(([x, h, w]) => ({ x, w, top: h, solid: 0 }))]
+  for (const [x, h, w] of Z.glow) if (reach(x, -h, w) > 0.5) out.push({ x, w, top: h, solid: 0 })
+  for (const d of Z.doors) if (!doorOpen(d) && Math.abs(hero.x - d) > DOOR_W / 2 + 4) out.push({ x: d - DOOR_W / 2, w: DOOR_W, top: 999, solid: 1, door: 1 })
+  return out
+}
+function stepLamp(dt) {
+  const want = !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyK || shineHold) && lamp.oil > 0
+  if (want && !lamp.on) sfx('shine')
+  lamp.on = want ? 1 : 0
+  if (want) { lamp.oil = Math.max(0, lamp.oil - dt); if (!lamp.oil) sfx('out') }
+  lamp.s += ((want ? 1 : 0) - lamp.s) * Math.min(1, dt * 10)
+  if (lamp.flash > 0) lamp.flash -= dt
+  for (const e of ZONES[zone].embers) if (Math.abs(hero.x - e) < 10 && hero.y > -8 && hero.y < 2) {
+    if (lamp.oil < OIL - 0.3) sfx('ember')
+    lamp.oil = OIL; lamp.cp = e
+  }
 }
 function stepHero(dt) {
   const Z = ZONES[zone]
+  stepLamp(dt)
   let v = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)
   for (const p of Object.values(holds)) if (p.walk) v = p.dir
+  if (shineHold && shineHold.dir) v = shineHold.dir
   if (walkTo != null) v = Math.sign(walkTo - hero.x) || 0
   const sol = solids()
   if (v) {
@@ -113,15 +162,20 @@ function stepHero(dt) {
     for (const s of sol) if (s.solid && -hero.y < s.top - 1 && nx + 5 > s.x && nx - 5 < s.x + s.w) nx = v > 0 ? Math.min(nx, s.x - 5) : Math.max(nx, s.x + s.w + 5)
     let maxX = Z.len - 12
     if (!save.lit[zone]) maxX = Math.min(maxX, Z.lantern + 26)
+    // fallen into a hole: the walls of the hole hold Moru in
+    if (hero.y > 2) for (const [g, w] of Z.gaps) if (hero.x > g && hero.x < g + w) nx = Math.max(g + 4, Math.min(g + w - 4, nx))
     hero.x = Math.max(12, Math.min(maxX, nx))
     if (!moved && Math.abs(hero.x - Z.spawn) > 30) { moved = 1; save.seen = 1; store(); $('hint').classList.add('hide') }
   } else hero.walk = 0
   // gravity, one-way ledges, mound tops (heights are negative y = up)
   const prev = hero.y
   hero.vy += 640 * dt; hero.y += hero.vy * dt
-  let floor = 0
+  let floor = inGap(hero.x) || prev > 2 ? -1e9 : 0
   for (const s of sol) if (hero.x + 3 > s.x && hero.x - 3 < s.x + s.w && -prev >= s.top - 0.5) floor = Math.max(floor, s.top)
   if (hero.y >= -floor && hero.vy >= 0) { hero.y = -floor; hero.vy = 0; hero.ground = true } else hero.ground = false
+  if (hero.y > 46) { // down the hole: back at the last ember, oil full, no death screen
+    hero.x = lamp.cp; hero.y = 0; hero.vy = 0; lamp.oil = OIL; lamp.flash = 0.5; lamp.falls++; sfx('fall')
+  }
   if (state === 'play' && save.lit[zone] && zone < 6 && hero.x > Z.len - 20) nextZone()
 }
 function jump() { if (state === 'play' && !paused && !box && hero.ground) { hero.vy = -232; hero.ground = false; sfx('jump') } }
@@ -129,7 +183,7 @@ function jump() { if (state === 'play' && !paused && !box && hero.ground) { hero
 // interactables: frags not taken, npc, lantern, armor
 function things() {
   const Z = ZONES[zone], out = []
-  for (const [id, x, h] of Z.frags) if (!got.has(id)) out.push({ k: 'frag', id, x, y: -h - 10 })
+  for (const [id, x, h, b] of Z.frags) if (!got.has(id) && (!b || reach(x, -h - 6) > 0.5)) out.push({ k: 'frag', id, x, y: -h - 10 })
   if (Z.npc && !got.has(Z.npc[2])) out.push({ k: 'npc', id: Z.npc[0], x: Z.npc[1], y: -22, frag: Z.npc[2] })
   else if (Z.npc) out.push({ k: 'npc', id: Z.npc[0], x: Z.npc[1], y: -22, frag: Z.npc[2], done: 1 })
   out.push({ k: 'lantern', x: Z.lantern, y: -24 })
@@ -194,7 +248,7 @@ function endingB() {
 }
 
 // ---------- dialogue box (typewriter) ----------
-function openBox(pages, done) { box = { pages, i: 0, shown: 0, done }; showPage() }
+function openBox(pages, done) { box = { pages, i: 0, shown: 0, done }; lamp.on = 0; lamp.s = 0; showPage() }
 function showPage() {
   const b = $('box'), p = box.pages[box.i]
   b.classList.remove('hide'); b.querySelector('.who').textContent = p.who; $('banner').style.opacity = 0; $('hint').classList.add('hide')
@@ -327,10 +381,19 @@ cv.addEventListener('pointerdown', (e) => {
   holds[e.pointerId] = { x: e.clientX, y: e.clientY, t: performance.now(), dir: e.clientX > innerWidth / 2 ? 1 : -1, walk: 0 }
 })
 let walkTo = null
+// phone lantern button: hold = shine; slide the thumb left/right = walk while shining
+const bS = $('bShine')
+bS.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); audioOn(); if (box) { advance(); return }
+  try { bS.setPointerCapture(e.pointerId) } catch (er) {}
+  shineHold = { id: e.pointerId, x0: e.clientX, dir: 0 }; bS.classList.add('on') })
+bS.addEventListener('pointermove', (e) => { if (!shineHold || e.pointerId !== shineHold.id) return
+  const dx = e.clientX - shineHold.x0; shineHold.dir = Math.abs(dx) > 14 ? Math.sign(dx) : 0 })
+const shineUp = (e) => { if (shineHold && e.pointerId === shineHold.id) { shineHold = null; bS.classList.remove('on') } }
+bS.addEventListener('pointerup', shineUp); bS.addEventListener('pointercancel', shineUp)
 const up = (e) => { const h = holds[e.pointerId]; delete holds[e.pointerId]; if (h && !h.tapped && !h.walk && performance.now() - h.t < 220) jump() }
 addEventListener('pointerup', up); addEventListener('pointercancel', up)
 addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault() }, { passive: false })
-document.addEventListener('visibilitychange', () => { for (const k in keys) keys[k] = 0; for (const k in holds) delete holds[k] })
+document.addEventListener('visibilitychange', () => { for (const k in keys) keys[k] = 0; for (const k in holds) delete holds[k]; shineHold = null; bS.classList.remove('on') })
 
 // ---------- sound: tiny WebAudio synth (no files) ----------
 let AC = null, bgmNodes = null
@@ -346,6 +409,10 @@ function sfx(k) {
   if (k === 'jump') tone(330, t, 0.12, 0.05, 'triangle')
   if (k === 'pick') { tone(660, t, 0.5, 0.08); tone(990, t + 0.09, 0.6, 0.06) }
   if (k === 'light') [392, 494, 587, 784].forEach((f, i) => tone(f, t + i * 0.18, 1.6, 0.07))
+  if (k === 'shine') tone(523, t, 0.25, 0.035, 'triangle')
+  if (k === 'out') tone(196, t, 0.3, 0.05, 'triangle')
+  if (k === 'ember') { tone(587, t, 0.3, 0.05); tone(880, t + 0.07, 0.4, 0.04) }
+  if (k === 'fall') tone(247, t, 0.5, 0.05, 'sawtooth')
 }
 function music() {
   if (!AC) return
@@ -404,11 +471,71 @@ function sprite(name, frame, x, footY, flip, k = 1) {
   cx.save(); cx.translate(Math.round(x), Math.round(footY)); if (flip) cx.scale(-1, 1)
   cx.drawImage(im, frame * m.w, 0, m.w, m.h, -Math.round(w / 2), -Math.round(h), Math.round(w), Math.round(h)); cx.restore()
 }
-function slab(x, top, w, h, solid) {
+// tinted copies of existing art: warm earth for light slabs / embers, a black dead tree (from the mid layer) for shadow doors
+function tint(im, sx, sy, w, h, fill) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const g = c.getContext('2d'); g.drawImage(im, sx, sy, w, h, 0, 0, w, h)
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = fill; g.fillRect(0, 0, w, h); return c
+}
+function makeTints() {
+  const g = IMG.ground; IMG.groundLit = tint(g, 0, 0, g.width, g.height, 'rgba(255,150,50,0.6)')
+  IMG.groundHot = tint(g, 0, 0, g.width, g.height, 'rgba(255,110,30,0.8)')
+  IMG.shade = tint(IMG.mid, 0, 76, 58, 86, 'rgba(8,6,10,0.94)')
+}
+function slab(x, top, w, h, solid, im) {
   // earth cut from the ground picture (same pixels as the path), so ledges and mounds match the art
-  const g = IMG.ground; if (!g) return
+  const g = im || IMG.ground; if (!g) return
   const sx = ((Math.round(x) % 300) + 300) % 300 + 20
   cx.drawImage(g, sx, GY - 1, w, h, Math.round(x - cam), Math.round(OY + GY - top - (solid ? 0 : 1)), w, h)
+}
+function wslab(x, top, w, h, solid, im) { for (let i = 0; i < w; i += 48) slab(x + i, top, Math.min(48, w - i), h, solid, im) }
+let PIP_ON = null
+function drawPath(Z, play) {
+  const top = OY + GY - 1
+  for (const [g, w] of Z.gaps) { // a hole in the path: black, with the cut earth lips
+    const x = Math.round(g - cam); if (x > VW || x + w < 0) continue
+    cx.fillStyle = '#040404'; cx.fillRect(x, top, w, OY + SCENE_H - 2 - top)
+    const gr = cx.createLinearGradient(0, top, 0, top + 40); gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
+    cx.fillStyle = gr; cx.fillRect(x + 2, top, w - 4, 40)
+    cx.fillStyle = '#2a2a2a'; cx.fillRect(x - 1, top, 2, 40); cx.fillRect(x + w - 1, top, 2, 40)
+  }
+  for (const e of Z.embers) slab(e - 7, 3, 14, 4, 1, IMG.groundHot)
+  for (const [x, h, w] of Z.glow) { const a = play ? reach(x, -h, w) : 0; if (a <= 0) continue; cx.globalAlpha = a; wslab(x, h, w, 7, 0, IMG.groundLit); cx.globalAlpha = 1 }
+  for (const d of Z.doors) {
+    const o = play ? reach(d - DOOR_W / 2, -20, DOOR_W) : 0, x = Math.round(d - cam), y = Math.round(OY + GY + 3 - 86)
+    if (x < -40 || x > VW + 40) continue
+    cx.globalAlpha = 1 - 0.72 * o
+    cx.drawImage(IMG.shade, x - 34, y); cx.save(); cx.translate(x + 34, y); cx.scale(-1, 1); cx.drawImage(IMG.shade, 0, 0); cx.restore()
+    cx.globalAlpha = 1
+  }
+  if (!play) return
+  for (const [id, x, h, b] of Z.frags) if (b && !got.has(id)) slab(x - 7, h + 3, 14, 3, 1) // the ash heap over a buried piece
+  if (zone === 0 && PIP_ON && !lamp.on) { // first time of each: a small lantern over it, nothing more
+    const f = Z.frags.find((q) => q[3] && !got.has(q[0]))
+    const tips = [[Z.gaps[0][0] + Z.gaps[0][1] / 2, 0, hero.x < Z.gaps[0][0] + Z.gaps[0][1]], [f && f[1], f ? f[2] : 0, !!f && f[1] < 1300], [Z.doors[0], 0, hero.x < Z.doors[0]]]
+    for (const [x, h, show] of tips) if (show && Math.abs(hero.x - x) < 120) {
+      const bob = Math.round(Math.sin(tNow * 4) * 2)
+      cx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(tNow * 3)); cx.drawImage(PIP_ON, Math.round(x - cam - 7), Math.round(OY + GY - h - 44 + bob), 14, 22); cx.globalAlpha = 1
+      if (!lamp.hint) { lamp.hint = 1; const ht = $('hint'); ht.textContent = PHONE ? T().hintShinePhone : T().hintShinePc; ht.classList.remove('hide'); setTimeout(() => ht.classList.add('hide'), 5000) }
+    }
+  }
+}
+function drawShine() {
+  if (state !== 'play' && state !== 'fade') return
+  const pulse = 0.85 + Math.sin(tNow * 3.1) * 0.08
+  for (const e of ZONES[zone].embers) {
+    const x = e - cam; if (x < -20 || x > VW + 20) continue
+    glow(x, OY + GY - 3, 16 * pulse, 0.6)
+    cx.fillStyle = '#ffb35c'; for (let i = 0; i < 3; i++) { const p = (tNow * 0.7 + i / 3 + e) % 1; cx.fillRect(Math.round(x - 4 + i * 4 + Math.sin(tNow * 3 + i) * 2), Math.round(OY + GY - 4 - p * 16), 1, 1) }
+  }
+  if (lamp.s > 0.02) { // the warm circle: grey world turns orange inside it
+    const L = lampAt(), lx = L.x - cam, ly = OY + GY + L.y, R = (R_SMALL + (R_SHINE - R_SMALL) * lamp.s) * 1.15
+    const g = cx.createRadialGradient(lx, ly, 0, lx, ly, R)
+    g.addColorStop(0, `rgba(255,175,90,${0.9 * lamp.s})`); g.addColorStop(0.75, `rgba(255,135,50,${0.55 * lamp.s})`); g.addColorStop(1, 'rgba(255,120,40,0)')
+    cx.globalCompositeOperation = 'soft-light'; cx.fillStyle = g; cx.fillRect(lx - R, ly - R, R * 2, R * 2); cx.globalCompositeOperation = 'source-over'
+    glow(lx, ly, R * 0.85, 0.3 * lamp.s)
+  }
+  if (lamp.flash > 0) { cx.fillStyle = `rgba(0,0,0,${Math.min(1, lamp.flash * 2)})`; cx.fillRect(0, 0, VW + 1, VH + 1) }
 }
 function draw() {
   const X = T()
@@ -426,17 +553,21 @@ function draw() {
   if (lmi) { cx.save(); cx.translate(Math.round(lm[1] - cam + (lm[2] ? lmm.w : 0)), Math.round(OY + GY + 4 - lmm.h)); if (lm[2]) cx.scale(-1, 1); cx.drawImage(lmi, 0, 0); cx.restore() }
   for (const [x, h, w] of Z.mounds) slab(x, h, w, h + 2, 1)
   for (const [x, h, w] of Z.ledges) slab(x, h, w, 9, 0)
+  drawPath(Z, state !== 'title')
   const lit = state !== 'title' && save.lit[zone]
   const ly = OY + GY + 2
   sprite(lit || state === 'title' ? 'lantern_on' : 'lantern_off', 0, Z.lantern - cam, ly, 0)
   if (Z.armor) sprite('armor', 0, Z.armor - cam, ly + 1, 0)
   if (Z.npc) sprite(Z.npc[0], 0, Z.npc[1] - cam, ly, 0)
   // fragments
-  if (state !== 'title') for (const [id, x, h] of Z.frags) if (!got.has(id)) {
+  if (state !== 'title') for (const [id, x, h, b] of Z.frags) if (!got.has(id)) {
+    const ra = b ? reach(x, -h - 6) : 1; if (ra <= 0) continue
+    cx.globalAlpha = ra
     const bob = Math.sin(tNow * 2.4 + x) * 1.5, ix = A.icons.indexOf(FRAG[id][1])
     const fy = OY + GY - h - 12 + bob
     if (ix >= 0) cx.drawImage(IMG.icons, ix * A.iconSize, 0, A.iconSize, A.iconSize, Math.round(x - cam - 6), Math.round(fy - 6), 12, 12)
     else { const im = IMG[FRAG[id][1]]; if (im) { const k = 12 / Math.max(im.width, im.height); cx.drawImage(im, Math.round(x - cam - im.width * k / 2), Math.round(fy - 6), im.width * k, im.height * k) } }
+    cx.globalAlpha = 1
   }
   // hero
   const ended = state === 'endA' || state === 'endB'
@@ -452,8 +583,9 @@ function draw() {
   tile(IMG.front, 1.3, OY)
   // lights (orange only)
   const pulse = 0.85 + Math.sin(tNow * 3.1) * 0.08
+  drawShine()
   if (state !== 'title' && !ended) glow(hero.x - cam + hero.face * 7 * CK, OY + GY + hero.y - 13 * CK, 34, 0.36 * pulse)
-  if (state !== 'title') for (const [id, x, h] of Z.frags) if (!got.has(id)) glow(x - cam, OY + GY - h - 12, 16, 0.5 * pulse)
+  if (state !== 'title') for (const [id, x, h, b] of Z.frags) if (!got.has(id)) { const ra = b ? reach(x, -h - 6) : 1; if (ra > 0) glow(x - cam, OY + GY - h - 12, 16, 0.5 * pulse * ra) }
   if (Z.npc && state !== 'title' && !got.has(Z.npc[2])) glow(Z.npc[1] - cam, OY + GY - 92, 10, 0.5 * pulse)
   const lx = Z.lantern - cam, lyy = ly - A.sprites.lantern_on.oh * CK * A.lanternFlame
   if (lit || state === 'title') {
@@ -484,8 +616,20 @@ function draw() {
 
 // ---------- loop ----------
 let t0 = performance.now()
+let oilShown = -1
+function hudLamp() {
+  bS.classList.toggle('hide', !PHONE || state !== 'play' || !!box || paused)
+  const q = Math.round(lamp.oil / OIL * 100); if (q === oilShown) return
+  oilShown = q; $('oil').firstChild.style.width = q + '%'; $('oil').classList.toggle('low', q < 30)
+}
 function loop(t) {
-  const dt = Math.min(0.05, (t - t0) / 1000); t0 = t; tNow += dt
+  const dt = Math.min(0.05, (t - t0) / 1000); t0 = t
+  if (!window.__sim) tick(dt) // a measuring bot steps the game itself (tools/bot.mjs)
+  hudLamp(); draw()
+  requestAnimationFrame(loop)
+}
+function tick(dt) {
+  tNow += dt
   for (const p of Object.values(holds)) if (!p.tapped && !p.walk && performance.now() - p.t > 150) p.walk = 1
   if (state === 'play' && !paused && !box) {
     if (walkTo != null) { if (Math.abs(hero.x - walkTo) < 20) { const w = walkTo; walkTo = null; interact(things().find((q) => q.x === w)) } }
@@ -495,8 +639,6 @@ function loop(t) {
   if (ending) ending.t += dt
   stepBox(dt)
   if (state !== 'title') { const Z = ZONES[zone], target = Math.max(0, Math.min(Z.len - VW, hero.x - VW * 0.4)); cam += (target - cam) * Math.min(1, dt * 5) }
-  draw()
-  requestAnimationFrame(loop)
 }
 
 window.__playType = 'keys'
@@ -505,4 +647,4 @@ window.__play = () => (state === 'play' && !paused && !box ? [Math.round(hero.x)
 fetch('img/art.json?v=1').then((r) => r.json()).then((j) => {
   A = j; GY = j.gy
   return Promise.all([...j.load.map(loadImg), document.fonts.load('16px G11')])
-}).then(() => { for (const n of CHARS) rim(n); layout(); toTitle(); requestAnimationFrame(loop) })
+}).then(() => { for (const n of CHARS) rim(n); makeTints(); PIP_ON = pip(1); drawIcon($('bShine').querySelector('canvas'), 'lantern'); layout(); toTitle(); requestAnimationFrame(loop) })
