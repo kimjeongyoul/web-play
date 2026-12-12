@@ -53,17 +53,42 @@ addEventListener('resize', fit); fit()
 if (/ex/.test(location.search)) world.classList.add('ex')
 let ex = /ex/.test(location.search), tx = 0, ty = 0, cx = 0, cy = 0, idle = 0
 document.getElementById('btn').onclick = () => { ex = !ex; world.classList.toggle('ex', ex) }
-addEventListener('keydown', (e) => { if (e.code === 'Space') document.getElementById('btn').click() })
-let drags = 0
-addEventListener('pointerdown', (e) => { drags++; tx = e.clientX / innerWidth * 2 - 1; ty = e.clientY / innerHeight * 2 - 1; idle = 0 })
-window.__playType = 'drag'; window.__play = () => drags // play_check: changes only by the player's hand
-addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth * 2 - 1; ty = e.clientY / innerHeight * 2 - 1; idle = 0 })
+// hero: lives inside the ground layer so it sits at the ground's depth (moves with it, shows in the side view too)
+const FEET = 0.705 // grass top in the ground picture, fraction of its height
+const HERO = { w: 31, h: 52, n: 4 } // layers/hero.json, grid px (scene is 384 grid px wide)
+const ground = els.find((e) => e[3] === 'l5_ground')[0], heroEl = document.createElement('div')
+heroEl.style.cssText = 'position:absolute;background:url(layers/hero.png?v=1) 0 0 no-repeat;image-rendering:pixelated'
+ground.appendChild(heroEl)
+const hero = { x: -0.25, y: 0, vy: 0, face: 1, walk: 0 } // x: -0.45..0.45 of the scene width
+function placeHero() {
+  const g = W / 384, w = HERO.w * g, h = HERO.h * g, f = hero.y < 0 ? 1 : Math.floor(hero.walk * 8) % HERO.n
+  heroEl.style.width = w + 'px'; heroEl.style.height = h + 'px'; heroEl.style.backgroundSize = `${w * HERO.n}px ${h}px`
+  heroEl.style.backgroundPosition = `${-f * w}px 0`
+  heroEl.style.left = ((0.5 + hero.x) * W - w / 2) + 'px'; heroEl.style.top = (FEET * H - h + hero.y * g) + 'px'
+  heroEl.style.transform = hero.face < 0 ? 'scaleX(-1)' : ''
+}
+const keys = {}
+let inputs = 0, hold = null, auto = 1
+const jump = () => { if (hero.y === 0) hero.vy = -150 }
+addEventListener('keydown', (e) => { keys[e.code] = 1; inputs++; idle = 0
+  if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') jump()
+  if (e.code === 'KeyV') document.getElementById('btn').click() })
+addEventListener('keyup', (e) => { keys[e.code] = 0 })
+addEventListener('pointerdown', (e) => { if (e.target.closest('#btn')) return; inputs++; idle = 0; hold = { x: e.clientX, t: performance.now() } })
+addEventListener('pointerup', () => { if (hold && performance.now() - hold.t < 200) jump(); hold = null })
+addEventListener('pointercancel', () => { hold = null })
+window.__playType = 'drag'; window.__play = () => inputs // play_check: counts the player's presses only
 addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault() }, { passive: false })
-addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; tx = Math.max(-1, Math.min(1, e.gamma / 25)); ty = Math.max(-1, Math.min(1, (e.beta - 45) / 25)); idle = 0 })
 let t0 = performance.now()
 function loop(t) {
   const dt = Math.min(0.05, (t - t0) / 1000); t0 = t; idle += dt
-  if (idle > 2.5) { tx = Math.sin(t / 2600) * 0.9; ty = Math.sin(t / 3700) * 0.3 } // drifts by itself when nobody touches
+  let v = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)
+  if (hold && performance.now() - hold.t > 150) v = hold.x > innerWidth / 2 ? 1 : -1 // hold a screen side to walk
+  if (idle > 4) { if (Math.abs(hero.x) > 0.4) auto = -Math.sign(hero.x); v = auto } // walks by itself when nobody touches
+  if (v) { hero.x = Math.max(-0.45, Math.min(0.45, hero.x + v * 0.12 * dt)); hero.face = v; hero.walk += dt } else hero.walk = 0
+  hero.vy += 420 * dt; hero.y = Math.min(0, hero.y + hero.vy * dt); if (hero.y === 0) hero.vy = 0
+  placeHero()
+  tx = hero.x / 0.45; ty = 0 // the camera follows the hero: near layers slide by fast, far ones slowly
   cx += (tx - cx) * Math.min(1, dt * 3); cy += (ty - cy) * Math.min(1, dt * 3)
   const mx = -cx * innerWidth * 0.07, my = -cy * innerHeight * 0.05
   world.style.transform = ex

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pixel Tavern</title>
+<style>
+@font-face{font-family:G11;src:url(fonts/Galmuri11.woff2) format('woff2')}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;user-select:none}
+#c{position:fixed;left:0;top:0;touch-action:none;image-rendering:pixelated}
+#talk{position:fixed;width:72px;height:72px;border-radius:50%;border:3px solid #fff;background:#000a;display:none;place-items:center;cursor:pointer}
+#talk svg{width:40px;height:40px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="talk" aria-label="talk"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><circle cx="8" cy="10.5" r="1.3" fill="#000"/><circle cx="12" cy="10.5" r="1.3" fill="#000"/><circle cx="16" cy="10.5" r="1.3" fill="#000"/></svg></button>
+<script>
+// Pixel tavern: a top-down 16-bit room (Z-Image, cut by ../art/sprites.py). Walk, talk to the keeper, look at the shelf and barrel.
+const LANG = /^ko/.test(navigator.language) && !/lang=en/.test(location.search) ? 'ko' : 'en'
+const TX = {
+  ko: { keeper: ['어서 와! 비 오는 밤에 손님이라니.', '젖은 망토는 난로 옆에 걸어 두렴.', '…그 지팡이, 어디서 났니?'],
+    shelf: ['먼지 쌓인 요리책'], barrel: ['사과 향 나는 나무통'], place: '달빛 여관' },
+  en: { keeper: ['Welcome! A guest on a rainy night?', 'Hang that wet cloak by the fire.', '...Where did you get that staff?'],
+    shelf: ['Dusty cookbooks'], barrel: ['A barrel of apples'], place: 'Moonlight Inn' },
+}[LANG]
+const RW = 320, RH = 240 // room picture in pixels; everything below is in these units
+// walkable floor and blockers, measured on img/room.png (320x240)
+const FLOOR = { x0: 32, y0: 64, x1: 288, y1: 192 } // feet stay on the stone floor
+const BLOCK = [{ x: 96, y: 100, r: 30 }, { x: 224, y: 100, r: 30 }, { x: 42, y: 62, r: 14 }] // two tables with stools, barrel
+const SPOTS = [{ id: 'shelf', x: 222, y: 68 }, { id: 'barrel', x: 46, y: 76 }]
+const keeper = { x: 160, y: 70 } // in front of the back door
+const img = {}, meta = {}
+const load = (n) => new Promise((r) => { const i = new Image(); i.onload = () => r(img[n] = i); i.src = `img/${n}.png?v=1` })
+const cv = document.getElementById('c'), cx = cv.getContext('2d'), btn = document.getElementById('talk')
+let S = 2, OX = 0, OY = 0, VW = RW, CAM = 0
+function fit() {
+  const w = innerWidth, h = innerHeight
+  // room + a dialogue box under it; a narrow phone shows 220 px of the room and follows the girl instead of shrinking it
+  S = Math.min(h / (RH + 70), Math.max(w / RW, w / 220)); VW = Math.min(RW, w / S)
+  cv.width = Math.round(VW * S); cv.height = Math.round((RH + 70) * S)
+  OX = Math.round((w - cv.width) / 2); OY = Math.round((h - cv.height) / 2)
+  cv.style.left = OX + 'px'; cv.style.top = OY + 'px'
+  btn.style.right = Math.max(16, OX + 12) + 'px'; btn.style.bottom = Math.max(16, OY + 12) + 'px'
+}
+addEventListener('resize', fit)
+const me = { x: 160, y: 176, dir: 'up', walk: 0 }
+const keys = {}
+addEventListener('keydown', (e) => { keys[e.code] = 1; if (e.code === 'Space' || e.code === 'Enter') act() })
+addEventListener('keyup', (e) => { keys[e.code] = 0 })
+let stick = null, talk = null // talk = { lines, i, shown }
+addEventListener('pointerdown', (e) => { if (e.target === btn) return; if (talk) { act(); return } stick = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 } })
+addEventListener('pointermove', (e) => { if (stick) { stick.dx = e.clientX - stick.x; stick.dy = e.clientY - stick.y } })
+addEventListener('pointerup', () => { stick = null }); addEventListener('pointercancel', () => { stick = null })
+addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault() }, { passive: false })
+btn.onclick = act
+function near() {
+  if (Math.hypot(me.x - keeper.x, me.y - keeper.y) < 34) return 'keeper'
+  for (const s of SPOTS) if (Math.hypot(me.x - s.x, me.y - s.y) < 26) return s.id
+  return null
+}
+function act() {
+  if (talk) { if (talk.shown < talk.lines[talk.i].length) talk.shown = 99; else if (++talk.i >= talk.lines.length) talk = null; else talk.shown = 0; return }
+  const n = near(); if (n) { talk = { lines: TX[n], i: 0, shown: 0 }; if (n === 'keeper') me.dir = me.y < keeper.y ? 'down' : 'up' }
+}
+function step(dt) {
+  if (talk) { talk.shown += dt * 28; return }
+  let vx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)
+  let vy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0)
+  if (stick && Math.hypot(stick.dx, stick.dy) > 10) { const m = Math.hypot(stick.dx, stick.dy); vx = stick.dx / m; vy = stick.dy / m }
+  const m = Math.hypot(vx, vy)
+  if (m > 0.1) {
+    vx /= m; vy /= m
+    me.dir = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up')
+    let nx = me.x + vx * 60 * dt, ny = me.y + vy * 60 * dt
+    nx = Math.max(FLOOR.x0, Math.min(FLOOR.x1, nx)); ny = Math.max(FLOOR.y0, Math.min(FLOOR.y1, ny))
+    for (const b of [...BLOCK, { x: keeper.x, y: keeper.y, r: 20 }]) { const dx = nx - b.x, dy = ny - b.y, d = Math.hypot(dx, dy) || 1; if (d < b.r) { nx = b.x + dx / d * b.r; ny = b.y + dy / d * b.r } }
+    me.x = nx; me.y = ny; me.walk += dt
+  } else me.walk = 0
+}
+function sprite(name, frame, x, y, flip, bob) {
+  const im = img[name], M = meta[name]; if (!im) return
+  const w = M ? M.w : im.width, h = M ? M.h : im.height
+  cx.fillStyle = '#0005'; cx.beginPath(); cx.ellipse(Math.round(x), Math.round(y), w * 0.32, 3, 0, 0, 7); cx.fill() // foot shadow
+  cx.save(); cx.translate(Math.round(x), Math.round(y - bob))
+  if (flip) cx.scale(-1, 1)
+  cx.drawImage(im, frame * w, 0, w, h, -Math.round(w / 2), -h, w, h); cx.restore()
+}
+function draw() {
+  cx.setTransform(S, 0, 0, S, 0, 0); cx.imageSmoothingEnabled = false
+  cx.fillStyle = '#000'; cx.fillRect(0, 0, VW, RH + 70)
+  CAM = Math.max(0, Math.min(RW - VW, me.x - VW / 2)); cx.save(); cx.translate(-Math.round(CAM), 0)
+  cx.drawImage(img.room, 0, 0)
+  const order = { down: 0, right1: 1, right2: 2, up: 3 }, stepF = Math.floor(me.walk * 8) % 2
+  const people = [{ y: keeper.y, f: () => sprite('npc', 0, keeper.x, keeper.y, false, Math.sin(performance.now() / 400) > 0.6 ? 1 : 0) },
+    { y: me.y, f: () => {
+      const side = me.dir === 'left' || me.dir === 'right'
+      sprite('girl', side ? order['right' + (stepF + 1)] : order[me.dir], me.x, me.y, me.dir === 'left', !side && me.walk && stepF ? 1 : 0)
+    } }]
+  for (const p of people.sort((a, b) => a.y - b.y)) p.f()
+  const n = !talk && near(); btn.style.display = n ? 'grid' : 'none'
+  if (n) { const t = n === 'keeper' ? keeper : SPOTS.find((s) => s.id === n); cx.fillStyle = '#fff'; cx.font = '11px G11'; cx.textAlign = 'center'; cx.fillText('!', t.x, t.y - (n === 'keeper' ? 38 : 16)) }
+  cx.restore()
+  // dialogue box under the room
+  const by = RH + 6
+  cx.fillStyle = '#101018'; cx.fillRect(6, by, VW - 12, 58); cx.strokeStyle = '#fff'; cx.lineWidth = 2; cx.strokeRect(7, by + 1, VW - 14, 56)
+  if (talk) {
+    const line = talk.lines[talk.i], s = line.slice(0, Math.floor(talk.shown))
+    cx.fillStyle = '#fff'; cx.font = '11px G11'; cx.textAlign = 'left'; cx.fillText(s, 16, by + 22)
+    if (talk.shown >= line.length && Math.floor(performance.now() / 400) % 2) cx.fillText('▼', VW - 24, by + 48)
+  } else { cx.fillStyle = '#e8c070'; cx.font = '11px G11'; cx.textAlign = 'left'; cx.fillText(TX.place, 16, by + 22) } // place name while nobody talks
+}
+let t0 = performance.now()
+function loop(t) { const dt = Math.min(0.05, (t - t0) / 1000); t0 = t; step(dt); draw(); requestAnimationFrame(loop) }
+window.__playType = 'move'
+window.__play = () => talk ? null : [Math.round(me.x), Math.round(me.y)] // changes only by the player's hand
+Promise.all([load('room'), load('girl'), load('npc'), fetch('img/girl.json?v=1').then((r) => r.json()).then((j) => { meta.girl = j }), document.fonts.load('11px G11')])
+  .then(() => { fit(); requestAnimationFrame(loop) })
+</script>
+</body>
+</html>
