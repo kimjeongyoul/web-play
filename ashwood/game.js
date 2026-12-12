@@ -51,7 +51,7 @@ const ZONES = [
 const SCENE_H = 192
 let A = null, GY = 160 // art meta (img/art.json), ground top row
 const IMG = {}
-const loadImg = (n) => new Promise((res) => { const i = new Image(); i.onload = () => res(IMG[n] = i); i.onerror = () => res(null); i.src = `img/${n}.png?v=1` })
+const loadImg = (n) => new Promise((res) => { const i = new Image(); i.onload = () => res(IMG[n] = i); i.onerror = () => res(null); i.src = `img/${n}.png?v=2` })
 
 // ---------- view ----------
 let S = 3, VW = 384, VH = 216, OY = 0, DPR = 1
@@ -59,7 +59,7 @@ function layout() {
   const w = innerWidth, h = innerHeight
   // fit by width on wide screens; tall screens show a narrower slice bigger and keep the box under the scene
   S = Math.max(w / 384, (h * 0.6) / SCENE_H)
-  S = Math.min(S, w / 150, h / SCENE_H)
+  S = Math.min(S, w / 128, h / SCENE_H) // portrait: a bit more zoom so Moru reads on a phone
   DPR = Math.min(2, devicePixelRatio || 1)
   cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR)
   VW = w / S; VH = h / S
@@ -228,11 +228,16 @@ function drawIcon(c, key) {
   const k = Math.min(30 / m.w, 30 / m.h)
   g.drawImage(im, 0, 0, m.w, m.h, Math.round(16 - m.w * k / 2), Math.round(31 - m.h * k), Math.round(m.w * k), Math.round(m.h * k))
 }
+// hud lantern: 7x11 pixel icon, shown at 2x (unlit = dark grey outline, lit = orange)
+const PIP = ['..ooo..', '..o.o..', '.ooooo.', 'o.....o', 'o..f..o', 'o.fff.o', 'o.fff.o', 'o..f..o', 'o.....o', 'ooooooo', '.ooooo.']
 function pip(lit) {
-  const c = document.createElement('canvas'); c.width = 14; c.height = 20
-  const g = c.getContext('2d'); g.imageSmoothingEnabled = false
-  const im = IMG[lit ? 'lantern_on' : 'lantern_off']
-  if (im) { const k = Math.min(14 / im.width, 20 / im.height); g.drawImage(im, (14 - im.width * k) / 2, 20 - im.height * k, im.width * k, im.height * k) }
+  const c = document.createElement('canvas'); c.width = 7; c.height = 11
+  const g = c.getContext('2d'), col = lit ? { o: '#ff9a3c', f: '#fff1c2', i: '#c8641e' } : { o: '#7a7a7a', f: '#4a4a4a', i: '' }
+  PIP.forEach((row, y) => [...row].forEach((ch, x) => {
+    const inside = ch === '.' && y > 2 && y < 9 && x > 0 && x < 6
+    const fill = ch === 'o' ? col.o : ch === 'f' ? col.f : inside ? col.i : ''
+    if (fill) { g.fillStyle = fill; g.fillRect(x, y, 1, 1) }
+  }))
   return c
 }
 function hud() {
@@ -373,8 +378,28 @@ function glow(x, y, r, a) {
   g.addColorStop(0, `rgba(255,170,70,${a})`); g.addColorStop(0.4, `rgba(255,120,30,${a * 0.45})`); g.addColorStop(1, 'rgba(255,100,20,0)')
   cx.globalCompositeOperation = 'lighter'; cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2); cx.globalCompositeOperation = 'source-over'
 }
+// characters are drawn 2x (integer, crisp) with a 1px dark outline + a soft light rim so they stand off the grey forest
+const CK = 2, CHARS = ['moru', 'moru_sit', 'wolf', 'bat', 'deer', 'armor', 'lantern_on', 'lantern_off']
+function rim(name) {
+  const im = IMG[name], m = A.sprites[name]; if (!im || !m) return
+  const n = m.n || 1, P = 2, W = m.w + P * 2, H = m.h + P * 2
+  const c = document.createElement('canvas'); c.width = W * n; c.height = H
+  const g = c.getContext('2d')
+  for (let f = 0; f < n; f++) g.drawImage(im, f * m.w, 0, m.w, m.h, f * W + P, P, m.w, m.h)
+  const d = g.getImageData(0, 0, c.width, H), a = (x, y) => (x < 0 || y < 0 || x >= c.width || y >= H) ? 0 : d.data[(y * c.width + x) * 4 + 3]
+  const out = new Uint8ClampedArray(d.data), set = (i, r, gg, b, al) => { out[i] = r; out[i + 1] = gg; out[i + 2] = b; out[i + 3] = al }
+  for (let y = 0; y < H; y++) for (let x = 0; x < c.width; x++) {
+    if (a(x, y) > 40) continue
+    const i = (y * c.width + x) * 4
+    if (a(x - 1, y) > 40 || a(x + 1, y) > 40 || a(x, y - 1) > 40 || a(x, y + 1) > 40) set(i, 14, 12, 10, 255)
+    else if (a(x - 2, y) > 40 || a(x + 2, y) > 40 || a(x, y - 2) > 40 || a(x, y + 2) > 40 || a(x - 1, y - 1) > 40 || a(x + 1, y - 1) > 40 || a(x - 1, y + 1) > 40 || a(x + 1, y + 1) > 40) set(i, 238, 228, 212, 110)
+  }
+  d.data.set(out); g.putImageData(d, 0, 0)
+  IMG[name] = c; A.sprites[name] = { w: W, h: H, n, pad: P, k: CK, oh: m.h }
+}
 function sprite(name, frame, x, footY, flip, k = 1) {
   const im = IMG[name], m = A.sprites[name]; if (!im || !m) return
+  if (m.k) { k *= m.k; footY += m.pad * k }
   const w = m.w * k, h = m.h * k
   cx.save(); cx.translate(Math.round(x), Math.round(footY)); if (flip) cx.scale(-1, 1)
   cx.drawImage(im, frame * m.w, 0, m.w, m.h, -Math.round(w / 2), -Math.round(h), Math.round(w), Math.round(h)); cx.restore()
@@ -417,7 +442,7 @@ function draw() {
   const ended = state === 'endA' || state === 'endB'
   if (state !== 'title') {
     if (ended && IMG.moru_sit) {
-      const sx = state === 'endA' ? Z.lantern - 22 : Z.armor - 26
+      const sx = state === 'endA' ? Z.lantern - 22 * CK : Z.armor - 26 * CK
       sprite('moru_sit', 0, sx - cam, ly, state === 'endA' ? 1 : 0)
     } else {
       const m = A.sprites.moru, f = !hero.ground ? 1 : hero.walk ? 1 + Math.floor(hero.walk * 9) % (m.n - 1) : 0
@@ -427,10 +452,10 @@ function draw() {
   tile(IMG.front, 1.3, OY)
   // lights (orange only)
   const pulse = 0.85 + Math.sin(tNow * 3.1) * 0.08
-  if (state !== 'title' && !ended) glow(hero.x - cam + hero.face * 7, OY + GY + hero.y - 13, 26, 0.32 * pulse)
+  if (state !== 'title' && !ended) glow(hero.x - cam + hero.face * 7 * CK, OY + GY + hero.y - 13 * CK, 34, 0.36 * pulse)
   if (state !== 'title') for (const [id, x, h] of Z.frags) if (!got.has(id)) glow(x - cam, OY + GY - h - 12, 16, 0.5 * pulse)
-  if (Z.npc && state !== 'title' && !got.has(Z.npc[2])) glow(Z.npc[1] - cam, OY + GY - 52, 10, 0.5 * pulse)
-  const lx = Z.lantern - cam, lyy = ly - A.sprites.lantern_on.h * A.lanternFlame
+  if (Z.npc && state !== 'title' && !got.has(Z.npc[2])) glow(Z.npc[1] - cam, OY + GY - 92, 10, 0.5 * pulse)
+  const lx = Z.lantern - cam, lyy = ly - A.sprites.lantern_on.oh * CK * A.lanternFlame
   if (lit || state === 'title') {
     const t = light ? Math.min(1, light.t / 2.4) : 1
     // the warm light spreads over the grey screen
@@ -441,8 +466,8 @@ function draw() {
     glow(lx, lyy, 46 * pulse + (1 - t) * 60, 0.75)
   } else glow(lx, lyy, 8, 0.12)
   if (state === 'endB' && ending) {
-    const t = Math.min(1, Math.max(0, (ending.t - 2) / 3)), x = Z.armor - cam - 12
-    if (ending.t > 2) { sprite('lantern_on', 0, x, ly, 0, 0.45); glow(x, ly - A.sprites.lantern_on.h * 0.45 * A.lanternFlame, 30 * t + 4, 0.8 * t) }
+    const t = Math.min(1, Math.max(0, (ending.t - 2) / 3)), x = Z.armor - cam - 12 * CK
+    if (ending.t > 2) { sprite('lantern_on', 0, x, ly, 0, 0.5); glow(x, ly - A.sprites.lantern_on.oh * CK * 0.5 * A.lanternFlame, 30 * t + 4, 0.8 * t) }
   }
   // ash
   cx.fillStyle = 'rgba(210,210,210,0.55)'
@@ -450,7 +475,7 @@ function draw() {
   // pick-up mark over the thing in reach
   const nt = state === 'play' && !box && nearThing()
   if (nt) {
-    const bx = Math.round(nt.x - cam), by = Math.round(OY + GY + nt.y - (nt.k === 'frag' ? 12 : nt.k === 'npc' ? 36 : nt.k === 'armor' ? 26 : 40))
+    const bx = Math.round(nt.x - cam), by = Math.round(OY + GY + nt.y - (nt.k === 'frag' ? 12 : nt.k === 'npc' ? 66 : nt.k === 'armor' ? 70 : 72))
     cx.fillStyle = '#000c'; cx.fillRect(bx - 6, by - 9, 12, 11); cx.strokeStyle = '#ffae5c'; cx.lineWidth = 1; cx.strokeRect(bx - 5.5, by - 8.5, 11, 10)
     cx.fillStyle = '#ffd7a8'; cx.font = '8px G11'; cx.textAlign = 'center'; cx.fillText(PHONE ? '!' : 'E', bx, by - 1)
   }
@@ -480,4 +505,4 @@ window.__play = () => (state === 'play' && !paused && !box ? [Math.round(hero.x)
 fetch('img/art.json?v=1').then((r) => r.json()).then((j) => {
   A = j; GY = j.gy
   return Promise.all([...j.load.map(loadImg), document.fonts.load('16px G11')])
-}).then(() => { layout(); toTitle(); requestAnimationFrame(loop) })
+}).then(() => { for (const n of CHARS) rim(n); layout(); toTitle(); requestAnimationFrame(loop) })
