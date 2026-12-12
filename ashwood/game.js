@@ -120,7 +120,7 @@ function stepHero(dt) {
   const prev = hero.y
   hero.vy += 640 * dt; hero.y += hero.vy * dt
   let floor = 0
-  for (const s of sol) if (hero.x + 3 > s.x && hero.x - 3 < s.x + s.w && -prev <= s.top + 0.5) floor = Math.max(floor, s.top)
+  for (const s of sol) if (hero.x + 3 > s.x && hero.x - 3 < s.x + s.w && -prev >= s.top - 0.5) floor = Math.max(floor, s.top)
   if (hero.y >= -floor && hero.vy >= 0) { hero.y = -floor; hero.vy = 0; hero.ground = true } else hero.ground = false
   if (state === 'play' && save.lit[zone] && zone < 6 && hero.x > Z.len - 20) nextZone()
 }
