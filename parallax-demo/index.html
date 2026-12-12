@@ -23,14 +23,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#3a2f28;touch-action:n
 <script>
 // depth layers: z in px (negative = far). Far layers are scaled up so the front view looks like one flat picture.
 // third value: shift up (fraction of height) so far layers peek out above the near ones
-const L = [['l0_sky', -1400, 0], ['l1_mountains', -1000, 0.12], ['l2_clouds', -760, 0.32], ['l3_hills', -560, 0.03],
-  ['l4_treeline', -360, -0.09], ['l5_ground', -150, 0], ['l6_bushes', -40, -0.4], ['l7_trunks', 60, 0], ['l8_vines', 130, 0.14]]
+// ?style=hd: crisp cartoon layers + full-size Baekho (baekho/README.md), drawn smooth instead of pixelated
+const HD = /style=hd/.test(location.search)
+const L = HD
+  ? [['hd_sky', -1400, 0], ['hd_hills', -800, -0.12], ['hd_trees', -380, -0.12], ['hd_ground', -150, -0.11], ['hd_bushes', -40, -0.3]]
+  : [['l0_sky', -1400, 0], ['l1_mountains', -1000, 0.12], ['l2_clouds', -760, 0.32], ['l3_hills', -560, 0.03],
+    ['l4_treeline', -360, -0.09], ['l5_ground', -150, 0], ['l6_bushes', -40, -0.4], ['l7_trunks', 60, 0], ['l8_vines', 130, 0.14]]
+const DIR = HD ? 'layers/hd' : 'layers', RENDER = HD ? 'auto' : 'pixelated'
 const P = 800, world = document.getElementById('world'), els = []
 for (const [n, z, up] of L) {
   const d = document.createElement('div'); d.className = 'ly'
   world.appendChild(d); els.push([d, z, up, n])
 }
-const SKY = '#5cbaf7', DIRT = '#995831' // sky top row / ground bottom row of the layer pictures (art/key.py prints them)
+const [SKY, DIRT] = HD ? ['#4fbcfd', '#c87c4a'] : ['#5cbaf7', '#995831'] // sky top row / ground bottom row of the layer pictures (key scripts print them)
 let W, H
 // The picture is 2:1. Fit it to the screen WIDTH (never zoom by height: a tall window cropped 57% and made pixels huge),
 // sit it on the screen bottom, then fill what is left: sky colour above, dirt below, trunks stretched, vines on the top edge.
@@ -40,12 +45,12 @@ function fit() {
   const band = vh - H * 0.94 // top of the 2:1 picture on screen
   for (const [d, z, up, n] of els) {
     const s = (P - z) / P
-    let T = band - up * H, h = H, bg = `url(layers/${n}.png?v=2) center top / 100% ${H}px no-repeat`
-    if (n === 'l0_sky') { const extra = Math.max(0, band) + vh * 0.2; T = band - extra; h = H + extra; bg = `url(layers/${n}.png?v=2) center bottom / 100% ${H}px no-repeat, ${SKY}` }
-    if (n === 'l5_ground') { h = H * 1.5; bg += `, linear-gradient(transparent ${H * 0.97}px, ${DIRT} 0)` }
-    if (n === 'l7_trunks') { T = Math.min(band, -vh * 0.15); h = band + H - T; bg = `url(layers/${n}.png?v=2) 0 0 / 100% 100% no-repeat` }
+    let T = band - up * H, h = H, bg = `url(${DIR}/${n}.png?v=2) center top / 100% ${H}px no-repeat`
+    if (n.endsWith('_sky')) { const extra = Math.max(0, band) + vh * 0.2; T = band - extra; h = H + extra; bg = `url(${DIR}/${n}.png?v=2) center bottom / 100% ${H}px no-repeat, ${SKY}` }
+    if (n.endsWith('_ground')) { h = H * 1.5; bg += `, linear-gradient(transparent ${H * 0.97}px, ${DIRT} 0)` }
+    if (n === 'l7_trunks') { T = Math.min(band, -vh * 0.15); h = band + H - T; bg = `url(${DIR}/${n}.png?v=2) 0 0 / 100% 100% no-repeat` }
     if (n === 'l8_vines') T = -vh * 0.08 - up * H // hang from the screen top, wherever the picture sits
-    d.style.width = W + 'px'; d.style.height = h + 'px'; d.style.background = bg; d.style.imageRendering = 'pixelated'
+    d.style.width = W + 'px'; d.style.height = h + 'px'; d.style.background = bg; d.style.imageRendering = RENDER
     d.style.transform = `translate(-50%,-50%) translateZ(${z}px) scale(${s}) translateY(${T + h / 2 - vh / 2}px)`
   }
 }
@@ -54,11 +59,11 @@ if (/ex/.test(location.search)) world.classList.add('ex')
 let ex = /ex/.test(location.search), tx = 0, ty = 0, cx = 0, cy = 0, idle = 0
 document.getElementById('btn').onclick = () => { ex = !ex; world.classList.toggle('ex', ex) }
 // hero: lives inside the ground layer so it sits at the ground's depth (moves with it, shows in the side view too)
-const FEET = 0.705 // grass top in the ground picture, fraction of its height
-const WHO = /c=baekho/.test(location.search) ? 'baekho' : 'hero' // ?c=baekho: the KRYPTOVYN tiger (baekho/README.md)
-const HERO = { hero: { w: 31, h: 52, n: 4 }, baekho: { w: 48, h: 72, n: 4 } }[WHO] // layers/<who>.json, grid px (scene is 384 grid px wide)
-const ground = els.find((e) => e[3] === 'l5_ground')[0], heroEl = document.createElement('div')
-heroEl.style.cssText = `position:absolute;background:url(layers/${WHO}.png?v=2) 0 0 no-repeat;image-rendering:pixelated`
+const FEET = HD ? 0.64 : 0.705 // grass top in the ground picture, fraction of its height
+const WHO = HD ? 'baekho_hd' : /c=baekho/.test(location.search) ? 'baekho' : 'hero' // ?c=baekho: the KRYPTOVYN tiger (baekho/README.md)
+const HERO = { hero: { w: 31, h: 52, n: 4 }, baekho: { w: 46, h: 72, n: 4 }, baekho_hd: { w: 48, h: 76, n: 4 } }[WHO] // layers/<who>.json, grid px (scene is 384 grid px wide)
+const ground = els.find((e) => e[3].endsWith('_ground'))[0], heroEl = document.createElement('div')
+heroEl.style.cssText = `position:absolute;background:url(layers/${WHO}.png?v=3) 0 0 no-repeat;image-rendering:${RENDER}`
 ground.appendChild(heroEl)
 const hero = { x: -0.25, y: 0, vy: 0, face: 1, walk: 0 } // x: -0.45..0.45 of the scene width
 function placeHero() {
