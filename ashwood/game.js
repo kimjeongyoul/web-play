@@ -119,13 +119,13 @@ let beasts = [], puffs = [], spirits = [] // spirits: a burned beast seen for a 
 let shineHold = null // phone: the lantern button (hold = shine, slide = walk)
 const ash = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 0.8, p: Math.random() * 6 }))
 
-function startZone(z, fromLeft = true) {
+function startZone(z, fromLeft = true) { // fromLeft false = walked back in from the next forest: at its far end
   zone = z; save.zone = z; store()
   const Z = ZONES[z]
-  hero.x = fromLeft ? Z.spawn : Z.spawn; hero.y = 0; hero.vy = 0; hero.face = 1; hero.walk = 0
+  hero.x = fromLeft ? Z.spawn : Z.len - 40; hero.face = fromLeft ? 1 : -1; hero.y = 0; hero.vy = 0; hero.walk = 0
   cam = Math.max(0, hero.x - VW * 0.35)
   light = save.lit[z] ? { t: 99, done: 1 } : null
-  lamp.oil = OIL; lamp.s = 0; lamp.on = 0; lamp.cp = Z.spawn; lamp.flash = 0; lamp.hit = 0
+  lamp.oil = OIL; lamp.s = 0; lamp.on = 0; lamp.cp = fromLeft ? Z.spawn : Z.len - 40; lamp.flash = 0; lamp.hit = 0
   resetBeasts(-1e9); puffs = []; spirits = []
   $('bShine').classList.toggle('hide', !PHONE)
   state = 'play'; ending = null
@@ -203,6 +203,7 @@ function stepHero(dt) {
   }
   stepBeasts(dt); stepMirror(dt)
   if (state === 'play' && save.lit[zone] && zone < 6 && hero.x > Z.len - 20) nextZone()
+  if (state === 'play' && zone > 0 && hero.x <= 13 && v < 0) nextZone(-1) // back to the forest before: missed pieces stay reachable
 }
 // ash beasts: every beast of the zone back at its den, except the ones behind the ember Moru restarts from
 function resetBeasts(from) {
@@ -223,6 +224,9 @@ function stepGiant(b, dt) { // true = Moru was caught
   b.burn = lit ? b.burn + dt : Math.max(0, b.burn - dt * BEAST.cool * 0.5)
   if (b.burn >= G.crack) {
     b.burn = 0; b.hp--; b.stun = G.stun; b.v += G.up; sfx('crack'); puffs.push({ x: b.x, y: b.y - 30, t: 0 })
+    if (b.hp > 0 && !giantCalm()) { const k = b.hp % 2 ? 'wolf' : 'bat' // a beast out of the dark behind Moru: light the giant, or turn round
+      beasts.push({ k, x: hero.x - 150, v: 30, y: k === 'bat' ? -BEAST.batY : 0, on: 1, fade: 0, burn: 0, p: Math.random() * 6, face: 1, hp: 0, stun: 0 })
+      lamp.oil = Math.min(OIL, lamp.oil + 1.5); sfx('ember') } // a spark off the crack fills the lamp a little: enough for the beast, or one more go at the giant
     if (b.hp <= 0) { b.dead = 1; for (let i = 0; i < 4; i++) puffs.push({ x: b.x + (i - 1.5) * 12, y: b.y - 12 - i * 12, t: -i * 0.15 }); sfx('burn'); lamp.flash = 0.4
       // the giant was the whole forest of that night: its people stand there a moment, then go
       ;[['wolf', -44, 0.7], ['deer', -18, 0.7], ['moru_sit', 6, 0.75], ['bat', 30, 0.7], ['moru_sit', 52, 0.65]].forEach(([k, dx, s], i) => spirits.push({ k, x: b.x + dx, y: 0, t: -i * 0.12, face: -1, s })) }
@@ -315,10 +319,10 @@ function afterLantern() {
   if (zone !== 6) return
   if (got.size >= 21) endingB(); else endingA()
 }
-function nextZone() {
+function nextZone(dir = 1) {
   if (state !== 'play') return
   state = 'fade'; fade(1)
-  setTimeout(() => { startZone(zone + 1); fade(0) }, 950)
+  setTimeout(() => { startZone(zone + dir, dir > 0); fade(0) }, 950)
 }
 function fade(on) { $('fade').style.opacity = on ? 1 : 0 }
 
@@ -328,8 +332,9 @@ function endingA() {
   const e = $('end'); e.classList.remove('hide')
   setTimeout(() => {
     if (state !== 'endA') return
-    e.innerHTML = `<h1>${T().title}</h1><div>${T().lanterns} 7 / 7 · ${T().found} ${got.size} / 21</div><button id="eHome">${T().home}</button>`
+    e.innerHTML = `<h1>${T().title}</h1><div>${T().lanterns} 7 / 7 · ${T().found} ${got.size} / 21</div><button id="eCont">${T().cont}</button> <button id="eHome">${T().home}</button>`
     $('eHome').onclick = toTitle
+    $('eCont').onclick = () => { e.classList.add('hide'); startZone(6); hero.x = ZONES[6].lantern - 60 } // back into the forest: the missing pieces are still out there
   }, 3500)
   e.innerHTML = ''
 }
