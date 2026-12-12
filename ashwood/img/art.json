@@ -61,6 +61,11 @@
    "w": 47,
    "h": 40,
    "n": 1
+  },
+  "giant": {
+   "w": 53,
+   "h": 46,
+   "n": 1
   }
  },
  "icons": [
@@ -96,6 +101,7 @@
   "bat",
   "deer",
   "armor",
+  "giant",
   "lm_bridge",
   "lm_feast",
   "lm_arch",

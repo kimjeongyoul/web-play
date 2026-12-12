@@ -61,7 +61,7 @@ const ZONES = [
     ledges: [[1330, 30, 44], [1390, 58, 44]],
     frags: [['f21', 40, 0], ['f19', 830, 0, 1], ['f20', 1472, 86, 1]], lantern: 2150, armor: 2250,
     gaps: [[640, 110], [1640, 120]], glow: [[640, 0, 35], [705, 0, 45], [1450, 86, 44], [1640, 10, 35], [1695, 22, 30], [1745, 0, 15]],
-    doors: [790, 1880], embers: [400, 1120, 1560] },
+    doors: [790, 1880], embers: [400, 1120, 1560, 1940] },
 ]
 // ash beasts (BALANCE.md): dark ash copies of the wolf / bat art, per zone [kind, x, speed px/s]. Each wakes when Moru comes
 // within wake px (out of the dark ahead), the wolf walks at Moru on the ground, the bat flies at him in a gentle wave.
@@ -73,15 +73,19 @@ const BEASTS = [
   [['wolf', 1300, 32], ['bat', 1750, 28], ['wolf', 2050, 32]],
   [['bat', 600, 28], ['wolf', 1500, 32], ['wolf', 2050, 34], ['bat', 2200, 28]],
   [['wolf', 650, 34], ['bat', 1350, 30], ['bat', 1850, 30], ['wolf', 2300, 34]],
-  [['wolf', 1300, 34], ['bat', 1400, 30], ['wolf', 1900, 36]],
+  [['wolf', 1300, 34], ['bat', 1400, 30], ['wolf', 1900, 36], ['giant', 2080, 26]],
 ]
 const BEAST = { wake: 250, slow: 0.2, burn: 0.8, cool: 1, lose: 320, wolfK: 0.42, wolfHit: 20, batK: 0.5, batY: 48, batWave: 18 }
+// the ash giant (seventh forest, before the last lantern): hp cracks of crack s light each = more than one lamp of oil,
+// so Moru has to run back to the ember (1940) mid-fight; while it is up an ember fills only when Moru steps onto it again.
+// After each crack it staggers back and comes on faster. Too tall to hop over.
+const GIANT = { hp: 5, crack: 1.6, k: 1, hit: 16, tall: 46, back: 50, stun: 1.2, up: 8, wake: 260 }
 // lantern numbers (BALANCE.md): oil seconds, light radius in game px
 const OIL = 6, R_SMALL = 22, R_SHINE = 70
 const SCENE_H = 192
 let A = null, GY = 160 // art meta (img/art.json), ground top row
 const IMG = {}
-const loadImg = (n) => new Promise((res) => { const i = new Image(); i.onload = () => res(IMG[n] = i); i.onerror = () => res(null); i.src = `img/${n}.png?v=3` })
+const loadImg = (n) => new Promise((res) => { const i = new Image(); i.onload = () => res(IMG[n] = i); i.onerror = () => res(null); i.src = `img/${n}.png?v=4` })
 
 // ---------- view ----------
 let S = 3, VW = 384, VH = 216, OY = 0, DPR = 1
@@ -131,7 +135,7 @@ function startZone(z, fromLeft = true) {
   hud()
 }
 let banT = 0
-function banner(name, n) { const b = $('banner'); b.innerHTML = `<small>${n} / 7</small>${name}`; b.style.opacity = 1; clearTimeout(banT); banT = setTimeout(() => { b.style.opacity = 0 }, 2600) }
+function banner(name, n, small = `${n} / 7`) { const b = $('banner'); b.innerHTML = `<small>${small}</small>${name}`; b.style.opacity = 1; clearTimeout(banT); banT = setTimeout(() => { b.style.opacity = 0 }, 2600) }
 
 // ---------- world geometry ----------
 // the lantern Moru carries (world px, y up = negative) and how much of a point its light reaches (0..1)
@@ -159,10 +163,15 @@ function stepLamp(dt) {
   lamp.s += ((want ? 1 : 0) - lamp.s) * Math.min(1, dt * 10)
   if (lamp.flash > 0) lamp.flash -= dt
   if (lamp.hit > 0) lamp.hit -= dt
+  const boss = giantUp()
+  let on = null
   for (const e of ZONES[zone].embers) if (Math.abs(hero.x - e) < 12 && hero.y > -34 && hero.y < 2) { // a hop over the ember counts too
+    on = e
+    if (boss && lamp.onEmber === e) continue // giant fight: no endless oil standing on the ember
     if (lamp.oil < OIL - 0.3) sfx('ember')
     lamp.oil = OIL; lamp.cp = e
   }
+  lamp.onEmber = on
 }
 function stepHero(dt) {
   const Z = ZONES[zone]
@@ -198,7 +207,25 @@ function stepHero(dt) {
 // ash beasts: every beast of the zone back at its den, except the ones behind the ember Moru restarts from
 function resetBeasts(from) {
   beasts = save.lit[zone] ? [] : (BEASTS[zone] || []).filter(([, x]) => x > from + 40)
-    .map(([k, x, v], i) => ({ k, x, v, y: k === 'bat' ? -BEAST.batY : 0, on: 0, fade: 0, burn: 0, p: Math.random() * 6, face: -1, first: zone === 0 && i === 0 }))
+    .map(([k, x, v], i) => ({ k, x, v, y: k === 'bat' ? -BEAST.batY : 0, on: 0, fade: 0, burn: 0, p: Math.random() * 6, face: -1, first: zone === 0 && i === 0,
+      hp: k === 'giant' ? GIANT.hp : 0, stun: 0 }))
+}
+const giantUp = () => beasts.some((b) => b.k === 'giant' && b.on && !b.dead)
+const giantLeft = () => beasts.some((b) => b.k === 'giant' && !b.dead)
+function stepGiant(b, dt) { // true = Moru was caught
+  const G = GIANT, lit = reach(b.x, b.y - 30) > 0.5
+  if (b.stun > 0) { b.stun -= dt; b.x += b.face * -G.back * dt / G.stun; return false }
+  b.burn = lit ? b.burn + dt : Math.max(0, b.burn - dt * BEAST.cool * 0.5)
+  if (b.burn >= G.crack) {
+    b.burn = 0; b.hp--; b.stun = G.stun; b.v += G.up; sfx('crack'); puffs.push({ x: b.x, y: b.y - 30, t: 0 })
+    if (b.hp <= 0) { b.dead = 1; for (let i = 0; i < 4; i++) puffs.push({ x: b.x + (i - 1.5) * 12, y: b.y - 12 - i * 12, t: -i * 0.15 }); sfx('burn'); lamp.flash = 0.4 }
+    return false
+  }
+  const dx = hero.x - b.x
+  b.face = Math.sign(dx) || b.face
+  b.x += b.face * b.v * (lit ? BEAST.slow * 1.5 : 1) * dt
+  b.x = Math.min(b.x, ZONES[zone].lantern - 30)
+  return Math.abs(b.x - hero.x) < G.hit && hero.y > -G.tall && b.fade > 0.5
 }
 function stepBeasts(dt) {
   const B = BEAST, Z = ZONES[zone], done = save.lit[zone]
@@ -207,9 +234,11 @@ function stepBeasts(dt) {
   for (const b of beasts) {
     if (!b.on) {
       if (done) { b.dead = 1; continue }
-      if (b.x - hero.x < B.wake && b.x - hero.x > -40) b.on = 1; else continue
+      if (b.x - hero.x < (b.k === 'giant' ? GIANT.wake : B.wake) && b.x - hero.x > -40) b.on = 1; else continue
+      if (b.k === 'giant') { banner(T().giant, 0, ''); sfx('roar') }
     }
-    b.fade = Math.min(1, b.fade + dt * 2)
+    b.fade = Math.min(1, b.fade + dt * (b.k === 'giant' ? 0.8 : 2))
+    if (b.k === 'giant') { if (stepGiant(b, dt)) { caught(b); return } continue }
     const cy = b.k === 'wolf' ? b.y - 14 : b.y, lit = done || reach(b.x, cy) > 0.5
     b.burn = lit ? b.burn + dt : Math.max(0, b.burn - dt * B.cool)
     if (b.burn >= B.burn) { b.dead = 1; puffs.push({ x: b.x, y: cy, t: 0 }); sfx('burn'); continue }
@@ -262,6 +291,7 @@ function interact(t) {
     const lines = X.talk[t.id].map((s) => ({ who: X.who[t.id], icon: t.id, text: s }))
     openBox(lines, () => { if (!got.has(t.frag)) { got.add(t.frag); save.got = [...got]; store(); sfx('pick'); hud() } })
   } else if (t.k === 'lantern') {
+    if (giantLeft()) return
     if (!save.lit[zone]) {
       save.lit[zone] = 1; store(); light = { t: 0 }; sfx('light'); hud()
       setTimeout(() => openBox([{ who: X.who.ien, icon: 'ic_note', text: X.notes[zone] }], afterLantern), 1700)
@@ -469,6 +499,8 @@ function sfx(k) {
   if (k === 'fall') tone(247, t, 0.5, 0.05, 'sawtooth')
   if (k === 'caught') { tone(220, t, 0.5, 0.06, 'sawtooth'); tone(165, t + 0.12, 0.6, 0.05, 'sawtooth') }
   if (k === 'burn') { tone(784, t, 0.18, 0.03, 'triangle'); tone(392, t + 0.06, 0.4, 0.03) }
+  if (k === 'roar') { tone(82, t, 1.1, 0.08, 'sawtooth'); tone(62, t + 0.15, 1.2, 0.06, 'sawtooth') }
+  if (k === 'crack') { tone(140, t, 0.35, 0.07, 'square'); tone(523, t + 0.05, 0.3, 0.03, 'triangle') }
 }
 function music() {
   if (!AC) return
@@ -502,7 +534,7 @@ function glow(x, y, r, a) {
   cx.globalCompositeOperation = 'lighter'; cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2); cx.globalCompositeOperation = 'source-over'
 }
 // characters are drawn 2x (integer, crisp) with a 1px dark outline + a soft light rim so they stand off the grey forest
-const CK = 2, CHARS = ['moru', 'moru_sit', 'wolf', 'bat', 'deer', 'armor', 'lantern_on', 'lantern_off']
+const CK = 2, CHARS = ['moru', 'moru_sit', 'wolf', 'bat', 'deer', 'armor', 'giant', 'lantern_on', 'lantern_off']
 function rim(name) {
   const im = IMG[name], m = A.sprites[name]; if (!im || !m) return
   const n = m.n || 1, P = 2, W = m.w + P * 2, H = m.h + P * 2
@@ -538,7 +570,7 @@ function makeTints() {
   IMG.groundHot = tint(g, 0, 0, g.width, g.height, 'rgba(255,110,30,0.8)')
   IMG.shade = tint(IMG.mid, 0, 76, 58, 86, 'rgba(8,6,10,0.94)')
   // ash beasts: the wolf / bat pictures in dark ash, and a hot orange copy laid over them while they smoulder in the light
-  for (const n of ['wolf', 'bat']) {
+  for (const n of ['wolf', 'bat', 'giant']) {
     const im = IMG[n], m = A.sprites[n]; if (!im || !m) continue
     IMG[n + 'Ash'] = tint(im, 0, 0, im.width, im.height, 'rgba(26,22,24,0.88)'); A.sprites[n + 'Ash'] = m
     IMG[n + 'Hot'] = tint(im, 0, 0, im.width, im.height, 'rgba(255,120,35,0.85)'); A.sprites[n + 'Hot'] = m
@@ -547,22 +579,30 @@ function makeTints() {
 function drawBeasts() {
   for (const b of beasts) {
     if (!b.on) continue
-    const x = b.x - cam; if (x < -40 || x > VW + 40) continue
-    const w = b.k === 'wolf', k = w ? BEAST.wolfK : BEAST.batK, m = A.sprites[b.k]
-    const fy = OY + GY + 2 + b.y + (w ? -Math.abs(Math.sin(tNow * 9 + b.p)) * 1.5 : (m ? m.oh * CK * k / 2 : 0))
-    cx.globalAlpha = b.fade; sprite(b.k + 'Ash', 0, x, fy, b.face < 0, k)
-    const h = b.burn / BEAST.burn
+    const x = b.x - cam; if (x < -80 || x > VW + 80) continue
+    const gi = b.k === 'giant', w = b.k === 'wolf' || gi, k = gi ? GIANT.k : w ? BEAST.wolfK : BEAST.batK, m = A.sprites[b.k]
+    const step = gi ? (b.stun > 0 ? Math.sin(tNow * 50) * 2 : -Math.abs(Math.sin(tNow * 3 + b.p)) * 2) : -Math.abs(Math.sin(tNow * 9 + b.p)) * 1.5
+    const fy = OY + GY + 2 + b.y + (w ? step : (m ? m.oh * CK * k / 2 : 0))
+    const fx = x + (gi && b.stun > 0 ? Math.sin(tNow * 60) * 2 : 0)
+    cx.globalAlpha = b.fade; sprite(b.k + 'Ash', 0, fx, fy, b.face < 0, k)
+    const h = gi ? (b.stun > 0 ? 1 : b.burn / GIANT.crack) : b.burn / BEAST.burn
     if (h > 0) {
-      cx.globalAlpha = b.fade * Math.min(1, h * 1.2) * (0.65 + 0.35 * Math.sin(tNow * 37 + b.p * 5)); sprite(b.k + 'Hot', 0, x, fy, b.face < 0, k)
-      cx.globalAlpha = 1; glow(x, OY + GY + b.y - (w ? 14 : 0), 10 + 12 * h, 0.6 * h)
+      cx.globalAlpha = b.fade * Math.min(1, h * 1.2) * (0.65 + 0.35 * Math.sin(tNow * 37 + b.p * 5)); sprite(b.k + 'Hot', 0, fx, fy, b.face < 0, k)
+      cx.globalAlpha = 1; glow(x, OY + GY + b.y - (gi ? 34 : w ? 14 : 0), (gi ? 22 : 10) + 12 * h, 0.6 * h)
     }
     cx.globalAlpha = 1
+    if (gi && b.fade > 0.5) for (let i = 0; i < GIANT.hp; i++) { // cracks left: small embers over its head, one goes out per crack
+      const ex = x + (i - (GIANT.hp - 1) / 2) * 8, ey = OY + GY + b.y - (m ? m.oh * CK * k : 120) - 10
+      if (i < b.hp) { glow(ex, ey, 6, 0.9); cx.fillStyle = '#ffb060'; cx.fillRect(Math.round(ex) - 1, Math.round(ey) - 1, 3, 3) }
+      else { cx.fillStyle = 'rgba(90,86,84,0.8)'; cx.fillRect(Math.round(ex) - 1, Math.round(ey) - 1, 3, 3) }
+    }
     if (b.first && !lamp.on && PIP_ON) { // the first beast: the same small lantern as the other first-time things
       const bob = Math.round(Math.sin(tNow * 4) * 2)
       cx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(tNow * 3)); cx.drawImage(PIP_ON, Math.round(x - 7), Math.round(OY + GY + b.y - 70 + bob), 14, 22); cx.globalAlpha = 1
     }
   }
   for (const p of puffs) { // fell back to ash: grey flakes with a few last sparks, drifting up
+    if (p.t < 0) continue
     for (let i = 0; i < 16; i++) {
       const a = i * 2.4, r = 4 + p.t * (14 + (i % 5) * 4)
       cx.fillStyle = i % 4 ? `rgba(200,196,190,${1 - p.t})` : `rgba(255,160,70,${1 - p.t})`
@@ -734,7 +774,7 @@ function tick(dt) {
 window.__playType = 'keys'
 window.__play = () => (state === 'play' && !paused && !box ? [Math.round(hero.x), Math.round(hero.y)] : null) // changes only by the player's hand
 
-fetch('img/art.json?v=2').then((r) => r.json()).then((j) => {
+fetch('img/art.json?v=3').then((r) => r.json()).then((j) => {
   A = j; GY = j.gy
   return Promise.all([...j.load.map(loadImg), document.fonts.load('16px G11')])
 }).then(() => { for (const n of CHARS) rim(n); makeTints(); PIP_ON = pip(1); drawIcon($('bShine').querySelector('canvas'), 'lantern'); layout(); toTitle(); requestAnimationFrame(loop) })
