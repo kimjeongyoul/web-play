@@ -17,9 +17,18 @@ canvas{display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;height
 const Q = new URLSearchParams(location.search), AUTO = Q.has('auto'), SHOT = Q.has('shot')
 // every on-screen string lives here (ko / en)
 const TXT = {
-  ko: { title: 'NIGHT BLADE', retry: '다시 하기', best: '최고', combo: '콤보', maxCombo: '최고 콤보', wave: 'WAVE' },
-  en: { title: 'NIGHT BLADE', retry: 'Retry', best: 'BEST', combo: 'COMBO', maxCombo: 'MAX COMBO', wave: 'WAVE' },
+  ko: { title: 'NIGHT BLADE', retry: '다시 하기', best: '최고', combo: '콤보', maxCombo: '최고 콤보', wave: 'WAVE', pick: '스킬 선택', score: '점수',
+    sk: { wide: ['넓은 베기', '뒤의 적 {n}명도 베기'], chain: ['연쇄 번개', '콤보 5마다 번개 {n}줄'], leech: ['흡혈', '콤보 {n}마다 하트 +1'], echo: ['잔상 칼', '반대쪽 사거리 {n}% 안의 적도 베기'],
+      counter: ['반격', '닿기 직전에 베면 범위 {n} 폭발'], corpse: ['시체 폭발', '죽은 적이 범위 {n} 폭발'], ice: ['얼음 칼', '벤 쪽 적 {n}초 둔화'], rock: ['돌 되받아치기', '쳐 낸 돌이 적 {n}명 관통'],
+      rage: ['분노', '하트 1개일 때 사거리 +{n}%'], focus: ['집중', '콤보가 끊겨도 {n}% 유지'], exec: ['처형', '베기 피해 +{n}'], moon: ['달빛', '{n}초마다 양쪽 자동 베기'] } },
+  en: { title: 'NIGHT BLADE', retry: 'Retry', best: 'BEST', combo: 'COMBO', maxCombo: 'MAX COMBO', wave: 'WAVE', pick: 'CHOOSE A SKILL', score: 'SCORE',
+    sk: { wide: ['Wide Slash', 'Also cuts {n} behind'], chain: ['Chain Lightning', 'Lightning x{n} every 5 combo'], leech: ['Lifesteal', '+1 heart every {n} combo'], echo: ['Echo Blade', 'Also cuts the other side at {n}% reach'],
+      counter: ['Counter', 'Last-moment cuts explode, radius {n}'], corpse: ['Corpse Blast', 'Slain foes explode, radius {n}'], ice: ['Frost Blade', 'Slows that side {n}s'], rock: ['Stone Return', 'Stone pierces {n} foes'],
+      rage: ['Rage', '+{n}% reach at 1 heart'], focus: ['Focus', 'Keep {n}% combo on a break'], exec: ['Execute', '+{n} slash damage'], moon: ['Moonlight', 'Auto slash both sides every {n}s'] } },
 }
+// skills: value per level (1..3). The order is also the cell order in img/icons.jpg (4 x 3)
+const SK = { wide: [1, 2, 3], chain: [1, 2, 3], leech: [30, 25, 20], echo: [80, 110, 140], counter: [160, 220, 280], corpse: [110, 150, 190], ice: [1, 1.5, 2], rock: [2, 3, 5], rage: [60, 80, 100], focus: [50, 65, 80], exec: [1, 2, 3], moon: [10, 7, 5] }
+const SKIDS = Object.keys(SK), NOSK = Q.get('skills') === '0'
 const L = TXT[(Q.get('lang') || navigator.language || 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en']
 const FONT = 'system-ui,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif'
 const cv = document.getElementById('c'), g = cv.getContext('2d')
@@ -34,6 +43,8 @@ const EN = {
   runner: { h: 125, r: 70, hp: 1, sp: 240, pts: 15, bob: 16, hop: 16, lean: 0.1 },
   armor: { h: 315, r: 95, hp: 2, sp: 70, pts: 30, bob: 5, hop: 6, lean: 0.03 },
   thrower: { h: 290, r: 65, hp: 1, sp: 125, pts: 20, bob: 8, hop: 8, lean: 0.02 },
+  shield: { h: 300, r: 80, hp: 1, sp: 85, pts: 30, bob: 6, hop: 6, lean: 0.03 },
+  bomber: { h: 215, r: 75, hp: 1, sp: 170, pts: 20, bob: 12, hop: 12, lean: 0.06 },
   boss: { h: 440, r: 200, hp: 10, sp: 300, pts: 500, bob: 9, hop: 14, lean: 0.06 },
 }
 let loaded = 0, toLoad = 0
@@ -42,6 +53,8 @@ for (const n in SPR) load(n, (FILE[n] || n) + '.png')
 for (const n in EN) load(n, (FILE[n] || n) + '.png')
 load('rock', 'thrower.png') // the flying stone is still cut from the first thrower picture
 load('bg', 'alley2.jpg') // alley without any lettering
+load('icons', 'icons.jpg') // 12 skill icons in a 4 x 3 grid
+const IC = { x0: 0, y0: 0, dx: 160, dy: 160, s: 160 } // cell rectangle inside the icon sheet
 const BG_W = 1280, BG_H = 720, BG_FLOOR = 0.87
 const whites = new Map()
 function whiteOf(im) { // the sprite's own shape filled white (hit flash)
@@ -53,11 +66,12 @@ function whiteOf(im) { // the sprite's own shape filled white (hit flash)
 
 // ---- state ----
 const BODY = 300, REACH = 190, ROCK_REACH = 215, LIM = 160, WAVES = 8, THROW_AT = 350
-const G = { state: 'load', t: 0, score: 0, combo: 0, maxCombo: 0, hearts: 3, wave: 0, queue: 0, spawnT: 0, banner: 0, inputs: 0, win: false, endT: 0, best: 0, lastSide: 0, sameSide: 0 }
-try { G.best = +localStorage.getItem('nightblade.best') || 0 } catch (e) {}
+const G = { state: 'load', t: 0, score: 0, combo: 0, maxCombo: 0, hearts: 3, wave: 0, queue: 0, spawnT: 0, banner: 0, inputs: 0, win: false, endT: 0, best: 0, lastSide: 0, sameSide: 0, sk: {}, pick: null, pickT: 0, moonT: 0, spd: 1 }
+const lv = (id) => G.sk[id] || 0, val = (id) => SK[id][lv(id) - 1]
+try { G.best = +localStorage.getItem('nightblade.best') || 0; G.bestWave = +localStorage.getItem('nightblade.bestWave') || 0 } catch (e) {}
 const P = { x: 0, face: 1, pose: 'idle', pt: 0, lock: 0, inv: 0, flash: 0, miss: false }
-let enemies = [], rocks = [], parts = [], ghosts = []
-const fx = { shake: 0, stop: 0, arc: 0, flash: 0, flashHue: 200, red: 0, cut: null, warn: 0, warnSide: 1, pop: 0, btn: { '-1': 0, 1: 0 } }
+let enemies = [], rocks = [], parts = [], ghosts = [], booms = [], rings = [], bolts = []
+const fx = { shake: 0, stop: 0, arc: 0, echo: 0, moon: 0, flash: 0, flashHue: 200, red: 0, cut: null, warn: 0, warnSide: 1, pop: 0, btn: { '-1': 0, 1: 0 } }
 let clock = 0, cam = 0, seed = 7, autoT = 0
 const AUTO_GAP = +Q.get('gap') || 0 // ?auto=1&gap=0.4: a slower self-player, to see how a sloppy run ends
 function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
@@ -86,33 +100,81 @@ function sfx(kind) {
 
 // ---- rules ----
 function start() {
-  G.state = 'play'; G.t = 0; G.score = 0; G.combo = 0; G.maxCombo = 0; G.hearts = 3; G.wave = 0; G.queue = 0; G.inputs = 0; G.win = false; G.endT = 0
+  G.state = 'play'; G.t = 0; G.score = 0; G.combo = 0; G.maxCombo = 0; G.hearts = 3; G.wave = 0; G.queue = 0; G.inputs = 0; G.win = false; G.endT = 0; G.sk = {}; G.pick = null; G.moonT = 0; G.leechAt = -99; G.spd = 1
   P.x = 0; P.face = 1; P.pose = 'idle'; P.pt = 0; P.lock = 0; P.inv = 0
-  enemies = []; rocks = []; parts = []; ghosts = []; cam = 0; seed = AUTO || SHOT ? 7 : (Date.now() & 0xffff)
+  enemies = []; rocks = []; parts = []; ghosts = []; booms = []; rings = []; bolts = []; cam = 0; seed = Q.has('seed') ? +Q.get('seed') : AUTO || SHOT ? 7 : (Date.now() & 0xffff)
   nextWave()
 }
+function plan(w) { // what a wave is made of: [pool, mode]. 9 and later repeat 5..8, harder each time
+  if (w === 1) return [['walker']]
+  if (w === 2) return [['walker', 'walker', 'runner', 'runner']]
+  if (w === 3) return [['walker', 'walker', 'runner', 'armor', 'armor']]
+  if (w === 4) return [['walker', 'walker', 'runner', 'armor', 'thrower', 'thrower']]
+  const k = w <= 8 ? w : 5 + (w - 9) % 4
+  if (k === 5) return [['walker', 'walker', 'runner', 'armor', 'shield'], 'pair'] // one from each side at once
+  if (k === 6) return [['runner', 'runner', 'runner', 'runner', 'bomber', 'walker'], 'swarm']
+  if (k === 7) return [['walker', 'runner', 'armor', 'thrower', 'shield', 'bomber']]
+  return [['armor', 'armor', 'shield', 'shield', 'bomber', 'thrower', 'runner'], 'elite']
+}
+const MODE = { pair: [0.6, 1.2], swarm: [1.3, 0.5], elite: [0.8, 1.3] } // [count, gap] multipliers
 function nextWave() {
-  G.wave++
-  if (G.wave > WAVES) { G.spawnT = 1.6; G.queue = -1; return } // -1 = boss pending
-  G.queue = G.wave === 1 ? 5 : 5 + 2 * G.wave; G.spawnT = G.wave === 1 ? 2.5 : 1.3; G.banner = 1.5 // wave 1 is slow on purpose: time to find the two inputs
+  G.wave++; G.bossDone = false; const w = G.wave, m = MODE[plan(w)[1]] || [1, 1]
+  G.spd = 1 + Math.max(0, w - 8) * 0.11 // endless: no ceiling
+  G.queue = w === 1 ? 5 : Math.round(Math.min(90, 5 + 2 * w + Math.max(0, w - 4) * 2) * m[0]); G.spawnT = w === 1 ? 2.5 : 1.3; G.banner = 1.5 // wave 1 is slow on purpose: time to find the two inputs
+}
+function spawnGap() {
+  const w = G.wave, m = MODE[plan(w)[1]] || [1, 1]; if (w === 1) return 3
+  return (w <= 4 ? 1.25 - w * 0.085 : Math.max(0.26, 0.6 - (w - 5) * 0.1) / (1 + Math.max(0, w - 8) * 0.1)) * m[1] * (0.8 + rnd() * 0.4)
 }
 function spawn() {
-  const w = G.wave, pool = ['walker', 'walker']
-  if (w >= 2) pool.push('runner', 'runner'); if (w >= 3) pool.push('armor'); if (w >= 4) pool.push('thrower'); if (w >= 6) pool.push('runner', 'armor')
+  const w = G.wave, [pool, mode] = plan(w)
   let side = rnd() < 0.5 ? -1 : 1
   if (side === G.lastSide && G.sameSide >= 2) side = -side
   G.sameSide = side === G.lastSide ? G.sameSide + 1 : 1; G.lastSide = side
-  let type = pool[Math.floor(rnd() * pool.length)]
-  if (type === 'thrower' && enemies.some((e) => e.type === 'thrower' && !e.dead && e.side === side)) type = 'walker'
-  enemies.push(mk(type, side))
+  const one = (side) => {
+    let type = pool[Math.floor(rnd() * pool.length)]
+    if (type === 'thrower' && enemies.some((e) => e.type === 'thrower' && !e.dead && e.side === side)) type = 'walker'
+    const e = mk(type, side); e.hp += Math.floor(Math.max(0, w - (type === 'armor' ? 7 : type === 'runner' ? 11 : 8)) / (type === 'armor' ? 2 : type === 'runner' ? 4 : 3)) // endless: tougher every few waves
+    e.maxHp = e.hp; enemies.push(e)
+  }
+  one(side); if (mode === 'pair') one(-side)
 }
-function mk(type, side) { return { type, side, x: P.x + side * (760 + rnd() * 80), y: 0, hp: EN[type].hp, t: rnd() * 3, vx: 0, vy: 0, rot: 0, spin: 0, flash: 0, dead: false, life: 0.8, th: 0.9, lean: 0, leave: 0, alpha: 1, face: -side } }
+function mk(type, side) { return { type, side, x: P.x + side * (760 + rnd() * 80), y: 0, hp: EN[type].hp, maxHp: EN[type].hp, slow: 0, stun: 0, open: 0, fuse: 0, t: rnd() * 3, vx: 0, vy: 0, rot: 0, spin: 0, flash: 0, dead: false, life: 0.8, th: 0.9, lean: 0, leave: 0, alpha: 1, face: -side } }
 function sparks(x, y, d, n, h) { for (let i = 0; i < n; i++) parts.push({ x, y, vx: d * (200 + rnd() * 700), vy: -500 + rnd() * 700, t: 0, life: 0.25 + rnd() * 0.25, h }) }
-function findTarget(d) {
-  let best = null, bd = 1e9
-  for (const e of enemies) { if (e.dead || e.leave > 0) continue; const dx = (e.x - P.x) * d; if (dx > -20 && dx - EN[e.type].r < REACH && dx < bd) { best = e; bd = dx } }
-  for (const r of rocks) { if (r.back) continue; const dx = (r.x - P.x) * d; if (dx > -10 && dx < ROCK_REACH && dx < bd) { best = r; bd = dx } }
+const reachMul = () => (lv('rage') && G.hearts <= 1 ? 1 + val('rage') / 100 : 1)
+function findTarget(d, mul = 1) {
+  let best = null, bd = 1e9; const k = mul * reachMul()
+  for (const e of enemies) { if (e.dead || e.leave > 0) continue; const dx = (e.x - P.x) * d; if (dx > -20 && dx - EN[e.type].r < REACH * k && dx < bd) { best = e; bd = dx } }
+  for (const r of rocks) { if (r.back) continue; const dx = (r.x - P.x) * d; if (dx > -10 && dx < ROCK_REACH * k && dx < bd) { best = r; bd = dx } }
   return best
+}
+// ---- skills ----
+function goPick() { // between waves: three cards, one pick
+  const pool = SKIDS.filter((id) => lv(id) < 3), cards = []
+  if (NOSK || !pool.length) { nextWave(); return }
+  while (cards.length < 3 && pool.length) cards.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0])
+  G.state = 'pick'; G.pick = cards; G.pickT = 0; rocks = []
+}
+function pick(i) {
+  if (G.state !== 'pick' || G.pickT < 0.45 || !G.pick[i]) return
+  const id = G.pick[i]; G.sk[id] = lv(id) + 1; if (id === 'moon') G.moonT = Math.min(G.moonT || 99, val('moon'))
+  G.state = 'play'; G.pick = null; P.lock = 0; P.pose = 'idle'; fx.flash = 0.3; fx.flashHue = 185; nextWave()
+}
+function addCombo() {
+  G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); fx.pop = 0.18
+  if (lv('chain') && G.combo % 5 === 0) { // lightning on the closest enemies
+    const list = enemies.filter((e) => !e.dead && e.leave <= 0 && e.type !== 'boss' && Math.abs(e.x - P.x) < 720).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))
+    for (const e of list.slice(0, val('chain'))) { bolts.push({ x: e.x, y: -EN[e.type].h * 0.5, t: 0.24, s: rnd() * 99 }); dmg(e, e.x >= P.x ? 1 : -1, 1, true) }
+  }
+  if (lv('leech') && G.combo % val('leech') === 0 && G.hearts < 5 && G.t - (G.leechAt || -99) > 20) { G.leechAt = G.t; G.hearts++; sparks(P.x, -BODY * 0.6, 1, 6, 345); sparks(P.x, -BODY * 0.6, -1, 6, 345) }
+}
+function breakCombo() { G.combo = lv('focus') ? Math.floor(G.combo * val('focus') / 100) : 0 }
+function boom(x, r, by) { booms.push({ x, r, by, t: 0.07 }) } // goes off a beat later, so chains read as a ripple
+function deflect(r, d) { r.back = true; r.vx = d * 1000; r.vy = -60; r.pierce = lv('rock') ? val('rock') : 1; r.seen = []; G.score += 5 * (1 + tier()); sparks(r.x, r.y, d, 8, hue()) }
+function cut(e, d, soft) { // one blade hit (the main slash, wide, echo, moonlight)
+  const n = 1 + (lv('exec') ? val('exec') : 0)
+  if (e.type === 'shield' && e.open <= 0 && n < 2) { e.open = 0.4; e.stun = 0.4; e.flash = 0.06; sparks(e.x - d * 40, -EN.shield.h * 0.5, -d, 7, 210); if (!soft) { fx.shake = 6; fx.stop = 0.03 } return } // the shield takes the first cut: 0.4 s to land the second
+  dmg(e, d, n, soft)
 }
 function nearSide() { // a middle tap / Space goes to the side with the closer threat
   let side = P.face, bd = 1e9
@@ -124,43 +186,55 @@ function slash(d) {
   G.inputs++; fx.btn[d] = 0.16
   const tg = findTarget(d), t0 = tier()
   P.face = d; P.pose = 'slash'; P.pt = 0; fx.arc = 0.2
-  if (!tg) { P.miss = true; P.lock = 0.35; G.combo = 0; sfx('swing'); return true } // whiff: a 0.35 s opening
+  if (!tg) { P.miss = true; P.lock = 0.35; breakCombo(); sfx('swing'); return true } // whiff: a 0.35 s opening
   P.miss = false; P.lock = 0.1
-  G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); fx.pop = 0.18
-  if (tg.isRock) { tg.back = true; tg.vx = d * 1000; tg.vy = -60; G.score += 5 * (1 + tier()); sparks(tg.x, tg.y, d, 8, hue()); fx.stop = 0.04; fx.shake = 7; fx.cut = { x: tg.x, y: tg.y, a: -0.5 * d, t: 0.16, h: hue() } }
+  if (tg.isRock) { deflect(tg, d); fx.stop = 0.04; fx.shake = 7; fx.cut = { x: tg.x, y: tg.y, a: -0.5 * d, t: 0.16, h: hue() } }
   else {
-    let nx = Math.max(-LIM, Math.min(LIM, tg.x - d * (EN[tg.type].r + 70))); if ((nx - P.x) * d < 0) nx = P.x
+    const def = EN[tg.type], late = Math.abs(tg.x - P.x) - def.r - 28 < Math.max(34, def.sp * G.spd * 0.15) // cut at the last moment
+    let nx = Math.max(-LIM, Math.min(LIM, tg.x - d * (def.r + 70))); if ((nx - P.x) * d < 0) nx = P.x
     if (t0 >= 2) for (let i = 0; i < 4; i++) ghosts.push({ x: P.x + (nx - P.x) * i / 4, d, t: 0.1 + i * 0.05, h: hue() }) // afterimages
-    P.x = nx; hit(tg, d)
+    const x0 = P.x; P.x = nx; cut(tg, d)
+    if (lv('counter') && late) boom(tg.x, val('counter'), tg)
+    if (lv('wide')) for (const e of enemies.filter((e) => !e.dead && e !== tg && e.leave <= 0 && (e.x - tg.x) * d > -30 && (e.x - tg.x) * d < 190).sort((a, b) => (a.x - b.x) * d).slice(0, val('wide'))) cut(e, d, true)
+    if (lv('echo')) { P.x = x0; const o = findTarget(-d, val('echo') / 100); P.x = nx; fx.echo = 0.2; if (o && !o.isRock) cut(o, -d, true); else if (o) deflect(o, -d) }
+    if (lv('ice')) for (const e of enemies) if (!e.dead && !e.iced && (e.x - P.x) * d > 0) { e.slow = val('ice'); e.iced = true } // once per enemy
   }
+  addCombo()
   if (tier() > t0) { fx.flash = 0.45; fx.flashHue = HUES[tier()] }
   else if (tier() === 3) { fx.flash = Math.max(fx.flash, 0.12); fx.flashHue = hue() }
   sfx('hit'); return true
 }
-function hit(e, d) {
-  const def = EN[e.type]; e.hp--; e.flash = 0.13; fx.stop = 0.05; fx.shake = 10 + tier() * 2
-  fx.cut = { x: e.x, y: -def.h * 0.5, a: (-0.6 + rnd() * 0.5) * d, t: 0.18, h: hue() }
-  sparks(e.x, -def.h * 0.5, d, 8 + tier() * 5, hue())
+function dmg(e, d, n, soft) { // soft = a skill's hit: no hit-stop, fewer sparks
+  const def = EN[e.type]; if (e.dead) return
+  e.hp -= e.type === 'boss' ? 1 : n; e.flash = 0.13
+  if (!soft) { fx.stop = 0.05; fx.shake = 10 + tier() * 2; fx.cut = { x: e.x, y: -def.h * 0.5, a: (-0.6 + rnd() * 0.5) * d, t: 0.18, h: hue() } }
+  sparks(e.x, -def.h * 0.5, d, soft ? 5 : 8 + tier() * 5, hue())
   if (e.hp <= 0) {
+    if (e.type === 'bomber') booms.push({ x: e.x, r: 230, by: e, t: 0.07, hot: true }) // cut in time: its blast takes the neighbours
+    else if (e.type !== 'boss' && lv('corpse') && !G.inBoom) boom(e.x, val('corpse'), e)
     e.dead = true; e.face = P.x >= e.x ? 1 : -1; e.vx = d * (700 + rnd() * 300); e.vy = -560 - rnd() * 200; e.spin = d * (7 + rnd() * 7); G.score += def.pts * (1 + tier())
-    if (e.type === 'boss') { e.vx = d * 420; e.life = 1.6; e.spin = d * 3; G.win = true; G.endT = 1.9; fx.flash = 0.8; fx.flashHue = 190; fx.shake = 26; fx.stop = 0.14; for (const o of enemies) if (!o.dead) { o.dead = true; o.vx = -o.side * -500; o.vy = -500; o.spin = 9 } }
+    if (e.type === 'boss') { e.vx = d * 420; e.life = 1.6; e.spin = d * 3; G.queue = 0; G.hearts = Math.min(5, G.hearts + 1); fx.flash = 0.8; fx.flashHue = 190; fx.shake = 26; fx.stop = 0.14; for (const o of enemies) if (!o.dead) { o.dead = true; o.vx = -o.side * -500; o.vy = -500; o.spin = 9 } }
   } else if (e.type === 'boss') { e.vx = d * 900; e.leave = 0.95; G.score += 20 * (1 + tier()) } // shoved back, melts away, comes from the other side
-  else { e.vx = d * 640 } // armor: first cut only pushes it back
+  else if (!soft) e.vx = d * 640 / (1 + Math.max(0, G.wave - 8) * 0.15) // armor: a cut that does not kill pushes it back (less and less in the endless waves)
 }
 function hurt(from) {
   if (P.inv > 0 || G.endT > 0) return
-  G.hearts--; G.combo = 0; P.inv = 1.5; P.pose = 'hurt'; P.pt = 0; P.lock = 0.3; P.flash = 0.12; P.face = from; fx.shake = 16; fx.red = 0.35; fx.stop = 0.07; sfx('hurt')
+  G.hearts--; breakCombo(); P.inv = 1.5; P.pose = 'hurt'; P.pt = 0; P.lock = 0.3; P.flash = 0.12; P.face = from; fx.shake = 16; fx.red = 0.35; fx.stop = 0.07; sfx('hurt')
   if (G.hearts <= 0) G.endT = 0.9
 }
 function finish() {
   G.state = 'over'; G.t = 0
   fx.flash = 0; fx.red = 0; fx.warn = 0; fx.shake = 0; fx.arc = 0; fx.pop = 0; fx.cut = null // no leftover streaks or tints behind the result screen
   if (G.score > G.best) { G.best = G.score; try { localStorage.setItem('nightblade.best', String(G.best)) } catch (e) {} }
+  if (G.wave > G.bestWave) { G.bestWave = G.wave; try { localStorage.setItem('nightblade.bestWave', String(G.bestWave)) } catch (e) {} }
 }
 function step(dt) {
   clock += dt; G.t += dt
   fx.shake *= Math.pow(0.0004, dt); fx.arc = Math.max(0, fx.arc - dt); fx.flash = Math.max(0, fx.flash - dt); fx.red = Math.max(0, fx.red - dt); fx.warn = Math.max(0, fx.warn - dt); fx.pop = Math.max(0, fx.pop - dt)
-  fx.btn[1] = Math.max(0, fx.btn[1] - dt); fx.btn[-1] = Math.max(0, fx.btn[-1] - dt)
+  fx.btn[1] = Math.max(0, fx.btn[1] - dt); fx.btn[-1] = Math.max(0, fx.btn[-1] - dt); fx.echo = Math.max(0, fx.echo - dt); fx.moon = Math.max(0, fx.moon - dt)
+  for (const b of rings) b.t -= dt; rings = rings.filter((b) => b.t > 0)
+  for (const b of bolts) b.t -= dt; bolts = bolts.filter((b) => b.t > 0)
+  if (G.state === 'pick') { G.pickT += dt; if (AUTO && G.pickT > 0.7) pick(Math.floor(rnd() * G.pick.length)) }
   if (fx.cut) { fx.cut.t -= dt; if (fx.cut.t <= 0) fx.cut = null }
   for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 1500 * dt }
   parts = parts.filter((p) => p.t < p.life)
@@ -176,11 +250,21 @@ function step(dt) {
   if (P.pose === 'hurt' && P.pt > 0.42) { P.pose = 'idle'; P.pt = 0 }
   cam += (P.x * 0.5 - cam) * Math.min(1, dt * 8)
   if (G.endT > 0) { G.endT -= dt; if (G.endT <= 0) { finish(); return } }
+  for (const b of booms) { // pending blasts
+    b.t -= dt; if (b.t > 0) continue
+    rings.push({ x: b.x, r: b.r, t: 0.3, h: b.hot ? 25 : 185 }); fx.shake = Math.max(fx.shake, 9)
+    for (const e of enemies) if (!e.dead && e !== b.by && e.leave <= 0 && e.type !== 'boss' && Math.abs(e.x - b.x) < b.r + EN[e.type].r * 0.4) { G.inBoom = true; dmg(e, e.x >= b.x ? 1 : -1, b.hot ? 2 : 1, true); G.inBoom = false } // a blast kill does not blast again
+  }
+  booms = booms.filter((b) => b.t > 0)
+  if (lv('moon') && G.endT <= 0) { // moonlight: a free slash to both sides
+    G.moonT -= dt
+    if (G.moonT <= 0) { G.moonT = val('moon'); fx.moon = 0.3; for (const d of [-1, 1]) { const o = findTarget(d, 1.5); if (o && o.isRock) deflect(o, d); else if (o) cut(o, d, true) } }
+  }
   // spawning
   if (G.endT <= 0 || G.win) {
-    if (G.queue > 0) { G.spawnT -= dt; if (G.spawnT <= 0) { spawn(); G.queue--; G.spawnT = G.wave === 1 ? 3 : Math.max(0.5, 1.25 - G.wave * 0.085) * (0.8 + rnd() * 0.4) } }
-    else if (G.queue === -1) { G.spawnT -= dt; if (G.spawnT <= 0) { G.queue = -2; const s = rnd() < 0.5 ? -1 : 1; enemies.push(mk('boss', s)); fx.warn = 0.7; fx.warnSide = s } }
-    else if (G.queue === 0 && !enemies.some((e) => !e.dead) && !G.win) nextWave()
+    if (G.queue > 0) { G.spawnT -= dt; if (G.spawnT <= 0) { spawn(); G.queue--; G.spawnT = spawnGap() } }
+    else if (G.queue === -1) { G.spawnT -= dt; if (G.spawnT <= 0) { G.queue = -2; const s = rnd() < 0.5 ? -1 : 1; const bo = mk('boss', s); bo.hp = bo.maxHp = 10 + 5 * Math.floor(G.wave / 10); enemies.push(bo); fx.warn = 0.7; fx.warnSide = s } }
+    else if (G.queue === 0 && !enemies.some((e) => !e.dead || e.type === 'boss')) { if (G.wave % 10 === 8 && !G.bossDone) { G.bossDone = true; G.queue = -1; G.spawnT = 1.6 } else goPick() } // the boss closes waves 8, 18, 28 ...
   }
   for (const e of enemies) {
     const def = EN[e.type]; e.t += dt; e.flash = Math.max(0, e.flash - dt); e.lean = Math.max(0, e.lean - dt)
@@ -191,14 +275,21 @@ function step(dt) {
       continue
     }
     if (Math.abs(e.vx) > 30) { e.x += e.vx * dt; e.vx *= Math.pow(0.004, dt); continue } // knocked back
-    const dir = P.x >= e.x ? 1 : -1, dist = Math.abs(P.x - e.x)
+    e.slow = Math.max(0, e.slow - dt); e.open = Math.max(0, e.open - dt)
+    if (e.stun > 0) { e.stun -= dt; continue }
+    const dir = P.x >= e.x ? 1 : -1, dist = Math.abs(P.x - e.x), sm = G.spd * (e.slow > 0 ? 0.45 : 1)
     if (e.type === 'thrower') {
-      if (dist > THROW_AT) e.x += dir * def.sp * dt
+      if (dist > THROW_AT) e.x += dir * def.sp * sm * dt
       else { e.th -= dt; if (e.th <= 0) { e.th = 2.3; e.lean = 0.3; const T = dist / 340, gy = 700; rocks.push({ isRock: true, x: e.x + dir * 20, y: -265, vx: dir * 340, vy: (115 - 0.5 * gy * T * T) / T, g: gy, rot: 0, back: false, dir }) } }
       continue
     }
-    const sp = e.type === 'boss' ? def.sp + (def.hp - e.hp) * 22 : def.sp
-    if (dist > def.r + 28) e.x += dir * sp * dt
+    if (e.type === 'bomber') { // stops short, burns its fuse for 2 s, then blows up
+      if (dist > 150 && e.fuse <= 0) e.x += dir * def.sp * sm * dt
+      else { e.fuse += dt; if (e.fuse >= 2) { e.dead = true; e.life = 0; booms.push({ x: e.x, r: 230, by: e, t: 0, hot: true }); if (dist < 250) hurt(-dir) } }
+      continue
+    }
+    const sp = e.type === 'boss' ? def.sp + Math.min(10, e.maxHp - e.hp) * 22 : def.sp
+    if (dist > def.r + 28) e.x += dir * sp * sm * dt
     else if (P.inv <= 0) { // the one that lands a hit is spent: it bursts back into shadow (the boss melts away and switches side)
       hurt(-dir)
       if (e.type === 'boss') { e.leave = 0.95; e.vx = -dir * 500 } else { e.dead = true; e.face = dir; e.vx = -dir * 260; e.vy = -260; e.spin = -dir * 3; e.life = 0.4 }
@@ -207,7 +298,7 @@ function step(dt) {
   enemies = enemies.filter((e) => !(e.dead && e.life <= 0))
   for (const r of rocks) {
     r.x += r.vx * dt; r.y += r.vy * dt; r.rot += dt * 9 * Math.sign(r.vx); if (!r.back) r.vy += r.g * dt
-    if (r.back) { for (const e of enemies) if (!e.dead && e.leave <= 0 && Math.abs(e.x - r.x) < EN[e.type].r) { hit(e, Math.sign(r.vx)); r.gone = true; break } if (Math.abs(r.x - P.x) > 1400) r.gone = true }
+    if (r.back) { for (const e of enemies) if (!e.dead && e.leave <= 0 && !r.seen.includes(e) && Math.abs(e.x - r.x) < EN[e.type].r) { r.seen.push(e); dmg(e, Math.sign(r.vx), lv('rock') ? 2 : 1, true); if (--r.pierce <= 0) { r.gone = true; break } } if (Math.abs(r.x - P.x) > 1400) r.gone = true }
     else if ((r.x - P.x) * r.dir > -40) { r.gone = true; sparks(r.x, r.y, r.dir, 6, 0); hurt(-r.dir) }
   }
   rocks = rocks.filter((r) => !r.gone)
@@ -236,7 +327,7 @@ function shadow(x, r, a) { g.fillStyle = `rgba(0,0,8,${a})`; g.beginPath(); g.el
 function drawEnemy(e) {
   const def = EN[e.type], im = img[e.type]; if (!im.naturalWidth) return
   const w = im.naturalWidth * def.h / im.naturalHeight
-  let lift = 0, rot = 0, sy = 1, face = e.face, cy = 0
+  let lift = 0, rot = 0, sy = 1, face = e.face, cy = 0, puff = 1, blink = false
   if (e.dead) { rot = e.rot; cy = def.h / 2 }
   else {
     face = P.x >= e.x ? 1 : -1
@@ -244,11 +335,15 @@ function drawEnemy(e) {
     if (still) { sy = 1 + Math.sin(e.t * 4) * 0.015; rot = face * (e.lean > 0 ? 0.22 * (e.lean / 0.3) : -0.03) }
     else { lift = Math.abs(Math.sin(ph)) * def.hop; rot = face * def.lean + Math.sin(ph) * 0.035; sy = 1 - 0.04 * Math.abs(Math.cos(ph)) }
     if (e.leave > 0) face = -e.side
+    if (e.open > 0) rot -= face * 0.28 // shield knocked aside
+    if (e.fuse > 0) { puff = 1 + e.fuse * 0.08; blink = Math.sin(e.fuse * e.fuse * 14) > 0.2 }
   }
   g.save(); g.globalAlpha = e.dead ? Math.min(1, e.life / 0.35) : e.alpha
   if (!e.dead) shadow(e.x, def.r * 0.9, 0.4 * e.alpha)
-  g.translate(e.x, e.y - lift - cy); g.rotate(rot); g.scale(face, sy)
+  if (!e.dead && e.slow > 0) { g.fillStyle = 'rgba(120,230,255,0.4)'; g.beginPath(); g.ellipse(e.x, 4, def.r * 1.15, def.r * 0.24, 0, 0, 7); g.fill() } // frost under slowed feet
+  g.translate(e.x, e.y - lift - cy); g.rotate(rot); g.scale(face * puff, sy * puff)
   g.drawImage(im, -w / 2, -def.h + cy, w, def.h)
+  if (blink && e.flash <= 0) { g.globalAlpha *= 0.6; g.drawImage(whiteOf(im), -w / 2, -def.h + cy, w, def.h) }
   if (e.flash > 0) { g.globalAlpha *= Math.min(1, e.flash / 0.08); g.drawImage(whiteOf(im), -w / 2, -def.h + cy, w, def.h) }
   g.restore()
 }
@@ -265,9 +360,14 @@ function drawHero() {
   if (P.inv > 0 && P.pose !== 'hurt' && Math.floor(clock * 22) % 2) g.globalAlpha = 0.45
   sprite(name, P.x, 0, BODY, P.face, sx, sy, rot, P.flash / 0.1)
   g.globalAlpha = 1
-  if (fx.arc > 0) { // blade trail: a crescent that thins out, coloured by the combo tier
-    const q = fx.arc / 0.2, R = BODY * (0.56 + tier() * 0.07), a0 = -1.7 + (1 - q) * 1.1, a1 = 0.85, h = hue()
-    g.save(); g.translate(P.x + P.face * 70, -BODY * 0.46); g.scale(P.face, 1); g.globalCompositeOperation = 'lighter'
+  if (fx.arc > 0) blade(P.face, fx.arc / 0.2, BODY * (0.56 + tier() * 0.07), hue())
+  if (fx.echo > 0) blade(-P.face, fx.echo / 0.2 * 0.75, BODY * 0.5, 275)
+  if (fx.moon > 0) for (const d of [-1, 1]) blade(d, fx.moon / 0.3, BODY * 0.85, 52)
+}
+function blade(face, q, R, h) { // blade trail: a crescent that thins out
+  {
+    const a0 = -1.7 + (1 - q) * 1.1, a1 = 0.85
+    g.save(); g.translate(P.x + face * 70, -BODY * 0.46); g.scale(face, 1); g.globalCompositeOperation = 'lighter'
     const grad = g.createLinearGradient(0, -R, R, R * 0.6)
     grad.addColorStop(0, `hsla(${h},100%,60%,0)`); grad.addColorStop(0.55, `hsla(${h},100%,72%,${0.8 * q})`); grad.addColorStop(1, `hsla(${h},100%,94%,${q})`)
     g.fillStyle = grad; g.beginPath(); g.ellipse(0, 0, R, R * 0.8, 0, a0, a1); g.ellipse(-R * 0.16, 0, R * 0.92, R * 0.74, 0, a1, a0, true); g.closePath(); g.fill()
@@ -305,11 +405,13 @@ function drawWorld() {
   }
   g.save(); g.globalCompositeOperation = 'lighter'
   if (fx.cut) { const c = fx.cut, q = c.t / 0.18, len = 300 * (1.2 - q * 0.4); g.translate(c.x, c.y); g.rotate(c.a); g.fillStyle = `hsla(${c.h},100%,88%,${q})`; g.beginPath(); g.moveTo(-len, 0); g.lineTo(0, -9 * q); g.lineTo(len, 0); g.lineTo(0, 9 * q); g.closePath(); g.fill(); g.setTransform(S * dpr, 0, 0, S * dpr, ox * dpr, oy * dpr) }
+  for (const b of rings) { const q = b.t / 0.3, k = 1.05 - q * 0.5; g.strokeStyle = `hsla(${b.h},100%,75%,${q})`; g.lineWidth = 14 * q + 2; g.beginPath(); g.ellipse(b.x, -120, b.r * k, b.r * 0.62 * k, 0, 0, 7); g.stroke(); g.fillStyle = `hsla(${b.h},100%,70%,${q * 0.28})`; g.fill() }
+  for (const b of bolts) { const q = b.t / 0.24; g.strokeStyle = `hsla(275,100%,84%,${q})`; g.lineWidth = 8 * q + 2; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(b.x, b.y); for (let i = 1; i <= 8; i++) g.lineTo(b.x + Math.sin(b.s + i * 2.3) * 40, b.y - i * 95); g.stroke(); g.fillStyle = `hsla(190,100%,90%,${q})`; g.beginPath(); g.arc(b.x, b.y, 26 * q + 6, 0, 7); g.fill() }
   for (const p of parts) { const q = 1 - p.t / p.life; g.strokeStyle = `hsla(${p.h},100%,80%,${q})`; g.lineWidth = 4 * q + 1; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); g.stroke() }
   g.restore()
 }
 function drawCombo(t) { // backdrop layer: drawn right over the alley, so the hero, enemies and the boss bar always sit on top of it
-  if (G.state !== 'play' || G.combo < 2 || (G.banner > 0 && G.wave <= WAVES)) return
+  if (G.state !== 'play' || G.combo < 2 || G.banner > 0) return
   g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0)
   const sz = Math.min(stH * 0.24, vw * 0.3) * (0.8 + t * 0.07) * (1 + fx.pop * 1.2), cy = stH * 0.37, col = t ? `hsla(${hue()},100%,${t === 3 ? 75 : 68}%,` : 'hsla(0,0%,100%,'
   g.font = `900 ${sz}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
@@ -324,6 +426,54 @@ function label(txt, x, y, size, col, align = 'center', pill = true) {
   const w = g.measureText(txt).width, px = size * 0.45, left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x
   if (pill) { g.fillStyle = 'rgba(6,8,20,0.66)'; rr(left - px, y - size * 0.72, w + px * 2, size * 1.44, size * 0.5); g.fill() }
   g.fillStyle = col; g.fillText(txt, x, y + size * 0.04); return w
+}
+function para(txt, x, y, maxW, size, maxLines, col, align) { // wrapped text that shrinks until it fits; returns the height used
+  for (;;) {
+    g.font = `700 ${size}px ${FONT}`; const lines = ['']
+    for (const w of txt.split(' ')) { const cur = lines[lines.length - 1], t = cur ? cur + ' ' + w : w; if (!cur || g.measureText(t).width <= maxW) lines[lines.length - 1] = t; else lines.push(w) }
+    if ((lines.length <= maxLines && lines.every((l) => g.measureText(l).width <= maxW)) || size < 7) { g.fillStyle = col; g.textAlign = align; g.textBaseline = 'middle'; lines.forEach((l, i) => g.fillText(l, x, y + i * size * 1.28)); return lines.length * size * 1.28 }
+    size *= 0.93
+  }
+}
+function icon(id, x, y, s) { // one cell of the icon sheet, corners rounded
+  const i = SKIDS.indexOf(id), im = img.icons; g.save(); rr(x, y, s, s, s * 0.2); g.clip()
+  g.fillStyle = '#10183a'; g.fillRect(x, y, s, s)
+  if (im.naturalWidth) g.drawImage(im, IC.x0 + (i % 4) * IC.dx, IC.y0 + Math.floor(i / 4) * IC.dy, IC.s, IC.s, x, y, s, s)
+  g.restore()
+}
+function pips(x, y, r, n, fresh) { for (let i = 0; i < 3; i++) { g.fillStyle = i >= n ? 'rgba(255,255,255,0.2)' : i === fresh ? '#ffe08a' : '#5fe6ff'; g.beginPath(); g.arc(x + (i - 1) * r * 3, y, r, 0, 7); g.fill() } }
+function skillRow(cx, cy, s) { // owned skills, in the order they were taken
+  const ids = Object.keys(G.sk), gap = s * 0.22, w = ids.length * s + (ids.length - 1) * gap
+  ids.forEach((id, i) => { const x = cx - w / 2 + i * (s + gap); icon(id, x, cy - s / 2, s); g.strokeStyle = 'rgba(95,230,255,0.7)'; g.lineWidth = Math.max(1, s * 0.05); rr(x, cy - s / 2, s, s, s * 0.2); g.stroke(); pips(x + s / 2, cy + s / 2 + s * 0.02, s * 0.085, lv(id), -1) })
+}
+function cardRects() { // landscape: three cards side by side; portrait: three rows over the whole window
+  const n = G.pick ? G.pick.length : 0, out = []
+  if (portrait) { const w = vw * 0.9, h = Math.min(vh * 0.19, w * 0.42), gap = h * 0.14, y0 = vh * 0.54 - (n * h + (n - 1) * gap) / 2; for (let i = 0; i < n; i++) out.push({ x: (vw - w) / 2, y: y0 + i * (h + gap), w, h }) }
+  else { const gap = vw * 0.025, w = Math.min((vw * 0.92 - gap * 2) / 3, vh * 0.6), h = Math.min(vh * 0.68, w * 1.2), x0 = vw / 2 - (n * w + (n - 1) * gap) / 2; for (let i = 0; i < n; i++) out.push({ x: x0 + i * (w + gap), y: vh * 0.56 - h / 2, w, h }) }
+  return out
+}
+function drawPick() {
+  g.fillStyle = 'rgba(4,6,16,0.8)'; g.fillRect(0, 0, vw, vh)
+  const rs = cardRects(), pop = Math.min(1, G.pickT / 0.18), ts = Math.min(vw / 14, vh / 13)
+  label(L.pick, vw / 2, rs[0].y - ts * 1.1, ts, '#ffe08a', 'center', false)
+  rs.forEach((c, i) => {
+    const id = G.pick[i], next = lv(id) + 1, name = L.sk[id][0], desc = L.sk[id][1].replace('{n}', SK[id][next - 1])
+    g.save(); g.translate(c.x + c.w / 2, c.y + c.h / 2); g.scale(0.9 + 0.1 * pop, 0.9 + 0.1 * pop); g.translate(-c.w / 2, -c.h / 2); g.globalAlpha = pop
+    const gr = g.createLinearGradient(0, 0, 0, c.h); gr.addColorStop(0, '#1b2750'); gr.addColorStop(1, '#0b1026'); g.fillStyle = gr; rr(0, 0, c.w, c.h, Math.min(c.w, c.h) * 0.09); g.fill()
+    g.strokeStyle = next > 1 ? '#b58cff' : '#5fe6ff'; g.lineWidth = Math.max(2, Math.min(c.w, c.h) * 0.014); g.stroke()
+    if (portrait) {
+      const s = c.h * 0.74, tx = c.h * 0.13 + s + c.h * 0.14, tw = c.w - tx - c.h * 0.14
+      icon(id, c.h * 0.13, c.h * 0.13, s)
+      para(name, tx, c.h * 0.27, tw - c.h * 0.45, c.h * 0.19, 1, '#fff', 'left'); pips(c.w - c.h * 0.36, c.h * 0.27, c.h * 0.045, next, next - 1)
+      para(desc, tx, c.h * 0.56, tw, c.h * 0.145, 2, '#bfe9ff', 'left')
+    } else {
+      const s = Math.min(c.w * 0.5, c.h * 0.42)
+      icon(id, c.w / 2 - s / 2, c.h * 0.07, s)
+      para(name, c.w / 2, c.h * 0.07 + s + c.h * 0.085, c.w * 0.88, c.w * 0.115, 1, '#fff', 'center'); pips(c.w / 2, c.h * 0.07 + s + c.h * 0.175, c.w * 0.022, next, next - 1)
+      para(desc, c.w / 2, c.h * 0.07 + s + c.h * 0.27, c.w * 0.86, c.w * 0.082, 3, '#bfe9ff', 'center')
+    }
+    g.restore()
+  })
 }
 function heart(x, y, r, on) {
   g.fillStyle = on ? '#ff4d6d' : 'rgba(255,255,255,0.18)'; g.beginPath(); g.moveTo(x, y + r * 0.9)
@@ -341,13 +491,15 @@ function drawHud() {
   if (fx.red > 0) { g.fillStyle = `rgba(255,30,60,${fx.red})`; g.fillRect(0, 0, vw, stH) }
   if (fx.warn > 0) { const x0 = fx.warnSide > 0 ? vw : 0, gr = g.createLinearGradient(x0, 0, x0 - fx.warnSide * vw * 0.3, 0); gr.addColorStop(0, `rgba(60,240,255,${fx.warn})`); gr.addColorStop(1, 'rgba(60,240,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, vw, stH) }
   if (G.state === 'play') {
-    g.fillStyle = 'rgba(6,8,20,0.66)'; rr(pad, top - u * 0.95, u * 5.2, u * 1.9, u * 0.9); g.fill()
-    for (let i = 0; i < 3; i++) heart(pad + u * 1.1 + i * u * 1.5, top, u * 0.55, i < G.hearts)
+    const hn = Math.max(3, G.hearts)
+    g.fillStyle = 'rgba(6,8,20,0.66)'; rr(pad, top - u * 0.95, u * (0.7 + 1.5 * hn), u * 1.9, u * 0.9); g.fill()
+    if (Object.keys(G.sk).length) skillRow(vw / 2, stH - Math.max(15, 31 * S), Math.max(18, Math.min(u * 1.5, 40 * S)))
+    for (let i = 0; i < hn; i++) heart(pad + u * 1.1 + i * u * 1.5, top, u * 0.55, i < G.hearts)
     label(String(G.score), vw / 2, top, u * 1.35, '#fff')
     const boss = enemies.find((e) => e.type === 'boss' && !e.dead)
-    if (G.wave <= WAVES) label(`${L.wave} ${G.wave}/${WAVES}`, vw - pad - u * 0.5, top, u * 0.95, '#bfe9ff', 'right')
-    if (boss) { const bw = Math.min(vw * 0.5, u * 18), bx = vw / 2 - bw / 2, by = top + u * 1.6; g.fillStyle = 'rgba(6,8,20,0.7)'; rr(bx - 4, by - 4, bw + 8, u * 0.6 + 8, u * 0.4); g.fill(); g.fillStyle = '#3cf0ff'; rr(bx, by, Math.max(u * 0.6, bw * boss.hp / EN.boss.hp), u * 0.6, u * 0.3); g.fill() }
-    if (G.banner > 0 && G.wave <= WAVES) { g.globalAlpha = Math.min(1, G.banner * 3); label(`${L.wave} ${G.wave}`, vw / 2, top + u * 3.6, u * 2.2, '#ffe08a'); g.globalAlpha = 1 }
+    label(`${L.wave} ${G.wave}`, vw - pad - u * 0.5, top, u * 0.95, '#bfe9ff', 'right')
+    if (boss) { const bw = Math.min(vw * 0.5, u * 18), bx = vw / 2 - bw / 2, by = top + u * 1.6; g.fillStyle = 'rgba(6,8,20,0.7)'; rr(bx - 4, by - 4, bw + 8, u * 0.6 + 8, u * 0.4); g.fill(); g.fillStyle = '#3cf0ff'; rr(bx, by, Math.max(u * 0.6, bw * boss.hp / boss.maxHp), u * 0.6, u * 0.3); g.fill() }
+    if (G.banner > 0) { g.globalAlpha = Math.min(1, G.banner * 3); label(`${L.wave} ${G.wave}`, vw / 2, top + u * 3.6, u * 2.2, '#ffe08a'); g.globalAlpha = 1 }
   } else if (G.state === 'title' || G.state === 'load') {
     const ts = Math.min(vw / 8.5, stH / 6); g.fillStyle = 'rgba(6,8,20,0.55)'; g.fillRect(0, stH * 0.2 - ts * 0.85, vw, ts * 1.7)
     g.font = `900 ${ts}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = ts * 0.12; g.strokeStyle = '#0a1030'; g.strokeText(L.title, vw / 2, stH * 0.2)
@@ -358,12 +510,15 @@ function drawHud() {
       for (const d of [-1, 1]) { const x = vw / 2 + d * vw * 0.3, y = stH * 0.58; g.fillStyle = `rgba(6,8,20,${0.6})`; g.beginPath(); g.arc(x, y, r * 1.5, 0, 7); g.fill(); g.strokeStyle = `rgba(120,220,255,${a})`; g.lineWidth = r * 0.12; g.stroke(); arrow(x, y, r, d, a) }
     }
   } else if (G.state === 'over') {
-    g.fillStyle = 'rgba(4,6,16,0.72)'; g.fillRect(0, 0, vw, stH)
-    const cy = stH * 0.5, big = Math.min(vw / 6, stH / 5.5)
-    label(String(G.score), vw / 2, cy - big * 1.15, big, G.win ? '#ffe08a' : '#fff', 'center', false)
-    label(`${L.best} ${G.best}`, vw / 2, cy - big * 0.2, u * 1.1, '#ffe08a')
-    label(`${L.maxCombo} ${G.maxCombo}`, vw / 2, cy - big * 0.2 + u * 2.1, u * 1.1, '#bfe9ff')
-    const bw = Math.max(u * 9, vw * 0.24), bh = u * 2.8, by = cy - big * 0.2 + u * 4.2, pulse = 1 + 0.03 * Math.sin(clock * 5)
+    g.fillStyle = 'rgba(4,6,16,0.78)'; g.fillRect(0, 0, vw, stH)
+    const big = Math.min(vw / 7, stH / 6.5), n = Object.keys(G.sk).length, is = Math.min(u * 1.9, vw * 0.9 / Math.max(1, n * 1.22)), bh = u * 2.6
+    let y = Math.max(u * 0.4, (stH - (big + u * 7 + (n ? is * 1.55 : 0) + bh)) / 2)
+    label(`${L.wave} ${G.wave}`, vw / 2, y + big * 0.5, big, '#ffe08a', 'center', false); y += big + u * 0.9
+    label(`${L.score} ${G.score}`, vw / 2, y, u * 1.15, '#fff'); y += u * 2.1
+    label(`${L.maxCombo} ${G.maxCombo}`, vw / 2, y, u * 1.15, '#bfe9ff'); y += u * 2.1
+    label(`${L.best} ${G.best} · ${L.wave} ${G.bestWave}`, vw / 2, y, u * 1.05, '#ffe08a'); y += u * 1.5
+    if (n) { skillRow(vw / 2, y + is * 0.55, is); y += is * 1.55 }
+    const bw = Math.max(u * 9, vw * 0.24), by = y + u * 0.4, pulse = 1 + 0.03 * Math.sin(clock * 5)
     g.save(); g.translate(vw / 2, by + bh / 2); g.scale(pulse, pulse); g.fillStyle = '#2fb8ff'; rr(-bw / 2, -bh / 2, bw, bh, bh / 2); g.fill(); label(L.retry, 0, 0, u * 1.25, '#04122a', 'center', false); g.restore()
   }
   if (portrait) { // lower part: two big slash buttons
@@ -376,6 +531,7 @@ function drawHud() {
       arrow(x + bw / 2, y0 + m + bh / 2, Math.min(bw, bh) * 0.26, d, on ? 1 : blink)
     }
   }
+  if (G.state === 'pick') drawPick()
 }
 function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#0a1230'; g.fillRect(0, 0, cv.width, cv.height)
@@ -390,17 +546,18 @@ function press(d) {
   if (G.state === 'over') { if (G.t > 0.7) start(); return }
   if (G.state === 'play') slash(d || nearSide())
 }
-addEventListener('pointerdown', (e) => { e.preventDefault(); const f = e.clientX / vw; press(f < 0.46 ? -1 : f > 0.54 ? 1 : 0) }, { passive: false })
+addEventListener('pointerdown', (e) => { e.preventDefault(); const f = e.clientX / vw; if (G.state === 'pick') { pick(cardRects().findIndex((c) => e.clientX >= c.x && e.clientX <= c.x + c.w && e.clientY >= c.y && e.clientY <= c.y + c.h)); return } press(f < 0.46 ? -1 : f > 0.54 ? 1 : 0) }, { passive: false })
 addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
 addEventListener('contextmenu', (e) => e.preventDefault())
 addEventListener('keydown', (e) => {
   if (e.repeat) return; const k = e.key.toLowerCase()
+  if (G.state === 'pick') { const i = ['arrowleft', 'arrowdown', 'arrowright'].indexOf(k), j = ['1', '2', '3'].indexOf(k); if (i >= 0 || j >= 0) { pick(Math.max(i, j)); e.preventDefault() } return }
   if (k === 'arrowleft' || k === 'a') { press(-1); e.preventDefault() } else if (k === 'arrowright' || k === 'd') { press(1); e.preventDefault() } else if (k === ' ' || k === 'enter') { press(0); e.preventDefault() }
 })
 // first-input probe for play_check: accepted slash inputs, null on screens without controls
 window.__playType = 'tap'
 window.__play = () => (G.state === 'play' && !AUTO ? G.inputs : null)
-window.__nb = { G, P, fx, ready: () => G.state !== 'load', start, slash, enemies: () => enemies, run: (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) step(1 / 60); draw(); return `${G.state} w${G.wave} s${G.score} c${G.combo} h${G.hearts} t${Math.round(G.t)}` } }
+window.__nb = { G, P, fx, ready: () => G.state !== 'load', start, slash, pick, mk, SKIDS, enemies: () => enemies, run: (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) step(1 / 60); draw(); return `${G.state} w${G.wave} s${G.score} c${G.combo} h${G.hearts} t${Math.round(G.t)}` } }
 let last = performance.now()
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now
