@@ -1,0 +1,12 @@
+{
+ "count": 14,
+ "w": 35,
+ "h": 35,
+ "spacing": 0.999,
+ "squash": 0.75,
+ "px_per_unit": 14.122,
+ "src": "rock.glb",
+ "filled_px": 5872,
+ "shell_px": 1776,
+ "seconds": 0.3
+}

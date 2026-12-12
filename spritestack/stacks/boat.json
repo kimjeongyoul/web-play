@@ -1,0 +1,12 @@
+{
+ "count": 5,
+ "w": 46,
+ "h": 46,
+ "spacing": 0.955,
+ "squash": 0.75,
+ "px_per_unit": 14.019,
+ "src": "boat.glb",
+ "filled_px": 1766,
+ "shell_px": 1766,
+ "seconds": 0.3
+}

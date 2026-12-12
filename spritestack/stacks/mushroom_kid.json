@@ -1,0 +1,12 @@
+{
+ "count": 23,
+ "w": 26,
+ "h": 26,
+ "spacing": 1.018,
+ "squash": 0.75,
+ "px_per_unit": 15.0,
+ "src": "mushroom_kid.glb",
+ "filled_px": 4255,
+ "shell_px": 2642,
+ "seconds": 4.4
+}

@@ -1,0 +1,95 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>sprite stack</title>
+<style>html,body{margin:0;height:100%;background:#1d2b1f;overflow:hidden;touch-action:none}canvas{position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges}</style></head><body><canvas id="c"></canvas>
+<script>
+// Sprite stacking demo: every object is a strip of horizontal slices, drawn bottom to top, each rotated by the same angle,
+// squashed for camera pitch and lifted `spacing` px. Arrow keys / WASD steer the kid, Q/E (or a second finger) turn the camera.
+// ?auto=1 plays by itself, ?shot=1 freezes the loop for shots.mjs (window.__ss).
+const Q = new URLSearchParams(location.search), AUTO = Q.has('auto'), SHOT = Q.has('shot')
+const cv = document.getElementById('c'), g = cv.getContext('2d')
+let W = 320, H = 180, SCALE = 3
+const SQ = 0.75                                    // vertical squash of the ground plane (camera pitch)
+const SUN = [0.55, 0.3]                            // world-space shadow direction, px per layer
+const NAMES = ['tree_round', 'tree_pine', 'house', 'rock', 'boat', 'mushroom_kid'], ST = {}
+const RAD = { tree_round: 5, tree_pine: 5, house: 21, rock: 11, boat: 0 }   // collision radius in px (trees: trunk only)
+function fit() { const iw = innerWidth, ih = innerHeight; SCALE = Math.max(1, Math.floor(Math.min(iw, ih) / 180)); W = Math.ceil(iw / SCALE); H = Math.ceil(ih / SCALE)
+  cv.width = W; cv.height = H; cv.style.width = W * SCALE + 'px'; cv.style.height = H * SCALE + 'px'; sh.width = W; sh.height = H }
+const sh = document.createElement('canvas'), sg = sh.getContext('2d')   // one shadow layer for the whole scene
+async function load(n) { const m = await (await fetch('stacks/' + n + '.json')).json(), im = new Image(); im.src = 'stacks/' + n + '.png'; await im.decode()
+  if (im.width !== m.w * m.count) throw new Error('strip size ' + n)
+  const k = document.createElement('canvas'); k.width = im.width; k.height = im.height; const kg = k.getContext('2d')   // black silhouette strip for shadows
+  kg.drawImage(im, 0, 0); kg.globalCompositeOperation = 'source-in'; kg.fillStyle = '#000'; kg.fillRect(0, 0, k.width, k.height)
+  ST[n] = { ...m, im, dark: k } }
+// seeded scatter so every run (and every shot) shows the same village
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+const objs = [], POND = { x: 150, y: 70, r: 62 }, tufts = []
+function build() {
+  const put = (n, x, y, rot) => objs.push({ n, x, y, rot })
+  put('house', -95, -60, 0.4); put('house', 70, -150, -0.9); put('house', -200, 120, 2.2); put('boat', POND.x - 8, POND.y + 6, 0.7)
+  for (let i = 0; i < 46; i++) { const n = ['tree_round', 'tree_pine', 'rock', 'tree_round'][i % 4], x = (rnd() - 0.5) * 760, y = (rnd() - 0.5) * 760
+    if (Math.hypot(x, y) < 46 || Math.hypot(x - POND.x, y - POND.y) < POND.r + 24 || objs.some((o) => Math.hypot(o.x - x, o.y - y) < RAD[o.n] + 30)) continue
+    put(n, x, y, rnd() * 6.283) }
+  for (let i = 0; i < 520; i++) tufts.push([(rnd() - 0.5) * 900, (rnd() - 0.5) * 900, rnd() < 0.3 ? 1 : 0])
+}
+const P = { x: 0, y: 0, h: Math.PI / 2, walk: 0, moving: false }, cam = { a: 0, x: 0, y: 0 }
+const keys = {}, drag = { on: false, id: -1, sx: 0, sy: 0, x: 0, y: 0 }, turn = { id: -1, x: 0 }
+addEventListener('keydown', (e) => { keys[e.code] = 1; if (e.code.startsWith('Arrow')) e.preventDefault() }); addEventListener('keyup', (e) => { keys[e.code] = 0 }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; drag.on = false })
+cv.addEventListener('pointerdown', (e) => { if (!drag.on) { drag.on = true; drag.id = e.pointerId; drag.sx = drag.x = e.clientX; drag.sy = drag.y = e.clientY } else if (turn.id < 0) { turn.id = e.pointerId; turn.x = e.clientX } })
+addEventListener('pointermove', (e) => { if (drag.on && e.pointerId === drag.id) { drag.x = e.clientX; drag.y = e.clientY } else if (e.pointerId === turn.id) { cam.a += (e.clientX - turn.x) * 0.01; turn.x = e.clientX } })
+const up = (e) => { if (e.pointerId === drag.id) { drag.on = false; drag.id = -1 } if (e.pointerId === turn.id) turn.id = -1 }; addEventListener('pointerup', up); addEventListener('pointercancel', up)
+addEventListener('resize', fit)
+let autoT = 0
+function step(dt) {
+  let fw = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0), tr = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0)
+  cam.a += ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 1.6 * dt
+  if (AUTO) { autoT += dt; fw = 1; tr = Math.sin(autoT * 0.7) > 0.2 ? 1 : (Math.sin(autoT * 0.31) < -0.6 ? -1 : 0); cam.a += 0.35 * dt }
+  const ddx = drag.x - drag.sx, ddy = drag.y - drag.sy
+  if (drag.on && Math.hypot(ddx, ddy) > 8) {       // drag = walk that way on screen: undo the squash, then the camera turn
+    const wx = ddx, wy = ddy / SQ, c = Math.cos(-cam.a), s = Math.sin(-cam.a), want = Math.atan2(wx * s + wy * c, wx * c - wy * s)
+    let d = want - P.h; d = Math.atan2(Math.sin(d), Math.cos(d)); P.h += Math.max(-8 * dt, Math.min(8 * dt, d)); fw = 1; tr = 0 }
+  P.h += tr * 3.2 * dt; P.moving = fw !== 0
+  if (fw) { let nx = P.x + Math.cos(P.h) * fw * 62 * dt, ny = P.y + Math.sin(P.h) * fw * 62 * dt
+    for (const o of objs) { const r = RAD[o.n]; if (!r) continue; const d = Math.hypot(nx - o.x, ny - o.y); if (d < r + 5 && d > 0.01) { nx = o.x + (nx - o.x) / d * (r + 5); ny = o.y + (ny - o.y) / d * (r + 5) } }
+    const dp = Math.hypot(nx - POND.x, ny - POND.y); if (dp < POND.r + 4) { nx = POND.x + (nx - POND.x) / dp * (POND.r + 4); ny = POND.y + (ny - POND.y) / dp * (POND.r + 4) }
+    P.x = Math.max(-420, Math.min(420, nx)); P.y = Math.max(-420, Math.min(420, ny)); P.walk += dt * 11 }
+  cam.x += (P.x - cam.x) * Math.min(1, dt * 6); cam.y += (P.y - cam.y) * Math.min(1, dt * 6)
+}
+let CA = 1, SA = 0
+const sx = (x, y) => W / 2 + (x - cam.x) * CA - (y - cam.y) * SA, sy = (x, y) => H * 0.56 + ((x - cam.x) * SA + (y - cam.y) * CA) * SQ
+// one stack: ctx, strip image, meta, screen ground point, total angle, optional per-layer shear (shadow) and hop
+function stack(c, im, m, X, Y, ang, shx, shy, lift) {
+  const co = Math.cos(ang), si = Math.sin(ang), hw = m.w / 2, sub = m.spacing > 1.05 ? 2 : 1   // tall spacing: draw each layer twice so no gap opens
+  X = Math.round(X); Y = Math.round(Y)             // snap once, at the final blit
+  for (let z = 0; z < m.count; z++) for (let q = 0; q < sub; q++) { const zz = (z + q / sub) * m.spacing
+    c.setTransform(co, si * SQ, -si, co * SQ, X + Math.round(shx * zz), Y + Math.round(shy * zz) - Math.round(lift * zz))
+    c.drawImage(im, z * m.w, 0, m.w, m.h, -hw, -hw, m.w, m.h) }
+  c.setTransform(1, 0, 0, 1, 0, 0)
+}
+function draw() {
+  CA = Math.cos(cam.a); SA = Math.sin(cam.a); g.imageSmoothingEnabled = false; sg.imageSmoothingEnabled = false
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#6fb04e'; g.fillRect(0, 0, W, H)
+  for (const t of tufts) { const X = Math.round(sx(t[0], t[1])), Y = Math.round(sy(t[0], t[1])); if (X < -2 || Y < -2 || X > W || Y > H) continue
+    g.fillStyle = t[2] ? '#8cc75a' : '#5c9a44'; g.fillRect(X, Y, 2, 1); if (!t[2]) g.fillRect(X + 1, Y - 1, 1, 1) }
+  const px = Math.round(sx(POND.x, POND.y)), py = Math.round(sy(POND.x, POND.y))   // a world circle is a screen ellipse at any camera angle
+  g.fillStyle = '#d9c890'; g.beginPath(); g.ellipse(px, py, POND.r + 5, (POND.r + 5) * SQ, 0, 0, 6.283); g.fill()
+  g.fillStyle = '#4f9fd6'; g.beginPath(); g.ellipse(px, py, POND.r, POND.r * SQ, 0, 0, 6.283); g.fill()
+  g.fillStyle = '#7fc1ea'; g.fillRect(px - 18, py - 9, 12, 1); g.fillRect(px + 6, py + 12, 9, 1)
+  const list = []
+  for (const o of objs) { const X = sx(o.x, o.y), Y = sy(o.x, o.y); if (X < -70 || X > W + 70 || Y < -30 || Y > H + 90) continue; list.push({ m: ST[o.n], X, Y, ang: o.rot + cam.a, lift: 1 }) }
+  const hop = P.moving ? Math.abs(Math.sin(P.walk)) * 2 : 0
+  list.push({ m: ST.mushroom_kid, X: sx(P.x, P.y), Y: sy(P.x, P.y), ang: P.h - Math.PI / 2 + cam.a, lift: 1, hop })
+  // shadows: every layer pushed along the sun instead of lifted, all into one layer, pasted once at one alpha
+  sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, W, H)
+  const ux = SUN[0] * CA - SUN[1] * SA, uy = (SUN[0] * SA + SUN[1] * CA) * SQ
+  for (const o of list) stack(sg, o.m.dark, o.m, o.X, o.Y, o.ang, ux, uy, 0)
+  g.globalAlpha = 0.26; g.drawImage(sh, 0, 0); g.globalAlpha = 1
+  list.sort((a, b) => a.Y - b.Y)                    // whole stacks by ground point: lower on screen = drawn later
+  for (const o of list) stack(g, o.m.im, o.m, o.X, o.Y - (o.hop || 0), o.ang, 0, 0, o.lift)
+}
+window.__playType = 'move'
+window.__play = () => [Math.round(P.x), Math.round(P.y)]
+window.__ss = { ready: () => !!ST.mushroom_kid, set: (deg, x, y, h) => { cam.a = deg * Math.PI / 180; if (x !== undefined) { P.x = cam.x = x; P.y = cam.y = y; P.h = h } draw(); return deg }, run: (sec) => { for (let i = 0; i < sec * 60; i++) step(1 / 60); draw() } }
+let last = 0
+function frame(t) { const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; step(dt); draw(); requestAnimationFrame(frame) }
+fit(); build(); Promise.all(NAMES.map(load)).then(() => { cam.a = 0.5; draw(); if (!SHOT) requestAnimationFrame(frame) })
+</script></body></html>
