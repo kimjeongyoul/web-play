@@ -5,7 +5,7 @@
 <style>
 html,body{margin:0;height:100%;background:#16141f;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,'Malgun Gothic','Meiryo','Microsoft YaHei',sans-serif;color:#f0eee4}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges}
-#c{position:fixed;left:0;top:0}
+#c{position:fixed;left:0;top:0;touch-action:none}
 .ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:2vmin;text-align:center;pointer-events:none}
 .ov.on{display:flex}
 h1{margin:0;font-size:11vmin;letter-spacing:.6vmin;font-weight:900;color:#f5c432;text-shadow:0 .7vmin 0 #16141f,.5vmin 0 0 #16141f,-.5vmin 0 0 #16141f,0 -.5vmin 0 #16141f}
@@ -386,8 +386,9 @@ let AC = null, MASTER = null, SFX = null, MUS = null
 function sndInit() { if (AC || AUTO || SHOT) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); MASTER = AC.createGain(); SFX = AC.createGain(); MUS = AC.createGain(); SFX.connect(MASTER); MUS.connect(MASTER); MASTER.connect(AC.destination); decodeAll() } catch (e) { AC = null } sndApply() }
 function sndApply() { if (!AC) return; const pf = window.platform || {}, mute = pf.audioOn === false || pf.adOpen || pf.paused || document.hidden, t = AC.currentTime
   MASTER.gain.setTargetAtTime(mute ? 0 : 1, t, 0.02); SFX.gain.setTargetAtTime(save.set.sfx / 100, t, 0.02); MUS.gain.setTargetAtTime(save.set.music / 100 * 0.5, t, 0.05) }
+const SND_V = '20261212' // bump when a sound file changes: phones keep the old file otherwise (RELEASE_GATE sound cell)
 const SNDS = ['boom', 'boom_big', 'hurt', 'hit', 'win', 'saw', 'gun', 'cannon', 'missile', 'beam', 'dash', 'pick', 'click', 'm_menu', 'm_fight'], RAW = {}, BUF = {}, LAST = {}
-if (!AUTO && !SHOT) for (const k of SNDS) fetch('audio/' + k + '.ogg').then((r) => r.ok ? r.arrayBuffer() : null).then((a) => { if (a) { RAW[k] = a; decodeAll() } }).catch(() => {})
+if (!AUTO && !SHOT) for (const k of SNDS) fetch('audio/' + k + '.ogg?v=' + SND_V).then((r) => r.ok ? r.arrayBuffer() : null).then((a) => { if (a) { RAW[k] = a; decodeAll() } }).catch(() => {})
 function decodeAll() { if (!AC) return; for (const k in RAW) { const a = RAW[k]; delete RAW[k]; AC.decodeAudioData(a).then((b) => { BUF[k] = b }).catch(() => {}) } }
 let mNode = null, mName = ''
 setInterval(() => { if (!AC || AC.state !== 'running') return; const want = !save.set.music ? '' : G.state === 'title' || G.state === 'result' || G.state === 'load' ? 'm_menu' : 'm_fight'
@@ -406,12 +407,14 @@ const platform = window.platform = { ready: false, audioOn: true, paused: false,
       b.platform.on(E.AUDIO_STATE_CHANGED, (on) => { this.audioOn = on; sndApply() })
       b.platform.on(E.PAUSE_STATE_CHANGED, (on) => { this.paused = on; if (on && !this.adOpen) pauseGame(); sndApply() })
       b.advertisement.on(E.INTERSTITIAL_STATE_CHANGED, (st) => this.onAd(st)); b.advertisement.on(E.REWARDED_STATE_CHANGED, (st) => this.onAd(st))
-      try { useSave(await Promise.race([b.storage.get(SAVE_KEY, false), new Promise((r) => setTimeout(r, 4000))])) } catch (e) {}
+      // a slow storage answer is still waited for (up to 15 s more) before the first write, so an older copy never overwrites the server's newer one
+      try { const got = Promise.resolve(b.storage.get(SAVE_KEY, false)), late = {}; const t = await Promise.race([got, new Promise((r) => setTimeout(() => r(late), 4000))])
+        if (t === late) this.late = Promise.race([got.then((x) => { useSave(x) }, () => {}), new Promise((r) => setTimeout(r, 15000))]); else useSave(t) } catch (e) {}
     } catch (e) { console.warn('bridge', e) } },
   message(m) { try { if (this.ready) window.bridge.platform.sendMessage(m) } catch (e) {} },
   // one ad at a time; a portal that never answers, or never says 'closed', cannot leave the game frozen
   show(kind, done) { if (this.busy) return; this.busy = true; this.got = false; let fin = false, opened = false
-    const end = () => { if (fin) return; fin = true; clearTimeout(this.t1); clearTimeout(this.t2); this.busy = false; this.adOpen = false; this.paused = false; this.on = null; sndApply(); const g = this.got; this.got = false; done(g) }
+    const end = () => { if (fin) return; fin = true; clearTimeout(this.t1); clearTimeout(this.t2); this.busy = false; this.adOpen = false; this.paused = false; this.on = null; sndApply(); const g = this.got; this.got = false; done(g); if (document.hidden) pauseGame() } // the tab was hidden during the ad: the fight waits on the pause screen
     this.on = (st) => { if (st === 'opened') { opened = true; this.adOpen = true; sndApply(); clearTimeout(this.t1) } if (st === 'rewarded') this.got = true; if (st === 'closed' || st === 'failed') end() }
     this.t1 = setTimeout(() => { if (!opened) end() }, 6000); this.t2 = setTimeout(end, 120000); this.lastAd = Date.now()
     if (FAKEAD) { this.on('opened'); setTimeout(() => { if (kind === 'r' && FAKEAD !== 'fail') this.on('rewarded'); this.on(FAKEAD === 'fail' ? 'failed' : 'closed') }, 700); return }
@@ -548,6 +551,7 @@ function step(dt) {
   if (G.state === 'fight') { G.time += dt; G.rt += dt; const st = G.st
     if (G.queue.length && foes.length < (st.maxA || 99) && (G.qt += dt) > 0.9) { G.qt = 0; spawnQ() }
     if (st.kind === 'collect') { for (let i = 0; scraps.length < 3 && i < 8; i++) { const x = (rnd() * 2 - 1) * (A - 24), y = (rnd() * 2 - 1) * (A - 24); if (!blocked(x, y) && !inPit(x, y, 12) && Math.hypot(x - me.x, y - me.y) > 40) scraps.push({ x, y }) }
+      if (!G.queue.length && !foes.length) for (const s of scraps) { const dx = me.x - s.x, dy = me.y - s.y, m = Math.hypot(dx, dy) || 1; s.x += dx / m * 160 * dt; s.y += dy / m * 160 * dt } // every foe down: the rest of the scrap flies to the player
       scraps = scraps.filter((s) => { if (Math.hypot(s.x - me.x, s.y - me.y) > me.R + 6) return true; G.got++; spark(s.x, s.y, 4, 8, ['#f5c432', '#c9cbe0', '#ffffff']); sfx('pick', 0.4); return false }); if (G.got >= st.need) winStage() }
     if (st.lim && G.rt >= st.lim && G.state === 'fight') { if (st.kind === 'survive') winStage(); else { G.why = 'tup'; me.hp = 0; die(me) } }
     hud()
@@ -734,6 +738,7 @@ function knob() { const on = !!stick && G.state === 'fight'; $('stk').style.disp
 addEventListener('pointerdown', (e) => { if (first() || halted()) return; if (G.state === 'fight' && !stick) { stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY }; knob() } })
 $('title').style.pointerEvents = 'none'
 addEventListener('pointermove', (e) => { if (stick && stick.id === e.pointerId) { stick.x = e.clientX; stick.y = e.clientY; knob() } })
+addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault() }, { passive: false })
 const up = (e) => { if (stick && stick.id === e.pointerId) { stick = null; knob() } }; addEventListener('pointerup', up); addEventListener('pointercancel', up)
 $('dash').addEventListener('pointerdown', (e) => { e.stopPropagation(); first(); pdash = true })
 function endless() { if (G.state !== 'result') return; G.endless = true; G.round = 32; G.rt = 0; G.state = 'wait'; ui(); platform.interstitial(() => SL() ? talk([{ who: 'fin_happy', text: SL().endless }], startRound) : startRound()) }
@@ -767,7 +772,7 @@ function hint() { const s = G.state, live = !G.paused && !G.setOpen && !(window.
   const h = $('hand'); if (mode !== handMode) { h.className = mode ? 'on ' + mode : ''; handMode = mode } if (mode) { const w = h.offsetWidth; h.style.transform = 'translate(' + Math.round(x - w * 0.44) + 'px,' + Math.round(y - w * 0.12) + 'px)' } }
 function frame(t) { hint(); const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; step(dt); draw(); requestAnimationFrame(frame) }
 G.rt = 0; fit(); paint(); gx.drawImage(clean, 0, 0)
-const bridgeUp = platform.load().then(() => platform.init()).then(() => { platform.settled = true; if (save.at) writeSave(); if (!Q.get('lang') && !save.set.lang && platform.ready) try { setLang(window.bridge.platform.language) } catch (e) {} if (G.state === 'title') ui() })
+const bridgeUp = platform.load().then(() => platform.init()).then(() => { Promise.resolve(platform.late).then(() => { platform.settled = true; if (save.at) writeSave(); if (G.state === 'title') ui() }); if (!Q.get('lang') && !save.set.lang && platform.ready) try { setLang(window.bridge.platform.language) } catch (e) {} if (G.state === 'title') ui() })
 const assetsUp = loadAll()
 Promise.all([assetsUp, bridgeUp]).then(() => platform.message('game_ready'))
 assetsUp.then(() => { G.state = 'title'; G.ehp = 1; layCover(0); P = { p: ['legs_wheels', 'body_light', 'w_gun'], lv: [1, 1, 1] }; const me = mkBot({ p: P.p, team: 'me' }, true); P.bot = me; bots = [me]; ui(); step(0); draw(); if (!SHOT) requestAnimationFrame(frame) })
