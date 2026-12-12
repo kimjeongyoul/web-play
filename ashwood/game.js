@@ -115,7 +115,7 @@ let got = new Set(save.got)
 const keys = {}
 // lantern: oil left (s), shine 0..1 (eased), checkpoint = last ember, flash after a fall
 const lamp = { oil: OIL, s: 0, on: 0, cp: 0, flash: 0, falls: 0, hint: 0, hit: 0, caught: 0 }
-let beasts = [], puffs = []
+let beasts = [], puffs = [], spirits = [] // spirits: a burned beast seen for a moment as the forest villager it was that night
 let shineHold = null // phone: the lantern button (hold = shine, slide = walk)
 const ash = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 0.8, p: Math.random() * 6 }))
 
@@ -126,7 +126,7 @@ function startZone(z, fromLeft = true) {
   cam = Math.max(0, hero.x - VW * 0.35)
   light = save.lit[z] ? { t: 99, done: 1 } : null
   lamp.oil = OIL; lamp.s = 0; lamp.on = 0; lamp.cp = Z.spawn; lamp.flash = 0; lamp.hit = 0
-  resetBeasts(-1e9); puffs = []
+  resetBeasts(-1e9); puffs = []; spirits = []
   $('bShine').classList.toggle('hide', !PHONE)
   state = 'play'; ending = null
   $('end').classList.add('hide'); $('title').classList.add('hide'); $('hud').classList.remove('hide')
@@ -208,8 +208,13 @@ function stepHero(dt) {
 function resetBeasts(from) {
   beasts = save.lit[zone] ? [] : (BEASTS[zone] || []).filter(([, x]) => x > from + 40)
     .map(([k, x, v], i) => ({ k, x, v, y: k === 'bat' ? -BEAST.batY : 0, on: 0, fade: 0, burn: 0, p: Math.random() * 6, face: -1, first: zone === 0 && i === 0,
-      hp: k === 'giant' ? GIANT.hp : 0, stun: 0 }))
+      hp: k === 'giant' ? giantHp() : 0, stun: 0 }))
 }
+const SPIRIT_T = 1.8
+const seenPool = () => (save.mirror || []).length
+// every truth seen in the ash pool takes cracks off the giant (5 -> 1); all seven and it no longer fights: lit, it sits down
+const giantHp = () => Math.max(1, GIANT.hp - Math.round(seenPool() * 4 / 7))
+const giantCalm = () => seenPool() >= 7
 const giantUp = () => beasts.some((b) => b.k === 'giant' && b.on && !b.dead)
 const giantLeft = () => beasts.some((b) => b.k === 'giant' && !b.dead)
 function stepGiant(b, dt) { // true = Moru was caught
@@ -218,11 +223,14 @@ function stepGiant(b, dt) { // true = Moru was caught
   b.burn = lit ? b.burn + dt : Math.max(0, b.burn - dt * BEAST.cool * 0.5)
   if (b.burn >= G.crack) {
     b.burn = 0; b.hp--; b.stun = G.stun; b.v += G.up; sfx('crack'); puffs.push({ x: b.x, y: b.y - 30, t: 0 })
-    if (b.hp <= 0) { b.dead = 1; for (let i = 0; i < 4; i++) puffs.push({ x: b.x + (i - 1.5) * 12, y: b.y - 12 - i * 12, t: -i * 0.15 }); sfx('burn'); lamp.flash = 0.4 }
+    if (b.hp <= 0) { b.dead = 1; for (let i = 0; i < 4; i++) puffs.push({ x: b.x + (i - 1.5) * 12, y: b.y - 12 - i * 12, t: -i * 0.15 }); sfx('burn'); lamp.flash = 0.4
+      // the giant was the whole forest of that night: its people stand there a moment, then go
+      ;[['wolf', -44, 0.7], ['deer', -18, 0.7], ['moru_sit', 6, 0.75], ['bat', 30, 0.7], ['moru_sit', 52, 0.65]].forEach(([k, dx, s], i) => spirits.push({ k, x: b.x + dx, y: 0, t: -i * 0.12, face: -1, s })) }
     return false
   }
   const dx = hero.x - b.x
   b.face = Math.sign(dx) || b.face
+  if (giantCalm()) return false // knows what the pool showed: stands, waits for the light
   b.x += b.face * b.v * (lit ? BEAST.slow * 1.5 : 1) * dt
   b.x = Math.min(b.x, ZONES[zone].lantern - 30)
   return Math.abs(b.x - hero.x) < G.hit && hero.y > -G.tall && b.fade > 0.5
@@ -231,6 +239,8 @@ function stepBeasts(dt) {
   const B = BEAST, Z = ZONES[zone], done = save.lit[zone]
   for (const p of puffs) p.t += dt
   puffs = puffs.filter((p) => p.t < 1)
+  for (const p of spirits) p.t += dt
+  spirits = spirits.filter((p) => p.t < SPIRIT_T)
   for (const b of beasts) {
     if (!b.on) {
       if (done) { b.dead = 1; continue }
@@ -241,7 +251,7 @@ function stepBeasts(dt) {
     if (b.k === 'giant') { if (stepGiant(b, dt)) { caught(b); return } continue }
     const cy = b.k === 'wolf' ? b.y - 14 : b.y, lit = done || reach(b.x, cy) > 0.5
     b.burn = lit ? b.burn + dt : Math.max(0, b.burn - dt * B.cool)
-    if (b.burn >= B.burn) { b.dead = 1; puffs.push({ x: b.x, y: cy, t: 0 }); sfx('burn'); continue }
+    if (b.burn >= B.burn) { b.dead = 1; puffs.push({ x: b.x, y: cy, t: 0 }); spirits.push({ k: b.k, x: b.x, y: b.y, t: 0, face: b.face, s: 0.75 }); sfx('burn'); continue }
     const dx = hero.x - b.x
     if (dx < -B.lose) { b.dead = 1; continue } // left far behind: back into the dark
     b.face = Math.sign(dx) || b.face
@@ -602,8 +612,8 @@ function drawBeasts() {
       cx.globalAlpha = 1; glow(x, OY + GY + b.y - (gi ? 34 : w ? 14 : 0), (gi ? 22 : 10) + 12 * h, 0.6 * h)
     }
     cx.globalAlpha = 1
-    if (gi && b.fade > 0.5) for (let i = 0; i < GIANT.hp; i++) { // cracks left: small embers over its head, one goes out per crack
-      const ex = x + (i - (GIANT.hp - 1) / 2) * 8, ey = OY + GY + b.y - (m ? m.oh * CK * k : 120) - 10
+    if (gi && b.fade > 0.5) for (let i = 0, N = giantHp(); i < N; i++) { // cracks left: small embers over its head, one goes out per crack
+      const ex = x + (i - (N - 1) / 2) * 8, ey = OY + GY + b.y - (m ? m.oh * CK * k : 120) - 10
       if (i < b.hp) { glow(ex, ey, 6, 0.9); cx.fillStyle = '#ffb060'; cx.fillRect(Math.round(ex) - 1, Math.round(ey) - 1, 3, 3) }
       else { cx.fillStyle = 'rgba(90,86,84,0.8)'; cx.fillRect(Math.round(ex) - 1, Math.round(ey) - 1, 3, 3) }
     }
@@ -611,6 +621,11 @@ function drawBeasts() {
       const bob = Math.round(Math.sin(tNow * 4) * 2)
       cx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(tNow * 3)); cx.drawImage(PIP_ON, Math.round(x - 7), Math.round(OY + GY + b.y - 70 + bob), 14, 22); cx.globalAlpha = 1
     }
+  }
+  for (const p of spirits) { if (p.t < 0) continue // the villager the beast was: warm, rising a little, fading
+    const a = Math.sin(Math.PI * Math.min(1, p.t / SPIRIT_T)), fy = OY + GY + 2 + p.y - p.t * 6
+    cx.globalAlpha = a; sprite(p.k, 0, p.x - cam, fy, p.face < 0, p.s); cx.globalAlpha = 1
+    glow(p.x - cam, fy - 14, 16, 0.35 * a)
   }
   for (const p of puffs) { // fell back to ash: grey flakes with a few last sparks, drifting up
     if (p.t < 0) continue
