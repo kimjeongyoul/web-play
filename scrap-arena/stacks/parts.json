@@ -1,0 +1,116 @@
+{
+ "legs_wheels": {
+  "count": 5,
+  "w": 28,
+  "h": 28,
+  "colours": 6
+ },
+ "legs_tracks": {
+  "count": 5,
+  "w": 28,
+  "h": 28,
+  "colours": 5
+ },
+ "legs_walker": {
+  "count": 5,
+  "w": 28,
+  "h": 28,
+  "colours": 7
+ },
+ "body_light": {
+  "count": 6,
+  "w": 28,
+  "h": 28,
+  "colours": 8
+ },
+ "body_heavy": {
+  "count": 6,
+  "w": 28,
+  "h": 28,
+  "colours": 11
+ },
+ "body_shield": {
+  "count": 6,
+  "w": 28,
+  "h": 28,
+  "colours": 8
+ },
+ "w_gun": {
+  "count": 5,
+  "w": 28,
+  "h": 28,
+  "colours": 6
+ },
+ "w_cannon": {
+  "count": 5,
+  "w": 28,
+  "h": 28,
+  "colours": 4
+ },
+ "w_saw": {
+  "count": 5,
+  "w": 28,
+  "h": 28,
+  "colours": 7
+ },
+ "w_flame": {
+  "count": 5,
+  "w": 28,
+  "h": 28,
+  "colours": 6
+ },
+ "w_missile": {
+  "count": 5,
+  "w": 28,
+  "h": 28,
+  "colours": 6
+ },
+ "w_laser": {
+  "count": 5,
+  "w": 28,
+  "h": 28,
+  "colours": 7
+ },
+ "w_mine": {
+  "count": 5,
+  "w": 28,
+  "h": 28,
+  "colours": 5
+ },
+ "boss_legs": {
+  "count": 7,
+  "w": 44,
+  "h": 44,
+  "colours": 6
+ },
+ "boss_body": {
+  "count": 9,
+  "w": 44,
+  "h": 44,
+  "colours": 12
+ },
+ "pillar": {
+  "count": 16,
+  "w": 14,
+  "h": 14,
+  "colours": 5
+ },
+ "drum": {
+  "count": 10,
+  "w": 12,
+  "h": 12,
+  "colours": 6
+ },
+ "crate": {
+  "count": 8,
+  "w": 20,
+  "h": 14,
+  "colours": 6
+ },
+ "wall": {
+  "count": 9,
+  "w": 32,
+  "h": 8,
+  "colours": 5
+ }
+}

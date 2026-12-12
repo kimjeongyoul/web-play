@@ -1,0 +1,326 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Scrap Arena</title>
+<style>
+html,body{margin:0;height:100%;background:#16141f;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,'Malgun Gothic',sans-serif;color:#f0eee4}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+#c{position:fixed;left:0;top:0}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:2vmin;text-align:center;pointer-events:none}
+.ov.on{display:flex}
+h1{margin:0;font-size:11vmin;letter-spacing:.6vmin;font-weight:900;color:#f5c432;text-shadow:0 .7vmin 0 #16141f,.5vmin 0 0 #16141f,-.5vmin 0 0 #16141f,0 -.5vmin 0 #16141f}
+.sub{font-size:4vmin;font-weight:700;text-shadow:0 .4vmin 0 #16141f;animation:bl 1s steps(2) infinite}@keyframes bl{50%{opacity:.25}}
+#hud{position:fixed;left:0;right:0;top:1.5vmin;text-align:center;font-size:3.6vmin;font-weight:800;text-shadow:0 .4vmin 0 #16141f,.3vmin 0 0 #16141f,-.3vmin 0 0 #16141f;pointer-events:none;display:none}
+#pick,#result{background:rgba(22,20,31,.62)}
+#cards{display:flex;gap:2.4vmin;pointer-events:auto;flex-wrap:wrap;justify-content:center;max-width:96vw}
+.card{width:27vmin;min-width:150px;background:#2b2a3a;border:.6vmin solid #16141f;border-radius:1.6vmin;padding:1.4vmin 1.4vmin 1.8vmin;cursor:pointer;box-shadow:0 .8vmin 0 #16141f;position:relative}
+.card:hover{background:#3a3950}.card canvas{width:100%;display:block;background:#4a4e60;border-radius:1vmin}
+.card b{display:block;font-size:3.1vmin;margin-top:1vmin}.card span{display:block;font-size:2.3vmin;color:#c9cbe0;margin-top:.5vmin;min-height:2.8vmin}
+.card i{display:block;font-style:normal;font-size:2.2vmin;color:#5ae6f0;font-weight:700;min-height:2.8vmin;margin-top:.4vmin}
+.card u{position:absolute;left:1.2vmin;top:1vmin;text-decoration:none;font-size:2.4vmin;font-weight:900;background:#16141f;border-radius:1vmin;padding:.2vmin 1vmin}
+.card em{position:absolute;right:1.2vmin;top:1vmin;font-style:normal;font-size:2.4vmin;font-weight:900;color:#f5c432;background:#16141f;border-radius:1vmin;padding:.2vmin 1vmin}
+@media (orientation:portrait){#cards{flex-direction:column;gap:1.6vmin}.card{width:78vw;display:grid;grid-template-columns:26vw 1fr;column-gap:3vw;text-align:left;align-items:center;padding:1.6vmin}.card canvas{grid-row:1/4}.card b{font-size:4.6vmin;margin:0;padding-top:5vmin}.card span,.card i{font-size:3.5vmin}.card u,.card em{font-size:3.4vmin}.card u{left:auto;right:14vmin}}
+#result .row{font-size:3.6vmin;font-weight:700}#result canvas{width:44vmin;height:auto}
+button{pointer-events:auto;font:inherit;font-weight:900;font-size:3.6vmin;color:#16141f;background:#f5c432;border:.6vmin solid #16141f;border-radius:1.6vmin;padding:1.2vmin 4vmin;box-shadow:0 .8vmin 0 #16141f;cursor:pointer;margin:0 1vmin}
+#dash{position:fixed;right:4vmin;bottom:5vmin;width:19vmin;height:19vmin;max-width:120px;max-height:120px;border-radius:50%;background:#f5c432;border:.8vmin solid #16141f;box-shadow:0 .8vmin 0 #16141f;display:none;align-items:center;justify-content:center;cursor:pointer}
+#dash svg{width:60%;height:60%}#dash.cd{background:#6a6e80;opacity:.6}
+#stk{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:4px solid rgba(240,238,228,.45);display:none;pointer-events:none}
+#knob{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(240,238,228,.6);display:none;pointer-events:none}
+</style></head><body><canvas id="c"></canvas>
+<div id="hud"></div><div id="stk"></div><div id="knob"></div>
+<div id="dash"><svg viewBox="0 0 24 24"><path d="M3 4l8 8-8 8M12 4l8 8-8 8" fill="none" stroke="#16141f" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+<div id="title" class="ov"><h1 id="t_title"></h1><div class="sub" id="t_start"></div></div>
+<div id="pick" class="ov"><div id="cards"></div></div>
+<div id="result" class="ov"><h1 id="r_head"></h1><canvas id="r_bot" width="80" height="72"></canvas><div class="row" id="r_rows"></div><div><button id="r_go"></button><button id="r_again"></button></div></div>
+<script>
+// Scrap Arena: sprite-stacked robot duels. A robot is three slice stacks (legs, body, weapon) drawn on top of each other;
+// the legs turn with the way it drives, body and weapon turn with the aim. Beat a robot, bolt one of its parts onto yours.
+// Move: WASD / arrows / drag. Dash: Space / round button. Aim and fire are automatic.
+// ?auto=1 plays by itself with random picks, ?auto=2 with picks that link, ?shot=1 freezes the loop for shots.mjs (window.__sa).
+const Q = new URLSearchParams(location.search), SHOT = Q.has('shot'), AUTO = +Q.get('auto') || 0
+const LANG = (Q.get('lang') || navigator.language || 'en').startsWith('ko') ? 'ko' : 'en'
+// ---- every on-screen string lives here
+const TXT = {
+  ko: { title: 'SCRAP ARENA', start: '터치하여 시작', round: 'ROUND', clear: 'CLEAR', time: '시간', score: '점수', best: '최고 기록', retry: '다시 하기', go: '계속', link: 'LINK', max: 'MAX',
+    legs_wheels: ['바퀴', '이동 속도 증가'], legs_tracks: ['궤도', '체력 증가'], legs_walker: ['다리', '돌진 쿨타임 감소'],
+    body_light: ['경량 몸통', '이동 속도 증가'], body_heavy: ['중갑', '체력 증가 · 받는 피해 감소'], body_shield: ['실드 발생기', '실드 자동 충전'],
+    w_gun: ['기관포', '빠른 연사'], w_cannon: ['대포', '강한 한 발 · 폭발'], w_saw: ['톱날', '근접 큰 피해'], w_flame: ['화염 방사기', '화상 피해'], w_missile: ['미사일', '유도 · 폭발'], w_laser: ['레이저', '즉시 명중 · 관통'], w_mine: ['지뢰', '지뢰 설치'],
+    syn: { flame: '돌진 시 불길 생성', ram: '돌진 피해 2배', rapid: '레이저 연사 2배', load: '대포 장전 속도 증가' } },
+  en: { title: 'SCRAP ARENA', start: 'TAP TO START', round: 'ROUND', clear: 'CLEAR', time: 'TIME', score: 'SCORE', best: 'BEST', retry: 'RETRY', go: 'CONTINUE', link: 'LINK', max: 'MAX',
+    legs_wheels: ['Wheels', 'Move speed up'], legs_tracks: ['Tracks', 'HP up'], legs_walker: ['Legs', 'Dash cooldown down'],
+    body_light: ['Light Body', 'Move speed up'], body_heavy: ['Heavy Armor', 'HP up · Damage taken down'], body_shield: ['Shield Core', 'Recharging shield'],
+    w_gun: ['Autocannon', 'Rapid fire'], w_cannon: ['Cannon', 'Heavy shell · Blast'], w_saw: ['Saw', 'Big melee damage'], w_flame: ['Flamer', 'Burn damage'], w_missile: ['Missiles', 'Homing · Blast'], w_laser: ['Laser', 'Instant hit · Pierce'], w_mine: ['Mines', 'Drops mines'],
+    syn: { flame: 'Dash leaves fire', ram: 'Dash damage x2', rapid: 'Laser fires x2', load: 'Cannon reloads faster' } } }[LANG]
+const SLOT = (n) => n.startsWith('legs') || n === 'boss_legs' ? 0 : n.startsWith('body') || n === 'boss_body' ? 1 : 2
+const SYN = [['flame', 'w_flame', null], ['ram', 'body_heavy', 'w_saw'], ['rapid', 'w_laser', 'body_light'], ['load', 'legs_tracks', 'w_cannon']]
+const has = (b, n) => !n || b.p.includes(n), syn = (b, k) => { const s = SYN.find((s) => s[0] === k); return has(b, s[1]) && has(b, s[2]) }
+const cv = document.getElementById('c'), g = cv.getContext('2d'), $ = (id) => document.getElementById(id)
+let W = 320, H = 180, SCALE = 4
+const SQ = 0.62, SUN = [0.7, 0.35], INK = '#16141f', A = 150
+const NAMES = ['legs_wheels', 'legs_tracks', 'legs_walker', 'body_light', 'body_heavy', 'body_shield', 'w_gun', 'w_cannon', 'w_saw', 'w_flame', 'w_missile', 'w_laser', 'w_mine', 'boss_legs', 'boss_body', 'pillar', 'drum', 'crate', 'wall'], ST = {}, TC = {}
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
+const sh = mk(1, 1), sg = sh.getContext('2d'), tc = mk(112, 128), tg = tc.getContext('2d'), dc = mk(112, 128), dg = dc.getContext('2d')
+function fit() { const iw = innerWidth, ih = innerHeight; SCALE = Math.max(2, Math.floor(Math.max(iw, ih) / 320)); W = Math.ceil(iw / SCALE); H = Math.ceil(ih / SCALE)
+  cv.width = W; cv.height = H; cv.style.width = W * SCALE + 'px'; cv.style.height = H * SCALE + 'px'; sh.width = W; sh.height = H }
+async function loadAll() { const meta = await (await fetch('stacks/parts.json')).json()
+  await Promise.all(NAMES.map(async (n) => { const im = new Image(); im.src = 'stacks/' + n + '.png'; await im.decode(); const m = meta[n]
+    const k = mk(im.width, im.height), kg = k.getContext('2d'); kg.drawImage(im, 0, 0); kg.globalCompositeOperation = 'source-in'; kg.fillStyle = '#000'; kg.fillRect(0, 0, k.width, k.height)
+    ST[n] = { ...m, im, dark: k } })) }
+// team colour and level band are exact RGB keys in the strips (see tools/make_parts.py)
+function tint(n, team, lv) { const key = n + team + lv; if (TC[key]) return TC[key]
+  const s = ST[n], c = mk(s.im.width, s.im.height), x = c.getContext('2d'); x.drawImage(s.im, 0, 0)
+  try { const id = x.getImageData(0, 0, c.width, c.height), d = id.data, t = [1, 3, 5].map((i) => parseInt(team.slice(i, i + 2), 16)), band = lv > 2 ? [90, 230, 240] : [245, 196, 50]
+    for (let i = 0; i < d.length; i += 4) { const r = d[i], gg = d[i + 1], b = d[i + 2]; let o = null
+      if (r === 42 && gg === 110 && b === 230) o = t; else if (r === 28 && gg === 74 && b === 160) o = t.map((v) => v * 0.66); else if (r === 96 && gg === 160 && b === 255) o = t.map((v) => v + (255 - v) * 0.32)
+      else if (r === 61 && gg === 65 && b === 83 && lv > 1) o = band
+      if (o) { d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2] } }
+    x.putImageData(id, 0, 0) } catch (e) {}
+  return TC[key] = c }
+const rnd = Math.random, hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
+// ---- floor: steel plates, rivets, hazard ring; debris is baked into it, so a clean copy is kept
+const MAP = 384, HALF = MAP / 2, ground = mk(MAP, MAP), clean = mk(MAP, MAP), gx = ground.getContext('2d')
+function paint() { const cg = clean.getContext('2d'), id = cg.createImageData(MAP, MAP), px = new Uint32Array(id.data.buffer), rgb = (h) => 0xff000000 | ((h & 255) << 16) | (h & 0xff00) | (h >> 16)
+  const P1 = rgb(0x5a5e72), P2 = rgb(0x52566a), SEAM = rgb(0x3c4052), RIV = rgb(0x8a8fa6), OUT = rgb(0x16141f), YL = rgb(0xf5c432), BK = rgb(0x2a2838), SCR = rgb(0x4a4e60), RUST = rgb(0x6e5a56)
+  for (let y = 0; y < MAP; y++) for (let x = 0; x < MAP; x++) { const wx = x - HALF, wy = y - HALF, e = Math.max(Math.abs(wx), Math.abs(wy)), tx = x & 15, ty = y & 15, h = hash(x, y), th = hash(x >> 4, y >> 4); let c
+    if (e > A + 12) c = OUT
+    else if (e > A - 8) c = ((x + y) >> 3) & 1 ? YL : BK
+    else { c = ((x >> 4) + (y >> 4)) & 1 ? P1 : P2; if (tx === 0 || ty === 0) c = SEAM; else if ((tx === 2 || tx === 14) && (ty === 2 || ty === 14)) c = RIV
+      else if (th < 0.18 && h < 0.3) c = SCR; else if (th > 0.9 && h < 0.25) c = RUST
+      const r = Math.hypot(wx, wy); if (Math.abs(r - 44) < 1.5 && ((Math.atan2(wy, wx) * 8 / Math.PI + 16) | 0) % 2) c = YL }
+    px[y * MAP + x] = c }
+  cg.putImageData(id, 0, 0) }
+const walls = []; for (let i = -144; i <= 144; i += 32) walls.push({ n: 'wall', x: i, y: -A - 8, rot: 0 }, { n: 'wall', x: i, y: A + 8, rot: 0 }, { n: 'wall', x: -A - 8, y: i, rot: Math.PI / 2 }, { n: 'wall', x: A + 8, y: i, rot: Math.PI / 2 })
+let cover = []
+function layCover(round) { const a0 = round * 0.7; cover = []
+  const put = (n, r, a, rad) => cover.push({ n, x: Math.cos(a + a0) * r, y: Math.sin(a + a0) * r, rot: rnd() * 6.28, r: rad })
+  for (let i = 0; i < 4; i++) put('pillar', 78, i * Math.PI / 2 + 0.4, 7)
+  for (let i = 0; i < 3; i++) put('drum', 112, i * 2.1 + 1.2, 6)
+  put('crate', 40, 2, 9); put('crate', 40, 2 + Math.PI, 9); put('drum', 118, 5.6, 6) }
+// ---- robots
+const TEAM = { me: '#2a6ee6', red: '#d63c34', green: '#46aa50', orange: '#ec8228', yellow: '#dcbe32', purple: '#965adc', teal: '#3ca0aa', pink: '#e664aa', boss: '#96283c' }
+const LADDER = [
+  [{ p: ['legs_wheels', 'body_light', 'w_saw'], team: 'red', hp: 0.8, dash: 1 }],
+  [{ p: ['legs_tracks', 'body_light', 'w_cannon'], team: 'green', hp: 0.55 }],
+  [{ p: ['legs_walker', 'body_heavy', 'w_flame'], team: 'orange', hp: 0.75, dash: 1 }],
+  [{ p: ['legs_wheels', 'body_light', 'w_mine'], team: 'yellow', hp: 1.2, dash: 1 }],
+  [{ p: ['legs_tracks', 'body_shield', 'w_gun'], team: 'purple', hp: 0.9 }, { p: ['legs_wheels', 'body_light', 'w_saw'], team: 'purple', hp: 0.5, dash: 1 }],
+  [{ p: ['legs_walker', 'body_heavy', 'w_missile'], team: 'teal', hp: 0.7 }, { p: ['legs_wheels', 'body_light', 'w_gun'], team: 'teal', hp: 0.6 }],
+  [{ p: ['legs_wheels', 'body_light', 'w_laser'], team: 'pink', hp: 0.9, dash: 1 }, { p: ['legs_wheels', 'body_light', 'w_laser'], team: 'pink', hp: 0.9, dash: 1 }],
+  [{ p: ['boss_legs', 'boss_body', 'w_missile'], team: 'boss', hp: 1, dash: 1, boss: 1 }]]
+const PREF = { w_saw: 0, w_flame: 26, w_gun: 75, w_cannon: 108, w_missile: 112, w_laser: 92, w_mine: 46 }
+const G = { state: 'load', round: 0, time: 0, score: 0, t: 0, endless: false, slow: 0, shake: 0, firstDeath: 0, retries: 0, offers: [] }
+let P = null, bots = [], shots = [], beams = [], mines = [], fires = [], parts = [], debris = []
+const cam = { a: 0, x: 0, y: 0 }
+function mkBot(def, isP) { const r = { build: { p: def.p.slice(), lv: (def.lv || [1, 1, 1]).slice() }, team: TEAM[def.team], isP, side: isP ? 0 : 1, boss: !!def.boss, hpMul: def.hp || 1, x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, legA: 0, aimA: 0,
+    cd: rnd(), cd2: 2, dashCd: isP ? 0 : 1.5 + rnd() * 2, dashT: 0, wind: 0, flash: 0, burn: 0, shT: 0, alive: true, R: def.boss ? 16 : 9, canDash: isP || def.dash, ai: { t: 0, s: 1 } }
+  stats(r); r.hp = r.maxhp; r.sh = r.maxsh; return r }
+function stats(r) { const b = r.build, [l0, l1, l2] = b.lv, has = (n) => b.p.includes(n); let hp = 100, sp = 62, dcd = 3, arm = 1, sh = 0
+  if (has('legs_wheels')) sp = 80 + 7 * (l0 - 1); if (has('legs_tracks')) { sp = 56; hp += 40 + 30 * (l0 - 1) } if (has('legs_walker')) { sp = 66; dcd = 1.65 - 0.3 * (l0 - 1) }
+  if (has('body_light')) sp *= 1.15 + 0.06 * (l1 - 1); if (has('body_heavy')) { hp += 70 + 35 * (l1 - 1); arm = 0.8 - 0.07 * (l1 - 1); sp *= 0.9 } if (has('body_shield')) { sh = 30 + 22 * (l1 - 1); hp += 10 }
+  if (r.boss) { hp = 400; sp = 36; dcd = 4.5 }
+  if (!r.isP) { hp *= r.hpMul * G.ehp; sp *= 0.86 }
+  const k = r.maxhp ? r.hp / r.maxhp : 1; r.maxhp = hp; r.hp = hp * k; r.sp = sp; r.dcd = dcd; r.arm = arm; r.maxsh = sh; r.wm = 1 + 0.4 * (l2 - 1); r.w = b.p[2]
+  r.ai.pref = PREF[r.w]; r.ai.strafe = r.w === 'w_saw' ? 0.25 : r.w === 'w_mine' ? 1 : 0.7; r.tall = b.p.reduce((s, n) => s + ST[n].count, 0) }
+function startRun() { G.round = 0; G.time = 0; G.score = 0; G.endless = false; G.firstDeath = 0; G.retries = 0; G.rt = 0; P = { p: ['legs_wheels', 'body_light', 'w_gun'], lv: [1, 1, 1] }; startRound() }
+function startRound() { const n = G.round; G.ehp = 1.7 * (1 + 0.12 * n); G.edmg = 0.28 + 0.04 * n
+  let defs = LADDER[n]
+  if (!defs) { const L = ['legs_wheels', 'legs_tracks', 'legs_walker'], B = ['body_light', 'body_heavy', 'body_shield'], Wp = ['w_gun', 'w_cannon', 'w_saw', 'w_flame', 'w_missile', 'w_laser', 'w_mine'], pick = (a) => a[Math.floor(rnd() * a.length)], teams = Object.keys(TEAM).slice(1, 8)
+    const team = pick(teams); defs = [0, 1].map(() => ({ p: [pick(L), pick(B), pick(Wp)], team, hp: 0.8, dash: 1, lv: [1, 1, Math.min(3, 1 + Math.floor((n - 8) / 3))] })) }
+  const me = mkBot({ p: P.p, lv: P.lv, team: 'me' }, true); me.x = 0; me.y = 90; me.legA = me.aimA = -Math.PI / 2; P.bot = me
+  bots = [me]; defs.forEach((d, i) => { const e = mkBot(d, false); e.x = (i - (defs.length - 1) / 2) * 70; e.y = -95; e.legA = e.aimA = Math.PI / 2; bots.push(e) })
+  shots = []; beams = []; mines = []; fires = []; parts = []; debris = []; layCover(n); gx.drawImage(clean, 0, 0)
+  G.offers = defs[0].boss ? [] : defs[0].p.slice(); G.state = 'fight'; G.slow = 0; ui() }
+// ---- effects
+function spark(x, y, h, n, cols, sp) { for (let i = 0; i < n; i++) { const a = rnd() * 6.28, v = (sp || 70) * (0.3 + rnd()); parts.push({ x, y, h, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vh: 30 + rnd() * 90, t: 0.25 + rnd() * 0.35, c: cols[Math.floor(rnd() * cols.length)], s: rnd() < 0.3 ? 2 : 1, gr: 300 }) } }
+function smoke(x, y, h, c) { parts.push({ x: x + rnd() * 6 - 3, y: y + rnd() * 6 - 3, h, vx: rnd() * 10 - 5, vy: rnd() * 10 - 5, vh: 18 + rnd() * 14, t: 0.6 + rnd() * 0.5, c: c || '#3c4052', s: 2 + Math.floor(rnd() * 2), gr: 0 }) }
+function boom(x, y, big) { spark(x, y, 8, big ? 40 : 14, ['#fff6c8', '#f5c432', '#ec7828', '#d63830'], big ? 150 : 90); for (let i = 0; i < (big ? 14 : 5); i++) smoke(x + rnd() * 16 - 8, y + rnd() * 16 - 8, 6 + rnd() * 10)
+  G.shake = Math.max(G.shake, big ? 9 : 3); beep(big ? 70 : 110, big ? 0.35 : 0.12, 'sawtooth', 0.2) }
+let AC = null
+function beep(f, d, type, vol) { if (!AC || AUTO || SHOT) return; const o = AC.createOscillator(), v = AC.createGain(); o.type = type || 'square'; o.frequency.setValueAtTime(f, AC.currentTime); o.frequency.exponentialRampToValueAtTime(Math.max(30, f * 0.5), AC.currentTime + d)
+  v.gain.setValueAtTime((vol || 0.08) * 0.5, AC.currentTime); v.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + d); o.connect(v); v.connect(AC.destination); o.start(); o.stop(AC.currentTime + d) }
+function hurt(r, dmg, quiet) { if (!r.alive || G.state !== 'fight' || (r.isP && r.dashT > 0)) return
+  dmg *= r.arm * (r.isP ? G.edmg : 1); r.shT = 3
+  if (r.sh > 0) { const s = Math.min(r.sh, dmg); r.sh -= s; dmg -= s; if (!quiet) spark(r.x, r.y, 12, 2, ['#5ae6f0', '#ffffff']) }
+  r.hp -= dmg; if (dmg > 0) r.flash = 0.08
+  if (!quiet) { spark(r.x, r.y, 10, 3, ['#fff6c8', '#f5c432', '#ec7828']); if (r.isP) G.shake = Math.max(G.shake, 2.5); beep(r.isP ? 160 : 320, 0.05, 'square', 0.05) }
+  if (r.hp <= 0) die(r) }
+function die(r) { r.alive = false; boom(r.x, r.y, true); G.slow = 0.5; let z = 0
+  for (let i = 0; i < 3; i++) { const n = r.build.p[i], m = ST[n], im = tint(n, r.team, r.build.lv[i])     // every slice of every part flies off on its own
+    for (let k = 0; k < m.count; k++, z++) { const a = rnd() * 6.28, v = 25 + rnd() * (r.boss ? 150 : 110); debris.push({ im, m, k, x: r.x, y: r.y, h: z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vh: 60 + rnd() * 130, a: i ? r.aimA : r.legA, sp: rnd() * 14 - 7 }) } }
+  gx.globalAlpha = 0.5; gx.fillStyle = '#16141f'; for (let i = 0; i < 40; i++) { const a = rnd() * 6.28, d = rnd() * r.R * 1.6; gx.fillRect(Math.round(r.x + HALF + Math.cos(a) * d), Math.round(r.y + HALF + Math.sin(a) * d), 2, 2) } gx.globalAlpha = 1
+  if (r.isP) { G.state = 'dead'; G.t = 1.7; if (!G.firstDeath) G.firstDeath = G.round + 1 }
+  else if (!bots.some((b) => !b.isP && b.alive)) { G.state = 'win'; G.t = 1.6; G.score += Math.max(200, 1000 - Math.round(G.rt * 8)); beep(520, 0.3, 'square', 0.12) } }
+// ---- fighting
+const turn = (a, to, max) => { let d = to - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + Math.max(-max, Math.min(max, d)) }
+function blocked(x, y) { if (Math.abs(x) > A + 2 || Math.abs(y) > A + 2) return true; for (const c of cover) if (Math.hypot(x - c.x, y - c.y) < c.r) return true; return false }
+function splash(x, y, rad, dmg, side) { for (const b of bots) if (b.alive && b.side !== side && Math.hypot(b.x - x, b.y - y) < rad + b.R) hurt(b, dmg) }
+function fire(r, t, dt) { const dx = t.x - r.x, dy = t.y - r.y, d = Math.hypot(dx, dy) || 1, w = r.w, wm = r.wm, b = r.build
+  r.aimA = turn(r.aimA, Math.atan2(dy, dx), (r.isP ? 9 : 4) * dt); r.cd -= dt
+  const ca = Math.cos(r.aimA), sa = Math.sin(r.aimA), mx = r.x + ca * 13, my = r.y + sa * 13, on = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - r.aimA), Math.cos(Math.atan2(dy, dx) - r.aimA))) < 0.3
+  const shot = (kind, v, dmg, o) => shots.push({ kind, x: mx, y: my, vx: Math.cos(o) * v, vy: Math.sin(o) * v, dmg: dmg * wm, side: r.side, t: 1.6, tgt: t })
+  if (w === 'w_saw') { if (d < r.R + t.R + 9 && on) { hurt(t, 52 * wm * dt, true); t.flash = 0.05; if (rnd() < 0.5) spark(r.x + ca * 16, r.y + sa * 16, 9, 2, ['#fff6c8', '#f5c432']); if (rnd() < 0.1) beep(700, 0.04, 'sawtooth', 0.03) } return }
+  if (w === 'w_flame') { if (d < 56 && on) { hurt(t, 24 * wm * dt, true); t.burn = 2.5; t.burnS = wm
+      for (let i = 0; i < 2; i++) { const o = r.aimA + rnd() * 0.5 - 0.25, v = 90 + rnd() * 50; parts.push({ x: mx, y: my, h: 11, vx: Math.cos(o) * v, vy: Math.sin(o) * v, vh: 6, t: 0.3 + rnd() * 0.2, c: ['#fff6c8', '#f5c432', '#ec7828', '#d63830'][Math.floor(rnd() * 4)], s: 2, gr: 0 }) } } return }
+  if (w === 'w_mine') { if (r.cd <= 0 && mines.filter((m) => m.side === r.side).length < 6) { r.cd = 1.2; mines.push({ x: r.x - Math.cos(r.legA) * 10, y: r.y - Math.sin(r.legA) * 10, t: 0, side: r.side, dmg: 30 * wm }) } return }
+  if (r.cd > 0 || !on) return
+  if (w === 'w_gun' && d < 125) { r.cd = 0.15; shot('b', 230, 5, r.aimA + rnd() * 0.12 - 0.06); beep(900, 0.03, 'square', 0.02) }
+  else if (w === 'w_cannon' && d < 160) { r.cd = syn(b, 'load') ? 0.75 : 1.15; shot('s', 175, 30, r.aimA); spark(mx, my, 11, 5, ['#fff6c8', '#f5c432']); beep(140, 0.15, 'sawtooth', 0.12); if (r.isP) G.shake = Math.max(G.shake, 2) }
+  else if (w === 'w_missile' && d < 175) { r.cd = 1.6; shot('m', 115, 15, r.aimA + 0.5); shot('m', 115, 15, r.aimA - 0.5); beep(260, 0.2, 'triangle', 0.08) }
+  else if (w === 'w_laser' && d < 150) { r.cd = syn(b, 'rapid') ? 0.28 : 0.56; let ex = mx, ey = my
+    for (let s = 0; s < 150; s += 3) { ex = mx + ca * s; ey = my + sa * s; if (blocked(ex, ey)) break }
+    for (const o of bots) if (o.alive && o.side !== r.side) { const u = Math.max(0, Math.min(1, ((o.x - mx) * (ex - mx) + (o.y - my) * (ey - my)) / (Math.hypot(ex - mx, ey - my) ** 2 || 1))); if (Math.hypot(o.x - mx - (ex - mx) * u, o.y - my - (ey - my) * u) < o.R + 1) hurt(o, 10 * wm) }
+    beams.push({ x0: mx, y0: my, x1: ex, y1: ey, t: 0.1, side: r.side }); beep(1300, 0.06, 'sawtooth', 0.04) } }
+function ai(r, t, dt) { const a = r.ai, dx = t.x - r.x, dy = t.y - r.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d
+  a.t -= dt; if (a.t <= 0) { a.t = 1.2 + rnd() * 2.4; a.s = rnd() < 0.5 ? -1 : 1 }
+  const f = d > a.pref + 14 ? 1 : d < a.pref - 14 ? -0.9 : 0; let mx = ux * f - uy * a.s * a.strafe, my = uy * f + ux * a.s * a.strafe
+  if (Math.max(Math.abs(r.x), Math.abs(r.y)) > A - 34) { mx -= r.x / A * 1.3; my -= r.y / A * 1.3 }
+  const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m }
+  if (r.canDash && r.dashCd <= 0 && r.dashT <= 0 && r.wind <= 0 && d < (r.boss ? 110 : 75) && d > 22) { if (r.isP) dash(r, ux, uy); else { r.wind = 0.45; r.wx = ux; r.wy = uy } }
+  return [mx, my] }
+function dash(r, dx, dy) { if (r.dashCd > 0 || r.dashT > 0 || !r.alive) return; const m = Math.hypot(dx, dy); if (m < 0.1) { dx = Math.cos(r.legA); dy = Math.sin(r.legA) } else { dx /= m; dy /= m }
+  r.ddx = dx; r.ddy = dy; r.dashT = 0.22; r.dashCd = r.dcd; r.hit = false; r.legA = Math.atan2(dy, dx); beep(420, 0.12, 'triangle', 0.1) }
+function moveBot(r, mx, my, dt) {
+  if (r.wind > 0) { r.wind -= dt; mx = my = 0; if (r.wind <= 0) dash(r, r.wx, r.wy) }
+  if (r.dashT > 0) { r.dashT -= dt; const v = r.boss ? 240 : 300; r.x += r.ddx * v * dt; r.y += r.ddy * v * dt; r.vx = r.vy = 0
+    if (rnd() < 0.7) parts.push({ x: r.x, y: r.y, h: 1, vx: 0, vy: 0, vh: 10, t: 0.25, c: '#c9cbe0', s: 2, gr: 0 })
+    if (syn(r.build, 'flame')) fires.push({ x: r.x, y: r.y, t: 2.6, side: r.side, s: r.wm }) }
+  else { const k = Math.min(1, dt * 9); r.vx += (mx * r.sp - r.vx) * k; r.vy += (my * r.sp - r.vy) * k; r.x += r.vx * dt; r.y += r.vy * dt
+    if (Math.hypot(mx, my) > 0.15) r.legA = turn(r.legA, Math.atan2(my, mx), 9 * dt) }
+  r.x += r.kx * dt; r.y += r.ky * dt; const e = Math.exp(-7 * dt); r.kx *= e; r.ky *= e; r.dashCd -= dt
+  for (const c of cover) { const d = Math.hypot(r.x - c.x, r.y - c.y), q = c.r + r.R - 2; if (d < q && d > 0.01) { r.x = c.x + (r.x - c.x) / d * q; r.y = c.y + (r.y - c.y) / d * q } }
+  const lim = A - r.R; r.x = Math.max(-lim, Math.min(lim, r.x)); r.y = Math.max(-lim, Math.min(lim, r.y)) }
+const keys = {}; let stick = null, pdash = false
+function step(dt) {
+  if (G.state === 'load') return
+  if (G.slow > 0) { G.slow -= dt; dt *= 0.35 }
+  G.shake *= Math.exp(-9 * dt); cam.a += dt * (G.state === 'title' || G.state === 'result' ? 0.35 : 0.09)
+  if (G.state === 'title') { if (AUTO) startRun(); return }
+  if (G.state === 'pick') { G.t -= dt; if (AUTO && G.t < 0) choose(autoPick()); return }
+  if (G.state === 'result') return
+  const me = P.bot, foes = bots.filter((b) => !b.isP && b.alive)
+  if (G.state === 'fight') { G.time += dt; G.rt += dt
+    // player: screen-relative move, nearest enemy is the target
+    let tgt = null, best = 1e9; for (const f of foes) { const d = Math.hypot(f.x - me.x, f.y - me.y); if (d < best) { best = d; tgt = f } }
+    let mx = 0, my = 0
+    if (AUTO && tgt) [mx, my] = ai(me, tgt, dt)
+    else { let u = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), v = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0)
+      if (stick) { const sx_ = stick.x - stick.ox, sy_ = stick.y - stick.oy, m = Math.hypot(sx_, sy_); if (m > 8) { u = sx_ / Math.max(m, 50); v = sy_ / Math.max(m, 50) } }
+      G.steer = (G.steer || 0) + Math.hypot(u, v) * dt // distance asked for by the player's own input (the play probe)
+      const m = Math.hypot(u, v); if (m > 1) { u /= m; v /= m } const ca = Math.cos(cam.a), sa = Math.sin(cam.a); mx = u * ca + v * sa; my = -u * sa + v * ca
+      if (pdash) dash(me, mx, my) }
+    pdash = false; moveBot(me, mx, my, dt); if (tgt) fire(me, tgt, dt)
+    for (const f of foes) { const [ex, ey] = ai(f, me, dt); moveBot(f, ex, ey, dt); if (me.alive && f.wind <= 0) fire(f, me, dt)
+      if (f.boss) { f.cd2 -= dt; if (f.cd2 <= 0 && me.alive) { f.cd2 = 2.4; for (const o of [-0.35, 0.35]) shots.push({ kind: 's', x: f.x + Math.cos(f.aimA + o * 3) * 16, y: f.y + Math.sin(f.aimA + o * 3) * 16, vx: Math.cos(f.aimA + o * 0.3) * 150, vy: Math.sin(f.aimA + o * 0.3) * 150, dmg: 26, side: 1, t: 2, tgt: me }) } } }
+    // bodies push each other apart; a dash that connects rams
+    for (let i = 0; i < bots.length; i++) for (let j = i + 1; j < bots.length; j++) { const a = bots[i], b = bots[j]; if (!a.alive || !b.alive) continue; const d = Math.hypot(b.x - a.x, b.y - a.y) || 0.01, q = a.R + b.R
+      if (d < q) { const nx = (b.x - a.x) / d, ny = (b.y - a.y) / d, o = (q - d) / 2, wa = a.boss ? 0.2 : 1, wb = b.boss ? 0.2 : 1; a.x -= nx * o * wa; a.y -= ny * o * wa; b.x += nx * o * wb; b.y += ny * o * wb
+        for (const [p, q2] of [[a, b], [b, a]]) if (p.dashT > 0 && !p.hit && p.side !== q2.side) { p.hit = true; p.dashT = Math.min(p.dashT, 0.04)
+          const dm = (p.boss ? 34 : 24) * (1 + 0.25 * (p.build.lv[0] - 1)) * (syn(p.build, 'ram') ? 2 : 1); q2.kx += p.ddx * (q2.boss ? 60 : 230); q2.ky += p.ddy * (q2.boss ? 60 : 230); p.kx -= p.ddx * 60; p.ky -= p.ddy * 60
+          const inv = q2.dashT; q2.dashT = 0; hurt(q2, dm); q2.dashT = inv; boom((p.x + q2.x) / 2, (p.y + q2.y) / 2, false); G.shake = Math.max(G.shake, 6) } } }
+    for (const b of bots) if (b.alive) { if (b.maxsh && (b.shT -= dt) < 0) b.sh = Math.min(b.maxsh, b.sh + 14 * dt)
+      if (b.burn > 0) { b.burn -= dt; hurt(b, 7 * (b.burnS || 1) * dt, true); if (rnd() < 0.3) parts.push({ x: b.x + rnd() * 10 - 5, y: b.y + rnd() * 10 - 5, h: 8 + rnd() * 8, vx: 0, vy: 0, vh: 30, t: 0.3, c: rnd() < 0.5 ? '#f5c432' : '#ec7828', s: 2, gr: 0 }) }
+      if (b.hp < b.maxhp * 0.4 && rnd() < 0.25) smoke(b.x, b.y, b.tall, '#2a2838') }
+    for (const m of mines) { m.t += dt; if (m.t > 0.6) for (const b of bots) if (b.alive && b.side !== m.side && Math.hypot(b.x - m.x, b.y - m.y) < b.R + 6) { m.dead = true; boom(m.x, m.y, false); splash(m.x, m.y, 20, m.dmg, m.side); break } }
+    for (const f of fires) for (const b of bots) if (b.alive && b.side !== f.side && Math.hypot(b.x - f.x, b.y - f.y) < b.R + 5) { hurt(b, 26 * f.s * dt, true); b.burn = Math.max(b.burn, 1) }
+  } else { G.t -= dt; for (const b of bots) if (b.alive) moveBot(b, 0, 0, dt)
+    if (G.t <= 0) { if (G.state === 'dead') { G.score = Math.max(0, G.score - 300); G.retries++; startRound() } else if (G.round === 7 && !G.endless) finish(); else openPick() } }
+  mines = mines.filter((m) => !m.dead); fires = fires.filter((f) => (f.t -= dt) > 0)
+  for (const s of shots) { s.t -= dt
+    if (s.kind === 'm') { const t = s.tgt; if (t && t.alive) { const a = turn(Math.atan2(s.vy, s.vx), Math.atan2(t.y - s.y, t.x - s.x), 3.2 * dt); s.vx = Math.cos(a) * 125; s.vy = Math.sin(a) * 125 } if (rnd() < 0.5) smoke(s.x, s.y, 11, '#c9cbe0') }
+    s.x += s.vx * dt; s.y += s.vy * dt; let hit = s.t <= 0 || blocked(s.x, s.y)
+    for (const b of bots) if (!hit && b.alive && b.side !== s.side && Math.hypot(b.x - s.x, b.y - s.y) < b.R + 1) { hit = true; hurt(b, s.dmg); b.kx += s.vx * (s.kind === 'b' ? 0.04 : 0.3); b.ky += s.vy * (s.kind === 'b' ? 0.04 : 0.3) }
+    if (hit) { s.dead = true; if (s.kind === 'b') spark(s.x, s.y, 11, 2, ['#fff6c8', '#f5c432']); else { boom(s.x, s.y, false); splash(s.x, s.y, s.kind === 's' ? 16 : 13, s.dmg * 0.5, s.side) } } }
+  shots = shots.filter((s) => !s.dead); beams = beams.filter((b) => (b.t -= dt) > 0)
+  for (const p of parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.h += p.vh * dt; p.vh -= p.gr * dt; if (p.h < 0) { p.h = 0; p.vh *= -0.4 } }
+  parts = parts.filter((p) => p.t > 0)
+  for (const d of debris) { d.x += d.vx * dt; d.y += d.vy * dt; d.h += d.vh * dt; d.vh -= 420 * dt; d.a += d.sp * dt
+    if (Math.abs(d.x) > A - 4) { d.vx *= -0.5; d.x = Math.sign(d.x) * (A - 4) } if (Math.abs(d.y) > A - 4) { d.vy *= -0.5; d.y = Math.sign(d.y) * (A - 4) }
+    if (d.h <= 0) { d.dead = true; const co = Math.cos(d.a), si = Math.sin(d.a)                 // landed: the slice stays on the floor for good
+      gx.setTransform(co, si, -si, co, Math.round(d.x + HALF), Math.round(d.y + HALF)); gx.drawImage(d.m.dark, d.k * d.m.w, 0, d.m.w, d.m.h, -d.m.w / 2 + 1, -d.m.h / 2 + 1, d.m.w, d.m.h); gx.drawImage(d.im, d.k * d.m.w, 0, d.m.w, d.m.h, -d.m.w / 2, -d.m.h / 2, d.m.w, d.m.h)
+      gx.globalAlpha = 0.3; gx.drawImage(d.m.dark, d.k * d.m.w, 0, d.m.w, d.m.h, -d.m.w / 2, -d.m.h / 2, d.m.w, d.m.h); gx.globalAlpha = 1; gx.setTransform(1, 0, 0, 1, 0, 0); spark(d.x, d.y, 1, 1, ['#f5c432']) } }
+  debris = debris.filter((d) => !d.dead)
+  for (const b of bots) b.flash -= dt
+  const foe = foes[0], tx = me.x + (foe && me.alive ? (foe.x - me.x) * 0.3 : 0), ty = me.y + (foe && me.alive ? (foe.y - me.y) * 0.3 : 0); cam.x += (tx - cam.x) * Math.min(1, dt * 4); cam.y += (ty - cam.y) * Math.min(1, dt * 4) }
+// ---- picking parts
+function openPick() { G.state = 'pick'; G.t = 0.5; ui() }
+function autoPick() { const o = G.offers, b = P; if (AUTO < 2) return Math.floor(rnd() * 3)
+  let bi = 0, bs = -1; o.forEach((n, i) => { const s = SLOT(n), same = b.p[s] === n, trial = { p: b.p.map((q, j) => j === s ? n : q) }; let sc = same ? (b.lv[s] < 3 ? 3 : 0) : b.lv[s] > 1 ? 0 : 1
+    for (const k of SYN) if (syn(trial, k[0]) && !syn(b, k[0])) sc += 4; if (!same && SYN.some((k) => syn(b, k[0]) && !syn(trial, k[0]))) sc -= 4; if (n === 'w_mine' || n === 'w_saw') sc -= 2; if (sc > bs) { bs = sc; bi = i } }); return bi }
+function choose(i) { if (G.state !== 'pick') return; const n = G.offers[i], s = SLOT(n); if (!n) return
+  if (P.p[s] === n) P.lv[s] = Math.min(3, P.lv[s] + 1); else { P.p[s] = n; P.lv[s] = 1 }
+  beep(660, 0.15, 'square', 0.1); G.round++; G.rt = 0; startRound() }
+function finish() { G.state = 'result'; let best = null; try { best = JSON.parse(localStorage.getItem('scrap_arena_best')) } catch (e) {}
+  if (!best || G.score > best.score) { best = { score: G.score, time: Math.round(G.time) }; try { localStorage.setItem('scrap_arena_best', JSON.stringify(best)) } catch (e) {} } G.best = best; ui() }
+const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
+let cardCv = []
+function ui() { const s = G.state; $('title').classList.toggle('on', s === 'title'); $('pick').classList.toggle('on', s === 'pick'); $('result').classList.toggle('on', s === 'result')
+  $('hud').style.display = s === 'fight' || s === 'win' || s === 'dead' || s === 'pick' ? 'block' : 'none'; $('dash').style.display = s === 'fight' || s === 'win' || s === 'dead' ? 'flex' : 'none'
+  $('hud').textContent = TXT.round + ' ' + (G.round + 1) + (G.endless ? '' : ' / 8'); $('t_title').textContent = TXT.title; $('t_start').textContent = TXT.start
+  if (s === 'pick') { const box = $('cards'); box.innerHTML = ''; cardCv = []
+    G.offers.forEach((n, i) => { const sl = SLOT(n), same = P.p[sl] === n, lv = same ? Math.min(3, P.lv[sl] + 1) : 1, trial = { p: P.p.map((q, j) => j === sl ? n : q) }, link = SYN.find((k) => (k[1] === n || k[2] === n) && syn(trial, k[0]))
+      const d = document.createElement('div'); d.className = 'card'; const c = mk(48, 34); cardCv.push({ c, n, lv })
+      d.innerHTML = '<u>' + (i + 1) + '</u><em>' + (same && P.lv[sl] >= 3 ? TXT.max : 'Lv ' + lv) + '</em><b>' + TXT[n][0] + '</b><span>' + TXT[n][1] + '</span><i>' + (link ? TXT.link + ' · ' + TXT.syn[link[0]] : '') + '</i>'
+      d.insertBefore(c, d.children[2]); d.addEventListener('pointerdown', (e) => { e.stopPropagation(); choose(i) }); box.appendChild(d) }) }
+  if (s === 'result') { $('r_head').textContent = TXT.clear; $('r_rows').innerHTML = TXT.time + ' ' + mmss(G.time) + ' &nbsp; ' + TXT.score + ' ' + G.score + '<br>' + TXT.best + ' ' + G.best.score + ' (' + mmss(G.best.time) + ')'; $('r_go').textContent = TXT.go; $('r_again').textContent = TXT.retry } }
+// ---- drawing
+let CA = 1, SA = 0, shx = 0, shy = 0
+const sx = (x, y) => W / 2 + (x - cam.x) * CA - (y - cam.y) * SA + shx, sy = (x, y) => H * 0.54 + ((x - cam.x) * SA + (y - cam.y) * CA) * SQ + shy
+function stack(c, im, m, X, Y, ang, ux, uy, lift, z0) { const co = Math.cos(ang), si = Math.sin(ang)
+  for (let z = 0; z < m.count; z++) { const zz = z0 + z; c.setTransform(co, si * SQ, -si, co * SQ, X + Math.round(ux * zz), Y + Math.round(uy * zz) - lift * zz); c.drawImage(im, z * m.w, 0, m.w, m.h, -m.w / 2, -m.h / 2, m.w, m.h) }
+  c.setTransform(1, 0, 0, 1, 0, 0) }
+function botLayers(b, team, legA, aimA) { let z = 0; return b.p.map((n, i) => { const o = { m: ST[n], im: tint(n, team, b.lv[i]), ang: (i ? aimA : legA) + cam.a, z }; z += ST[n].count; return o }) }
+function inked(layers, X, Y, flash, ctx) { tg.clearRect(0, 0, 112, 128); for (const l of layers) stack(tg, l.im, l.m, 56, 96, l.ang, 0, 0, 1, l.z)
+  if (flash) { tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = flash; tg.fillRect(0, 0, 112, 128); tg.globalCompositeOperation = 'source-over' }
+  dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, 112, 128); dg.drawImage(tc, 0, 0); dg.globalCompositeOperation = 'source-in'; dg.fillStyle = INK; dg.fillRect(0, 0, 112, 128)
+  const x = X - 56, y = Y - 96; ctx.drawImage(dc, x - 1, y); ctx.drawImage(dc, x + 1, y); ctx.drawImage(dc, x, y - 1); ctx.drawImage(dc, x, y + 1); ctx.drawImage(tc, x, y) }
+function px(x, y, h, s, c) { g.fillStyle = c; g.fillRect(Math.round(sx(x, y) - s / 2), Math.round(sy(x, y) - h - s / 2), s, s) }
+function draw() {
+  if (G.state === 'load') return
+  CA = Math.cos(cam.a); SA = Math.sin(cam.a); shx = Math.round((rnd() - 0.5) * G.shake * 2); shy = Math.round((rnd() - 0.5) * G.shake * 2)
+  for (const c of [g, sg, tg, dg]) c.imageSmoothingEnabled = false
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = INK; g.fillRect(0, 0, W, H)
+  g.setTransform(CA, SA * SQ, -SA, CA * SQ, Math.round(sx(0, 0)), Math.round(sy(0, 0))); g.drawImage(ground, -HALF, -HALF); g.setTransform(1, 0, 0, 1, 0, 0)
+  const now = performance.now() / 1000
+  for (const f of fires) { const k = hash(Math.round(f.x * 7), Math.round(now * 12 + f.y)); px(f.x, f.y, 0, 4, k < 0.5 ? '#ec7828' : '#d63830'); px(f.x + k * 4 - 2, f.y, 2 + k * 3, 2, '#f5c432') }
+  for (const m of mines) { px(m.x, m.y, 0, 6, INK); px(m.x, m.y, 1, 4, m.side ? '#d63830' : '#f5c432'); if (m.t > 0.6 && Math.floor(now * 4) % 2) px(m.x, m.y, 2, 2, '#ffffff') }
+  const list = []
+  for (const o of walls.concat(cover)) { const X = sx(o.x, o.y), Y = sy(o.x, o.y); if (X < -40 || X > W + 40 || Y < -20 || Y > H + 40) continue; list.push({ X: Math.round(X), Y: Math.round(Y), L: [{ m: ST[o.n], im: ST[o.n].im, ang: o.rot + cam.a, z: 0 }] }) }
+  for (const b of bots) if (b.alive) list.push({ X: Math.round(sx(b.x, b.y)), Y: Math.round(sy(b.x, b.y)), L: botLayers(b.build, b.team, b.legA, b.aimA), b })
+  sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, W, H); const ux = SUN[0] * CA - SUN[1] * SA, uy = (SUN[0] * SA + SUN[1] * CA) * SQ
+  for (const o of list) for (const l of o.L) stack(sg, l.m.dark, l.m, o.X, o.Y, l.ang, ux, uy, 0, l.z)
+  g.globalAlpha = 0.32; g.drawImage(sh, 0, 0); g.globalAlpha = 1
+  list.sort((a, b) => a.Y - b.Y)
+  for (const o of list) inked(o.L, o.X, o.Y, o.b && (o.b.flash > 0 ? '#ffffff' : o.b.wind > 0 && Math.floor(now * 16) % 2 ? '#f5c432' : null), g)
+  for (const d of debris) { const co = Math.cos(d.a + cam.a), si = Math.sin(d.a + cam.a), X = Math.round(sx(d.x, d.y)), Y = Math.round(sy(d.x, d.y) - d.h)
+    g.setTransform(co, si * SQ, -si, co * SQ, X, Y + 1); g.drawImage(d.m.dark, d.k * d.m.w, 0, d.m.w, d.m.h, -d.m.w / 2, -d.m.h / 2, d.m.w, d.m.h); g.setTransform(co, si * SQ, -si, co * SQ, X, Y); g.drawImage(d.im, d.k * d.m.w, 0, d.m.w, d.m.h, -d.m.w / 2, -d.m.h / 2, d.m.w, d.m.h) }
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  for (const s of shots) { if (s.kind === 'b') { px(s.x, s.y, 11, 3, INK); px(s.x, s.y, 11, 2, s.side ? '#ff7a5a' : '#fff6c8') } else { px(s.x, s.y, 11, 5, INK); px(s.x, s.y, 11, 3, s.kind === 'm' ? '#f0eee4' : s.side ? '#ec7828' : '#f5c432'); px(s.x, s.y, 12, 1, '#d63830') } }
+  for (const b of beams) { const n = Math.ceil(Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2); for (let i = 0; i <= n; i++) { const x = b.x0 + (b.x1 - b.x0) * i / n, y = b.y0 + (b.y1 - b.y0) * i / n; px(x, y, 12, 3, b.side ? '#e664aa' : '#5ae6f0'); px(x, y, 12, 1, '#ffffff') } }
+  for (const p of parts) px(p.x, p.y, p.h, p.s, p.c)
+  for (const o of list) if (o.b) { const b = o.b, w = b.boss ? 30 : 18, x = o.X - w / 2, y = o.Y - b.tall - 12; g.fillStyle = INK; g.fillRect(x - 1, y - 1, w + 2, 4)
+    g.fillStyle = b.isP ? '#5ad25a' : '#e0483c'; g.fillRect(x, y, Math.max(0, Math.round(w * b.hp / b.maxhp)), 2); if (b.maxsh) { g.fillStyle = INK; g.fillRect(x - 1, y - 3, w + 2, 2); g.fillStyle = '#5ae6f0'; g.fillRect(x, y - 3, Math.round(w * b.sh / b.maxsh), 1) } }
+  for (const k of cardCv) { const x = k.c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 48, 34); const a = cam.a; cam.a = now * 1.2; inked([{ m: ST[k.n], im: tint(k.n, TEAM.me, k.lv), ang: cam.a, z: 0 }], 24, 22, null, x); cam.a = a }
+  if (G.state === 'result') { const x = $('r_bot').getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 80, 72); inked(botLayers(P, TEAM.me, cam.a * 2, cam.a * 2), 40, 54, null, x) }
+  if (P && P.bot) $('dash').classList.toggle('cd', P.bot.dashCd > 0) }
+// ---- input
+function first() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)() } catch (e) {} if (G.state === 'title') { startRun(); return true } return false }
+addEventListener('keydown', (e) => { if (e.repeat) return; keys[e.code] = 1; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
+  if (first()) return; if (e.code === 'Space') pdash = true; if (G.state === 'pick') { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0) choose(i) } if (G.state === 'result' && e.code === 'Enter') endless() })
+addEventListener('keyup', (e) => { keys[e.code] = 0 }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; stick = null; knob() })
+function knob() { const on = !!stick && G.state === 'fight'; $('stk').style.display = $('knob').style.display = on ? 'block' : 'none'; if (!on) return
+  const dx = stick.x - stick.ox, dy = stick.y - stick.oy, m = Math.max(1, Math.hypot(dx, dy) / 50); $('stk').style.left = stick.ox + 'px'; $('stk').style.top = stick.oy + 'px'; $('knob').style.left = stick.ox + dx / m + 'px'; $('knob').style.top = stick.oy + dy / m + 'px' }
+addEventListener('pointerdown', (e) => { if (first()) return; if (G.state === 'fight' && !stick) { stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY }; knob() } })
+$('title').style.pointerEvents = 'none'
+addEventListener('pointermove', (e) => { if (stick && stick.id === e.pointerId) { stick.x = e.clientX; stick.y = e.clientY; knob() } })
+const up = (e) => { if (stick && stick.id === e.pointerId) { stick = null; knob() } }; addEventListener('pointerup', up); addEventListener('pointercancel', up)
+$('dash').addEventListener('pointerdown', (e) => { e.stopPropagation(); first(); pdash = true })
+function endless() { if (G.state !== 'result') return; G.endless = true; G.round = 8; G.rt = 0; startRound() }
+$('r_go').addEventListener('click', endless); $('r_again').addEventListener('click', () => { startRun() })
+addEventListener('resize', fit); addEventListener('contextmenu', (e) => e.preventDefault())
+window.__playType = 'move'
+window.__play = () => G.state === 'fight' && P && P.bot ? [Math.round((G.steer || 0) * 20)] : null // only input moves it: rams push the robot itself around
+window.__sa = { G, ready: () => G.state !== 'load', draw, sim: (sec) => { for (let i = 0; i < sec * 60; i++) step(1 / 60); draw(); return { state: G.state, round: G.round + 1, firstDeath: G.firstDeath, retries: G.retries, time: Math.round(G.time), build: P ? P.p.join('+') + ' ' + P.lv.join('') : '' } },
+  start: startRun, choose, endless, set: (p, lv, round) => { P.p = p; P.lv = lv; G.round = round; G.rt = 0; startRound() }, bots: () => bots, kill: (i) => { const b = bots.filter((b) => !b.isP && b.alive)[i || 0]; if (b) { b.hp = 0; die(b) } }, finish }
+let last = 0
+function frame(t) { const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; step(dt); draw(); requestAnimationFrame(frame) }
+G.rt = 0; fit(); paint(); gx.drawImage(clean, 0, 0)
+loadAll().then(() => { G.state = 'title'; G.ehp = 1; layCover(0); P = { p: ['legs_wheels', 'body_light', 'w_gun'], lv: [1, 1, 1] }; const me = mkBot({ p: P.p, team: 'me' }, true); P.bot = me; bots = [me]; ui(); step(0); draw(); if (!SHOT) requestAnimationFrame(frame) })
+</script></body></html>
