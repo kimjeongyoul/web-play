@@ -55,9 +55,10 @@ let ex = /ex/.test(location.search), tx = 0, ty = 0, cx = 0, cy = 0, idle = 0
 document.getElementById('btn').onclick = () => { ex = !ex; world.classList.toggle('ex', ex) }
 // hero: lives inside the ground layer so it sits at the ground's depth (moves with it, shows in the side view too)
 const FEET = 0.705 // grass top in the ground picture, fraction of its height
-const HERO = { w: 31, h: 52, n: 4 } // layers/hero.json, grid px (scene is 384 grid px wide)
+const WHO = /c=baekho/.test(location.search) ? 'baekho' : 'hero' // ?c=baekho: the KRYPTOVYN tiger (baekho/README.md)
+const HERO = { hero: { w: 31, h: 52, n: 4 }, baekho: { w: 48, h: 72, n: 4 } }[WHO] // layers/<who>.json, grid px (scene is 384 grid px wide)
 const ground = els.find((e) => e[3] === 'l5_ground')[0], heroEl = document.createElement('div')
-heroEl.style.cssText = 'position:absolute;background:url(layers/hero.png?v=2) 0 0 no-repeat;image-rendering:pixelated'
+heroEl.style.cssText = `position:absolute;background:url(layers/${WHO}.png?v=2) 0 0 no-repeat;image-rendering:pixelated`
 ground.appendChild(heroEl)
 const hero = { x: -0.25, y: 0, vy: 0, face: 1, walk: 0 } // x: -0.45..0.45 of the scene width
 function placeHero() {
