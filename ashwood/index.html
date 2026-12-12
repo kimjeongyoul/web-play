@@ -79,6 +79,22 @@ button{font-family:G11,monospace;cursor:pointer}
 <div id="settings" class="panel hide"><div class="card"><h2 id="sTitle"></h2><div id="sBody"></div><button class="big" id="sClose"></button></div></div>
 <div id="fade"></div>
 <script src="text.js?v=3"></script>
-<script src="game.js?v=3"></script>
+<script src="portal.js?v=3"></script>
+<script>
+(function () {
+  var started = false
+  function go() { if (started) return; started = true; var s = document.createElement('script'); s.src = 'game.js?v=3'; document.body.appendChild(s) }
+  // The portal bridge is only loaded inside a portal (an iframe) or with ?bridge: a plain web address never reaches Playgama.
+  var want = /[?&]bridge/.test(location.search) || (window.self !== window.top && !/[?&]nobridge/.test(location.search))
+  if (!want) { window.__noBridge = true; go(); return }
+  function local() { var s = document.createElement('script'); s.src = 'playgama-bridge.js'; s.onload = go; s.onerror = go; document.head.appendChild(s) }
+  var cdn = document.createElement('script'), done = false
+  var timer = setTimeout(function () { if (!done) { done = true; local() } }, 2000)
+  cdn.src = 'https://bridge.playgama.com/v2/stable/playgama-bridge.js'
+  cdn.onload = function () { if (!done) { done = true; clearTimeout(timer); go() } }
+  cdn.onerror = function () { if (!done) { done = true; clearTimeout(timer); local() } }
+  document.head.appendChild(cdn)
+})()
+</script>
 </body>
 </html>

@@ -55,7 +55,7 @@ window.TEXT = {
     },
   },
   en: {
-    title: 'Ashwood Lantern', sub: '재의 숲 등불지기',
+    title: 'Ashwood Lantern', sub: 'Seven lanterns in a burnt forest',
     start: 'Start', cont: 'Continue', codex: 'Codex', settings: 'Settings', close: 'Close', home: 'Home',
     bgm: 'Music', sfx: 'Sound', lang: 'Language', full: 'Fullscreen', on: 'On', off: 'Off',
     langName: 'English', reset: 'Delete Save', resetAsk: 'Delete Save: start over', ok: 'OK', cancel: 'Cancel',

@@ -8,7 +8,12 @@ const defLang = /lang=en/.test(location.search) ? 'en' : /lang=ko/.test(location
 let save = { zone: 0, lit: [0, 0, 0, 0, 0, 0, 0], got: [], endA: 0, endB: 0, bgm: 1, sfx: 1, lang: defLang, seen: 0 }
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')) } catch (e) {}
 if (/lang=/.test(location.search)) save.lang = defLang
-const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)) } catch (e) {} }
+// every save goes to this device and, inside a portal, to the portal too (portal.js); on start the newer of the two wins
+const store = () => { save.savedAt = Date.now(); const t = JSON.stringify(save); try { localStorage.setItem(SAVE_KEY, t) } catch (e) {} P.saveSet(SAVE_KEY, t) }
+const BUILD = '2026-12-13'
+let adHeld = false // an ad is open (or on its way): the world, the clock and every sound stand still
+const P = makePortal({ build: BUILD, hold: (v) => { adHeld = v; if (v) { for (const k in keys) keys[k] = 0; shineHold = null } }, audio: () => liveAudio(),
+  portalPause: () => { if (state === 'play' && !paused) openSettings() } })
 const T = () => TEXT[save.lang]
 const PHONE = matchMedia('(pointer: coarse)').matches
 
@@ -131,6 +136,7 @@ function startZone(z, fromLeft = true) { // fromLeft false = walked back in from
   state = 'play'; ending = null
   $('end').classList.add('hide'); $('title').classList.add('hide'); $('hud').classList.remove('hide')
   banner(T().zones[z], z + 1)
+  P.message('gameplay_started'); P.track('zone_started', { zone: z + 1, lit: save.lit.filter((v) => v).length, frags: got.size })
   if (!save.seen) { const h = $('hint'); h.textContent = PHONE ? T().hintPhone : T().hintPc; h.classList.remove('hide') }
   hud()
 }
@@ -273,7 +279,7 @@ function stepBeasts(dt) {
 }
 function caught(b) { // the loss: a flash, back at the last ember with full oil, this zone's beasts out again
   hero.x = lamp.cp; hero.y = 0; hero.vy = 0; hero.face = 1; lamp.oil = OIL; lamp.hit = 0.6; lamp.caught++; sfx('caught')
-  walkTo = null; resetBeasts(lamp.cp)
+  walkTo = null; resetBeasts(lamp.cp); P.track('caught', { zone: zone + 1 })
 }
 function jump() { if (state === 'play' && !paused && !box && hero.ground) { hero.vy = -232; hero.ground = false; sfx('jump') } }
 
@@ -322,12 +328,13 @@ function afterLantern() {
 function nextZone(dir = 1) {
   if (state !== 'play') return
   state = 'fade'; fade(1)
-  setTimeout(() => { startZone(zone + dir, dir > 0); fade(0) }, 950)
+  setTimeout(() => { startZone(zone + dir, dir > 0); fade(0); if (dir > 0) P.interstitial('forest') }, 950)
 }
 function fade(on) { $('fade').style.opacity = on ? 1 : 0 }
 
 // ---------- endings ----------
 function endingA() {
+  P.message('gameplay_stopped'); P.track('ending_a', { frags: got.size })
   save.endA = 1; store(); state = 'endA'; ending = { t: 0 }
   const e = $('end'); e.classList.remove('hide')
   setTimeout(() => {
@@ -339,6 +346,7 @@ function endingA() {
   e.innerHTML = ''
 }
 function endingB() {
+  P.message('gameplay_stopped'); P.track('ending_b', { frags: got.size })
   state = 'endB0'
   openBox([{ who: T().who.helmet, icon: 'ic_note', text: T().helmet }], () => {
     save.endB = 1; store(); state = 'endB'; ending = { t: 0 }; $('hud').classList.add('hide')
@@ -401,6 +409,7 @@ function hud() {
 
 // ---------- codex · settings · title ----------
 function openCodex() {
+  if (state === 'play' && !paused) P.message('gameplay_stopped')
   paused = true; const X = T(); $('cTitle').textContent = X.codex; $('cCount').textContent = `${got.size} / 21`; $('cClose').textContent = X.close
   const body = $('cBody'); body.innerHTML = ''
   for (let e = 0; e < 7; e++) {
@@ -428,6 +437,7 @@ function openCodex() {
   $('codex').classList.remove('hide')
 }
 function openSettings() {
+  if (state === 'play' && !paused) P.message('gameplay_stopped')
   paused = true; const X = T(); $('sTitle').textContent = X.settings; $('sClose').textContent = X.close
   const b = $('sBody'); b.innerHTML = ''
   const row = (label, val, on, fn) => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span>${label}</span>`
@@ -444,10 +454,11 @@ function openSettings() {
 }
 $('bCodex').onclick = (e) => { e.stopPropagation(); openCodex() }
 $('bSet').onclick = (e) => { e.stopPropagation(); openSettings() }
-$('cClose').onclick = () => { $('codex').classList.add('hide'); paused = false }
-$('sClose').onclick = () => { $('settings').classList.add('hide'); paused = false }
+$('cClose').onclick = () => { $('codex').classList.add('hide'); paused = false; if (state === 'play') P.message('gameplay_started') }
+$('sClose').onclick = () => { $('settings').classList.add('hide'); paused = false; if (state === 'play') P.message('gameplay_started') }
 
 function toTitle() {
+  if (state === 'play') P.message('gameplay_stopped')
   state = 'title'; box = null; $('box').classList.add('hide'); $('hud').classList.add('hide'); $('end').classList.add('hide'); $('hint').classList.add('hide')
   zone = 0; light = null; hero.x = -999; cam = 0
   const X = T(); $('tName').textContent = X.title; $('tSub').textContent = X.sub
@@ -503,11 +514,14 @@ bS.addEventListener('pointerup', shineUp); bS.addEventListener('pointercancel', 
 const up = (e) => { const h = holds[e.pointerId]; delete holds[e.pointerId]; if (h && !h.tapped && !h.walk && performance.now() - h.t < 220) jump() }
 addEventListener('pointerup', up); addEventListener('pointercancel', up)
 addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault() }, { passive: false })
-document.addEventListener('visibilitychange', () => { for (const k in keys) keys[k] = 0; for (const k in holds) delete holds[k]; shineHold = null; bS.classList.remove('on') })
+document.addEventListener('visibilitychange', () => { liveAudio(); for (const k in keys) keys[k] = 0; for (const k in holds) delete holds[k]; shineHold = null; bS.classList.remove('on') })
 
 // ---------- sound: tiny WebAudio synth (no files) ----------
 let AC = null, bgmNodes = null
-function audioOn() { if (AC) { if (AC.state === 'suspended') AC.resume(); return } try { AC = new (window.AudioContext || window.webkitAudioContext)(); music() } catch (e) {} }
+function audioOn() { if (AC) { liveAudio(); return } try { AC = new (window.AudioContext || window.webkitAudioContext)(); music(); liveAudio() } catch (e) {} }
+// sound only while the page is seen, the portal allows it and no ad is open
+function liveAudio() { if (!AC) return; const live = !document.hidden && P.audioOn && !P.adOpen && !P.adPending && !P.portalPaused
+  if (live && AC.state === 'suspended') AC.resume(); else if (!live && AC.state === 'running') AC.suspend() }
 function tone(f, t0, d, g, type = 'sine') {
   const o = AC.createOscillator(), v = AC.createGain(); o.type = type; o.frequency.value = f
   v.gain.setValueAtTime(0, t0); v.gain.linearRampToValueAtTime(g, t0 + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t0 + d)
@@ -837,12 +851,13 @@ function hudLamp() {
 }
 function loop(t) {
   const dt = Math.min(0.05, (t - t0) / 1000); t0 = t
-  if (!window.__sim) tick(dt) // a measuring bot steps the game itself (tools/bot.mjs)
+  if (!window.__sim && !adHeld) tick(dt) // a measuring bot steps the game itself (tools/bot.mjs); an open ad stops the world
   hudLamp(); draw()
   requestAnimationFrame(loop)
 }
 function tick(dt) {
   tNow += dt
+  if (state === 'play') P.playSec += dt
   for (const p of Object.values(holds)) if (!p.tapped && !p.walk && performance.now() - p.t > 150) p.walk = 1
   if (state === 'play' && !paused && !box) {
     if (walkTo != null) { if (Math.abs(hero.x - walkTo) < 20) { const w = walkTo; walkTo = null; interact(things().find((q) => q.x === w)) } }
@@ -857,7 +872,12 @@ function tick(dt) {
 window.__playType = 'keys'
 window.__play = () => (state === 'play' && !paused && !box ? [Math.round(hero.x), Math.round(hero.y)] : null) // changes only by the player's hand
 
+async function portalSave() {
+  await P.init(); const t = await P.saveGet(SAVE_KEY); let raw = null; try { raw = t && JSON.parse(t) } catch (e) { raw = null }
+  if (raw && (raw.savedAt || 0) > (save.savedAt || 0)) { const lang = save.lang; Object.assign(save, raw); if (/lang=/.test(location.search)) save.lang = lang; got = new Set(save.got); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)) } catch (e) {} }
+  liveAudio()
+}
 fetch('img/art.json?v=3').then((r) => r.json()).then((j) => {
   A = j; GY = j.gy
-  return Promise.all([...j.load.map(loadImg), document.fonts.load('16px G11')])
-}).then(() => { for (const n of CHARS) rim(n); makeTints(); PIP_ON = pip(1); drawIcon($('bShine').querySelector('canvas'), 'lantern'); layout(); toTitle(); requestAnimationFrame(loop) })
+  return Promise.all([...j.load.map(loadImg), document.fonts.load('16px G11'), portalSave()])
+}).then(() => { for (const n of CHARS) rim(n); makeTints(); PIP_ON = pip(1); drawIcon($('bShine').querySelector('canvas'), 'lantern'); layout(); toTitle(); P.message('game_ready'); requestAnimationFrame(loop) })
