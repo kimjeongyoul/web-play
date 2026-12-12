@@ -103,7 +103,7 @@ function layout() {
   if (below >= 130) { box.style.top = Math.round(sceneBottom + 10) + 'px'; box.style.bottom = '' }
   else if (h - (OY + GY + 16) * S >= 120) { box.style.top = Math.round((OY + GY + 16) * S) + 'px'; box.style.bottom = '' } // over the dark earth under the path
   else { box.style.top = Math.round(Math.max(64, OY * S * 0.2 + 60)) + 'px'; box.style.bottom = '' }
-  hint.style.bottom = Math.max(12, below > 60 ? below - 50 : 12) + 'px'
+  hint.style.bottom = (PHONE ? 104 : 12) + 'px' // (phone: above the lantern button) under the scene is the ash pool now: the line sits at the very bottom
   ban.style.top = Math.round(Math.max(70, OY * S + 24)) + 'px'
 }
 addEventListener('resize', layout)
@@ -201,7 +201,7 @@ function stepHero(dt) {
   if (hero.y > 46) { // down the hole: back at the last ember, oil full, no death screen
     hero.x = lamp.cp; hero.y = 0; hero.vy = 0; lamp.oil = OIL; lamp.flash = 0.5; lamp.falls++; sfx('fall')
   }
-  stepBeasts(dt)
+  stepBeasts(dt); stepMirror(dt)
   if (state === 'play' && save.lit[zone] && zone < 6 && hero.x > Z.len - 20) nextZone()
 }
 // ash beasts: every beast of the zone back at its den, except the ones behind the ember Moru restarts from
@@ -396,6 +396,17 @@ function openCodex() {
       const d = document.createElement('div'); d.className = 'fr' + (got.has(k) ? '' : ' q')
       const c = document.createElement('canvas'); if (got.has(k)) drawIcon(c, FRAG[k][1]); d.appendChild(c)
       const s = document.createElement('div'); s.textContent = got.has(k) ? X.frag[k] : X.unknown; d.appendChild(s); row.appendChild(d)
+    }
+    body.appendChild(row)
+  }
+  const seen = save.mirror || []
+  if (seen.length) { // what the ash pool showed: the record above, the truth below
+    const h = document.createElement('div'); h.className = 'ev'; h.textContent = `${X.mirror.head} ${seen.length} / 7`; body.appendChild(h)
+    const row = document.createElement('div'); row.className = 'frs'
+    for (const z of [...seen].sort()) {
+      const d = document.createElement('div'); d.className = 'fr'
+      const c = document.createElement('canvas'); drawIcon(c, MIRROR[z][0][0]); d.appendChild(c)
+      const t = document.createElement('div'); t.textContent = `${X.mirror.lines[z][0]} / ${X.mirror.lines[z][1]}`; d.appendChild(t); row.appendChild(d)
     }
     body.appendChild(row)
   }
@@ -758,7 +769,19 @@ const MIRROR = [
   [['armor', 120, 0.55, 0], ['moru_sit', 160, 0.5, 1], ['moru_sit', 190, 0.45, 1]], // the far side: handing the children over
   [['armor', 2250, 0.6, 0], ['moru_sit', 2210, 0.5, 0]], // the silent armour: the man who handed a child over
 ]
+let mirrorT = 0
+function stepMirror(dt) { // the first good look at the pool's truth: the record above and what the pool shows, then kept in the codex
+  const seen = save.mirror || (save.mirror = [])
+  if (box || seen.includes(zone) || !lamp.on || lamp.s < 0.8 || !MIRROR[zone]) { mirrorT = 0; return }
+  const L = lampAt(), R = R_SMALL + (R_SHINE - R_SMALL) * lamp.s
+  if (!MIRROR[zone].some(([, x]) => R - Math.abs(x - L.x) > 10)) { mirrorT = 0; return }
+  if ((mirrorT += dt) < 0.6) return
+  seen.push(zone); store(); sfx('pick'); mirrorT = 0
+  const X = T(), M = X.mirror, ln = M.lines[zone]
+  openBox([{ who: M.rec, icon: 'ic_scroll', text: ln[0] }, { who: M.pool, icon: MIRROR[zone][0][0], text: ln[1] }]); box.mirror = zone
+}
 function drawMirror(Z) {
+  const bm = box && box.mirror === zone, ls = bm ? 1 : lamp.s // reading what the pool showed: the truth stays in the pool
   const deep = VH - (OY + SCENE_H - 2) >= 40
   const top = deep ? OY + SCENE_H + 4 : OY + GY + 26, H2 = (deep ? VH : OY + SCENE_H - 2) - top
   if (H2 < 12) return
@@ -768,16 +791,20 @@ function drawMirror(Z) {
   cx.restore()
   cx.fillStyle = 'rgba(12,12,18,0.42)'; cx.fillRect(0, top, VW + 1, H2)
   cx.fillStyle = 'rgba(200,200,210,0.22)'; for (let i = 0; i < 6; i++) cx.fillRect(Math.round((i * 37 + tNow * 4) % (VW + 20) - 10), Math.round(top + (i * 13) % Math.max(6, H2 - 4)), 10, 1)
-  if (!lamp.on) return
+  // where a truth sleeps, a small ember glints on the pool: something there wants the light (no text)
+  for (const [, x] of MIRROR[zone] || []) { const sx = x - cam; if (sx < -10 || sx > VW + 10) continue
+    const tw = 0.6 + 0.4 * Math.sin(tNow * 2.3 + x * 0.7)
+    glow(sx, top + 4, 16, 0.75 * tw * (1 - ls)); cx.fillStyle = `rgba(255,180,100,${0.9 * tw * (1 - ls)})`; cx.fillRect(Math.round(sx) - 2, Math.round(top + 3), 4, 1); cx.fillRect(Math.round(sx), Math.round(top + 2), 1, 3) }
+  if (!lamp.on && !bm) return
   const L = lampAt(), R = R_SMALL + (R_SHINE - R_SMALL) * lamp.s
   cx.save(); cx.beginPath(); cx.rect(0, top, VW + 1, H2); cx.clip()
   cx.translate(0, 2 * top); cx.scale(1, -1)
   for (const [n, x, k, f] of MIRROR[zone] || []) {
-    const a = Math.max(0, Math.min(1, (R - Math.abs(x - L.x)) / 14)); if (!a) continue
-    cx.globalAlpha = 0.85 * a * lamp.s; sprite(n, 0, x - cam, top, f, k * Math.min(1, H2 / 60))
+    const a = bm ? 1 : Math.max(0, Math.min(1, (R - Math.abs(x - L.x)) / 14)); if (!a) continue
+    cx.globalAlpha = 0.85 * a * ls; sprite(n, 0, x - cam, top, f, k * (deep ? 1.5 : Math.min(1, H2 / 60)))
   }
   cx.restore(); cx.globalAlpha = 1
-  for (const [, x] of MIRROR[zone] || []) { const a = Math.max(0, Math.min(1, (R - Math.abs(x - L.x)) / 14)); if (a) glow(x - cam, top + 14, 18, 0.25 * a * lamp.s) }
+  for (const [, x] of MIRROR[zone] || []) { const a = bm ? 1 : Math.max(0, Math.min(1, (R - Math.abs(x - L.x)) / 14)); if (a) glow(x - cam, top + 14, 18, 0.25 * a * ls) }
 }
 
 // ---------- loop ----------
