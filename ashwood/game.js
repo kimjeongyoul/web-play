@@ -68,7 +68,7 @@ const OIL = 6, R_SMALL = 22, R_SHINE = 70
 const SCENE_H = 192
 let A = null, GY = 160 // art meta (img/art.json), ground top row
 const IMG = {}
-const loadImg = (n) => new Promise((res) => { const i = new Image(); i.onload = () => res(IMG[n] = i); i.onerror = () => res(null); i.src = `img/${n}.png?v=2` })
+const loadImg = (n) => new Promise((res) => { const i = new Image(); i.onload = () => res(IMG[n] = i); i.onerror = () => res(null); i.src = `img/${n}.png?v=3` })
 
 // ---------- view ----------
 let S = 3, VW = 384, VH = 216, OY = 0, DPR = 1
@@ -644,7 +644,7 @@ function tick(dt) {
 window.__playType = 'keys'
 window.__play = () => (state === 'play' && !paused && !box ? [Math.round(hero.x), Math.round(hero.y)] : null) // changes only by the player's hand
 
-fetch('img/art.json?v=1').then((r) => r.json()).then((j) => {
+fetch('img/art.json?v=2').then((r) => r.json()).then((j) => {
   A = j; GY = j.gy
   return Promise.all([...j.load.map(loadImg), document.fonts.load('16px G11')])
 }).then(() => { for (const n of CHARS) rim(n); makeTints(); PIP_ON = pip(1); drawIcon($('bShine').querySelector('canvas'), 'lantern'); layout(); toTitle(); requestAnimationFrame(loop) })
