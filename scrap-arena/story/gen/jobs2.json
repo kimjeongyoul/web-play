@@ -1,0 +1,20 @@
+[
+ {
+  "model_type": "flux2_klein_4b",
+  "prompt": "Pixel art character portrait for a retro video game dialogue box, one chest-up portrait of TWO identical twin girls standing side by side shoulder to shoulder, centered, front view. chunky large pixels, limited palette, thick dark outlines, flat shading, cute chibi style, big round heads, round soft faces, big expressive eyes, 16-bit SNES era. Both girls: pink pigtails, pink jumpsuits, heart-shaped visors on their heads, the same mischievous grin, one winking. Exactly two girls. Flat solid pure magenta #FF00FF background, no frames, no text, no logos.",
+  "resolution": "1024x1024",
+  "num_inference_steps": 4,
+  "embedded_guidance_scale": 1,
+  "seed": 5,
+  "batch_size": 1
+ },
+ {
+  "model_type": "flux2_klein_4b",
+  "prompt": "Pixel art character portrait for a retro video game dialogue box, one chest-up portrait of TWO identical twin girls standing side by side shoulder to shoulder, centered, front view. chunky large pixels, limited palette, thick dark outlines, flat shading, cute chibi style, big round heads, round soft faces, big expressive eyes, 16-bit SNES era. Both girls: pink pigtails, pink jumpsuits, heart-shaped visors on their heads, the same mischievous grin, one winking. Exactly two girls. Flat solid pure magenta #FF00FF background, no frames, no text, no logos.",
+  "resolution": "1024x1024",
+  "num_inference_steps": 4,
+  "embedded_guidance_scale": 1,
+  "seed": 17,
+  "batch_size": 1
+ }
+]

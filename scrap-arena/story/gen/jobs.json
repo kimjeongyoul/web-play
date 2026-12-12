@@ -1,0 +1,38 @@
+[
+ {
+  "model_type": "flux2_klein_4b",
+  "prompt": "Pixel art character portraits for a retro video game dialogue box, three separate chest-up portraits in one row, front view, evenly spaced with wide empty gaps, not touching. chunky large pixels, limited palette, thick dark outlines, flat shading, cute chibi style, big round heads, round soft faces, big expressive eyes, 16-bit SNES era. Flat solid pure magenta #FF00FF background, no frames, no text, no logos. The same little boy in all three: chubby round 8-year-old kid mechanic, messy orange hair, freckles, huge brass aviator goggles pushed up on his forehead, blue denim overalls with suspenders over a white t-shirt, oil smudges on cheeks. (1) calm determined small smile, (2) overjoyed laughing with eyes closed and arms raised, (3) worried nervous face with sweat drop and wobbly mouth.",
+  "resolution": "1280x720",
+  "num_inference_steps": 4,
+  "embedded_guidance_scale": 1,
+  "seed": 31,
+  "batch_size": 1
+ },
+ {
+  "model_type": "flux2_klein_4b",
+  "prompt": "Pixel art character portraits for a retro video game dialogue box, three separate chest-up portraits in one row, front view, evenly spaced with wide empty gaps, not touching. chunky large pixels, limited palette, thick dark outlines, flat shading, cute chibi style, big round heads, round soft faces, big expressive eyes, 16-bit SNES era. Flat solid pure magenta #FF00FF background, no frames, no text, no logos. (1) energetic teen girl racer, red crash helmet with a lightning stripe, red racing jacket, wide toothy grin, short black hair; (2) quiet shy boy sniper, round thick glasses, green knit beanie, green hoodie, tiny serious mouth; (3) plump cheerful middle-aged woman street food cook, orange bandana, orange apron, rosy cheeks, holding a sausage on a fork.",
+  "resolution": "1280x720",
+  "num_inference_steps": 4,
+  "embedded_guidance_scale": 1,
+  "seed": 31,
+  "batch_size": 1
+ },
+ {
+  "model_type": "flux2_klein_4b",
+  "prompt": "Pixel art character portraits for a retro video game dialogue box, three separate chest-up portraits in one row, front view, evenly spaced with wide empty gaps, not touching. chunky large pixels, limited palette, thick dark outlines, flat shading, cute chibi style, big round heads, round soft faces, big expressive eyes, 16-bit SNES era. Flat solid pure magenta #FF00FF background, no frames, no text, no logos. (1) tiny old grandpa with a long white mustache and bushy eyebrows, yellow hard hat, yellow work vest, squinting kind eyes; (2) two brothers in purple tracksuits: a huge burly gentle bald man holding a tiny little brother on his shoulder, the little brother has a purple cap and an angry face; (3) flashy smug man in a teal suit with dark sunglasses, slicked-back hair, gold chain, holding playing cards.",
+  "resolution": "1280x720",
+  "num_inference_steps": 4,
+  "embedded_guidance_scale": 1,
+  "seed": 31,
+  "batch_size": 1
+ },
+ {
+  "model_type": "flux2_klein_4b",
+  "prompt": "Pixel art character portraits for a retro video game dialogue box, three separate chest-up portraits in one row, front view, evenly spaced with wide empty gaps, not touching. chunky large pixels, limited palette, thick dark outlines, flat shading, cute chibi style, big round heads, round soft faces, big expressive eyes, 16-bit SNES era. Flat solid pure magenta #FF00FF background, no frames, no text, no logos. (1) two identical twin girls side by side, pink pigtails, pink jumpsuits, heart-shaped visors, same mischievous smile; (2) round-faced pompous rich businessman, grey suit and red tie, big curled black mustache, old brass goggles on his bald head, arrogant smirk; (3) the same pompous rich businessman, grey suit and red tie, big curled black mustache, old brass goggles on his bald head, now crying with tears, messy tie, defeated.",
+  "resolution": "1280x720",
+  "num_inference_steps": 4,
+  "embedded_guidance_scale": 1,
+  "seed": 31,
+  "batch_size": 1
+ }
+]
