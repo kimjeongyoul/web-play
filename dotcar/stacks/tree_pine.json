@@ -1,0 +1,13 @@
+{
+ "count": 16,
+ "w": 25,
+ "h": 25,
+ "spacing": 1.985,
+ "squash": 0.62,
+ "px_per_unit": 8.846,
+ "src": "tree_pine.glb",
+ "colours": 11,
+ "filled_px": 2046,
+ "shell_px": 1420,
+ "seconds": 0.4
+}

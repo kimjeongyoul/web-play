@@ -1,0 +1,9 @@
+{
+ "count": 12,
+ "w": 32,
+ "h": 16,
+ "spacing": 1,
+ "colours": 10,
+ "filled_px": 3438,
+ "src": "make_car_views.py #e0392b"
+}

@@ -1,0 +1,130 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>sprite stack racer</title>
+<style>html,body{margin:0;height:100%;background:#3f8f3a;overflow:hidden;touch-action:none}canvas{position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges}</style></head><body><canvas id="c"></canvas>
+<script>
+// Pixel-art sprite stacking racer. Every object is a strip of few thick slices (12-16), drawn bottom to top, turned by the
+// same angle, squashed for camera pitch and lifted; an ink silhouette goes behind each object. The ground is one pixel map
+// (grass tiles, road, kerbs) turned with the camera, which follows the car's heading so the whole world spins.
+// Up / W = gas, Left / Right (A / D) = steer, Down / S = brake. Touch: hold the left or right half = steer + gas.
+// ?auto=1 drives by itself, ?shot=1 freezes the loop for shots.mjs (window.__ss).
+const Q = new URLSearchParams(location.search), SHOT = Q.has('shot'), AUTO = Q.has('auto') || SHOT
+const cv = document.getElementById('c'), g = cv.getContext('2d')
+let W = 320, H = 180, SCALE = 4
+const SQ = 0.62                                    // vertical squash of the ground plane (camera pitch)
+const SUN = [0.7, 0.35]                            // world-space shadow push, px per lifted px
+const INK = '#16141f'
+const NAMES = ['car_blue', 'car_red', 'car_yellow', 'house', 'tree_round', 'tree_pine', 'rock'], ST = {}
+const RAD = { tree_round: 4, tree_pine: 4, house: 18, rock: 7 }
+const sh = document.createElement('canvas'), sg = sh.getContext('2d')     // one shadow layer for the whole scene
+const tc = document.createElement('canvas'), tg = tc.getContext('2d'), dc = document.createElement('canvas'), dg = dc.getContext('2d')   // one object + its ink copy
+tc.width = dc.width = 96; tc.height = dc.height = 112
+function fit() { const iw = innerWidth, ih = innerHeight; SCALE = Math.max(2, Math.floor(Math.max(iw, ih) / 320)); W = Math.ceil(iw / SCALE); H = Math.ceil(ih / SCALE)
+  cv.width = W; cv.height = H; cv.style.width = W * SCALE + 'px'; cv.style.height = H * SCALE + 'px'; sh.width = W; sh.height = H }
+async function load(n) { const m = await (await fetch('stacks/' + n + '.json')).json(), im = new Image(); im.src = 'stacks/' + n + '.png'; await im.decode()
+  if (im.width !== m.w * m.count) throw new Error('strip size ' + n)
+  const k = document.createElement('canvas'); k.width = im.width; k.height = im.height; const kg = k.getContext('2d')   // black silhouette strip for shadows
+  kg.drawImage(im, 0, 0); kg.globalCompositeOperation = 'source-in'; kg.fillStyle = '#000'; kg.fillRect(0, 0, k.width, k.height)
+  ST[n] = { ...m, im, dark: k } }
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
+
+// ---- track: a closed Catmull-Rom loop sampled about every px; map px know their distance to it and where along it they are
+const MAP = 1024, HALF = MAP / 2, ROAD = 21, KERB = 4
+const CTRL = [[-300, -150], [-170, -300], [40, -250], [150, -310], [310, -200], [290, 10], [150, 80], [210, 250], [40, 320], [-110, 210], [-290, 280], [-330, 60]]
+const PATH = []                                    // [x, y, tangent angle]
+{ const n = CTRL.length
+  for (let i = 0; i < n; i++) { const p0 = CTRL[(i + n - 1) % n], p1 = CTRL[i], p2 = CTRL[(i + 1) % n], p3 = CTRL[(i + 2) % n], steps = Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * 1.15)
+    for (let s = 0; s < steps; s++) { const t = s / steps, t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3)
+      PATH.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1]), 0]) } }
+  for (let i = 0; i < PATH.length; i++) { const a = PATH[i], b = PATH[(i + 3) % PATH.length]; a[2] = Math.atan2(b[1] - a[1], b[0] - a[0]) } }
+const DIST = new Float32Array(MAP * MAP).fill(99), ALONG = new Int32Array(MAP * MAP)
+const ground = document.createElement('canvas'); ground.width = ground.height = MAP
+function paint() {
+  const R = ROAD + KERB + 2
+  PATH.forEach((p, i) => { const x0 = Math.round(p[0] + HALF), y0 = Math.round(p[1] + HALF)
+    for (let y = y0 - R; y <= y0 + R; y++) for (let x = x0 - R; x <= x0 + R; x++) { const d = Math.hypot(x - HALF - p[0], y - HALF - p[1]), k = y * MAP + x; if (d < DIST[k]) { DIST[k] = d; ALONG[k] = i } } })
+  const gg = ground.getContext('2d'), id = gg.createImageData(MAP, MAP), px = new Uint32Array(id.data.buffer), rgb = (h) => 0xff000000 | ((h & 255) << 16) | (h & 0xff00) | (h >> 16)
+  const G1 = rgb(0x5fae45), G2 = rgb(0x52a03e), G3 = rgb(0x3f8a36), G4 = rgb(0x86c85a), A1 = rgb(0x5a5d6e), A2 = rgb(0x4e5162), A3 = rgb(0x6a6e80), LINE = rgb(0xe8e6d8), RED = rgb(0xd83a34), WHT = rgb(0xf0eee4), EDGE = rgb(0x2f6b2e)
+  for (let y = 0; y < MAP; y++) for (let x = 0; x < MAP; x++) { const k = y * MAP + x, d = DIST[k], s = ALONG[k], h = hash(x, y); let c
+    if (d < ROAD) { c = h < 0.05 ? A2 : (h > 0.96 ? A3 : A1); if (d < 1.2 && (s >> 3) % 3 === 0) c = LINE }
+    else if (d < ROAD + KERB) c = Math.floor(s / 7) % 2 ? RED : WHT
+    else if (d < ROAD + KERB + 1.2) c = EDGE
+    else { c = ((x >> 4) + (y >> 4)) & 1 ? G1 : G2                           // 16 px checker lawn + little tufts and flowers per tile
+      const tx = x & 15, ty = y & 15, th = hash(x >> 4, (y >> 4) + 99)
+      if (th < 0.45) { const ox = 3 + Math.floor(th * 20) % 9, oy = 4 + Math.floor(th * 170) % 8; if ((tx === ox && (ty === oy || ty === oy - 1)) || (tx === ox + 2 && ty === oy) || (tx === ox - 2 && ty === oy)) c = G3 }
+      else if (th > 0.82) { const ox = 4 + Math.floor(th * 90) % 8, oy = 4 + Math.floor(th * 700) % 8; if (tx === ox && ty === oy) c = th > 0.92 ? WHT : G4; else if (Math.abs(tx - ox) + Math.abs(ty - oy) === 1) c = G4 } }
+    px[k] = c }
+  gg.putImageData(id, 0, 0)
+}
+const distAt = (x, y) => { const X = Math.round(x + HALF), Y = Math.round(y + HALF); return X < 0 || Y < 0 || X >= MAP || Y >= MAP ? 99 : DIST[Y * MAP + X] }
+const objs = []
+function build() {
+  const clear = ROAD + KERB
+  const put = (n, i, off, rot) => { const p = PATH[i % PATH.length], x = p[0] - Math.sin(p[2]) * off, y = p[1] + Math.cos(p[2]) * off
+    if (distAt(x, y) < clear + RAD[n] + 5 || Math.abs(x) > 470 || Math.abs(y) > 470 || objs.some((o) => Math.hypot(o.x - x, o.y - y) < RAD[o.n] + RAD[n] + 12)) return
+    objs.push({ n, x, y, rot: rot === undefined ? rnd() * 6.283 : p[2] + rot }) }
+  for (let i = 60; i < PATH.length; i += 330) put('house', i, (rnd() < 0.5 ? -1 : 1) * (clear + 24), Math.PI / 2)
+  for (let i = 0; i < PATH.length; i += 34) { const side = rnd() < 0.5 ? -1 : 1, n = ['tree_round', 'tree_pine', 'tree_round', 'rock', 'tree_pine'][Math.floor(rnd() * 5)]
+    put(n, i + Math.floor(rnd() * 20), side * (clear + 10 + rnd() * 46)) }
+}
+// ---- cars: the player drives, two others follow the path
+const P = { x: PATH[0][0], y: PATH[0][1], h: PATH[0][2], v: 0, n: 'car_blue' }, cam = { a: -Math.PI / 2 - PATH[0][2], x: P.x, y: P.y }
+const RIV = [{ n: 'car_red', s: 120, off: -9, v: 78, x: 1e4, y: 1e4 }, { n: 'car_yellow', s: 900, off: 9, v: 66, x: 1e4, y: 1e4 }]
+const keys = {}, touch = new Map()
+addEventListener('keydown', (e) => { keys[e.code] = 1; if (e.code.startsWith('Arrow')) e.preventDefault() }); addEventListener('keyup', (e) => { keys[e.code] = 0 }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; touch.clear() })
+cv.addEventListener('pointerdown', (e) => { touch.set(e.pointerId, e.clientX) }); addEventListener('pointermove', (e) => { if (touch.has(e.pointerId)) touch.set(e.pointerId, e.clientX) })
+const up = (e) => touch.delete(e.pointerId); addEventListener('pointerup', up); addEventListener('pointercancel', up)
+addEventListener('resize', fit)
+let near = 0                                        // path index nearest to the player (auto driver)
+function step(dt) {
+  let gas = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0), tr = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0)
+  if (touch.size) { gas = 1; let l = 0, r = 0; for (const x of touch.values()) x < innerWidth / 2 ? l++ : r++; tr = (r ? 1 : 0) - (l ? 1 : 0) }
+  if (AUTO) { let best = 1e9; for (let k = -20; k < 60; k++) { const i = (near + k + PATH.length) % PATH.length, d = Math.hypot(PATH[i][0] - P.x, PATH[i][1] - P.y); if (d < best) { best = d; near = i } }
+    const t = PATH[(near + 34) % PATH.length]; let lane = 0; for (const c of RIV) if (Math.hypot(c.x - P.x, c.y - P.y) < 80) lane = -c.off * 1.4   // pass a rival on the free side
+    let d = Math.atan2(t[1] + Math.cos(t[2]) * lane - P.y, t[0] - Math.sin(t[2]) * lane - P.x) - P.h; d = Math.atan2(Math.sin(d), Math.cos(d)); tr = Math.max(-1, Math.min(1, d * 4)); gas = 1 }
+  const onRoad = distAt(P.x, P.y) < ROAD + KERB, top = onRoad ? 96 : 44
+  P.v += gas * (gas > 0 ? 90 : 160) * dt; P.v -= P.v * (onRoad ? 0.6 : 1.6) * dt; P.v = Math.max(-30, Math.min(top + (P.v > top ? (P.v - top) * 0.9 : 0), P.v)); if (!gas && Math.abs(P.v) < 2) P.v = 0
+  P.h += tr * 2.4 * dt * Math.max(-1, Math.min(1, P.v / 40))
+  let nx = P.x + Math.cos(P.h) * P.v * dt, ny = P.y + Math.sin(P.h) * P.v * dt
+  for (const o of objs) { const r = RAD[o.n] + 7, d = Math.hypot(nx - o.x, ny - o.y); if (d < r && d > 0.01) { nx = o.x + (nx - o.x) / d * r; ny = o.y + (ny - o.y) / d * r; P.v *= 0.9 } }
+  for (const c of RIV) { const d = Math.hypot(nx - c.x, ny - c.y); if (d < 20 && d > 0.01) { nx = c.x + (nx - c.x) / d * 20; ny = c.y + (ny - c.y) / d * 20; P.v *= 0.97 } }   // cars do not drive through each other
+  P.x = Math.max(-490, Math.min(490, nx)); P.y = Math.max(-490, Math.min(490, ny))
+  for (const c of RIV) { c.s = (c.s + c.v * dt) % PATH.length; const p = PATH[Math.floor(c.s)]; c.x = p[0] - Math.sin(p[2]) * c.off; c.y = p[1] + Math.cos(p[2]) * c.off; c.h = p[2] }
+  // the camera looks a little ahead of the car and turns after its heading slowly, so corners swing the whole world round
+  const ax = P.x + Math.cos(P.h) * 26, ay = P.y + Math.sin(P.h) * 26; cam.x += (ax - cam.x) * Math.min(1, dt * 5); cam.y += (ay - cam.y) * Math.min(1, dt * 5)
+  let da = -Math.PI / 2 - P.h - cam.a; da = Math.atan2(Math.sin(da), Math.cos(da)); cam.a += da * Math.min(1, dt * 1.2)
+}
+let CA = 1, SA = 0
+const sx = (x, y) => W / 2 + (x - cam.x) * CA - (y - cam.y) * SA, sy = (x, y) => H * 0.56 + ((x - cam.x) * SA + (y - cam.y) * CA) * SQ
+// one stack: ctx, strip, meta, screen ground point, total angle, per-lifted-px shear (shadow) and lift
+function stack(c, im, m, X, Y, ang, shx, shy, lift) {
+  const co = Math.cos(ang), si = Math.sin(ang), n = Math.round(m.count * m.spacing)   // a thick slice is repeated for every px it is lifted: no gaps, and the layer steps stay visible
+  for (let zz = 0; zz < n; zz++) { const z = Math.min(m.count - 1, Math.floor(zz / m.spacing))
+    c.setTransform(co, si * SQ, -si, co * SQ, X + Math.round(shx * zz), Y + Math.round(shy * zz) - lift * zz)
+    c.drawImage(im, z * m.w, 0, m.w, m.h, -m.w / 2, -m.h / 2, m.w, m.h) }
+  c.setTransform(1, 0, 0, 1, 0, 0)
+}
+function draw() {
+  CA = Math.cos(cam.a); SA = Math.sin(cam.a); g.imageSmoothingEnabled = sg.imageSmoothingEnabled = tg.imageSmoothingEnabled = dg.imageSmoothingEnabled = false
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#52a03e'; g.fillRect(0, 0, W, H)
+  g.setTransform(CA, SA * SQ, -SA, CA * SQ, Math.round(sx(0, 0)), Math.round(sy(0, 0))); g.drawImage(ground, -HALF, -HALF); g.setTransform(1, 0, 0, 1, 0, 0)
+  const list = []
+  for (const o of objs) { const X = sx(o.x, o.y), Y = sy(o.x, o.y); if (X < -40 || X > W + 40 || Y < -20 || Y > H + 50) continue; list.push({ m: ST[o.n], X: Math.round(X), Y: Math.round(Y), ang: o.rot + cam.a }) }
+  for (const c of [...RIV, P]) list.push({ m: ST[c.n], X: Math.round(sx(c.x, c.y)), Y: Math.round(sy(c.x, c.y)), ang: c.h + cam.a })
+  sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, W, H)
+  const ux = SUN[0] * CA - SUN[1] * SA, uy = (SUN[0] * SA + SUN[1] * CA) * SQ
+  for (const o of list) stack(sg, o.m.dark, o.m, o.X, o.Y, o.ang, ux, uy, 0)
+  g.globalAlpha = 0.3; g.drawImage(sh, 0, 0); g.globalAlpha = 1
+  list.sort((a, b) => a.Y - b.Y)                    // whole stacks by ground point: lower on screen = drawn later
+  for (const o of list) {                           // stack into a small canvas, ink copy pasted 1 px to each side, then the stack itself
+    tg.clearRect(0, 0, 96, 112); stack(tg, o.m.im, o.m, 48, 84, o.ang, 0, 0, 1)
+    dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, 96, 112); dg.drawImage(tc, 0, 0); dg.globalCompositeOperation = 'source-in'; dg.fillStyle = INK; dg.fillRect(0, 0, 96, 112)
+    const x = o.X - 48, y = o.Y - 84; g.drawImage(dc, x - 1, y); g.drawImage(dc, x + 1, y); g.drawImage(dc, x, y - 1); g.drawImage(dc, x, y + 1); g.drawImage(tc, x, y) }
+}
+window.__playType = 'move'
+window.__play = () => [Math.round(P.x), Math.round(P.y)]
+window.__ss = { ready: () => NAMES.every((n) => ST[n]), run: (sec) => { for (let i = 0; i < sec * 60; i++) step(1 / 60); draw(); return Math.round(cam.a * 57.3) % 360 } }
+let last = 0
+function frame(t) { const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; step(dt); draw(); requestAnimationFrame(frame) }
+fit(); paint(); build(); Promise.all(NAMES.map(load)).then(() => { step(0); draw(); if (!SHOT) requestAnimationFrame(frame) })
+</script></body></html>

@@ -1,0 +1,13 @@
+{
+ "count": 18,
+ "w": 41,
+ "h": 41,
+ "spacing": 2.162,
+ "squash": 0.62,
+ "px_per_unit": 10.028,
+ "src": "house.glb",
+ "colours": 13,
+ "filled_px": 17693,
+ "shell_px": 7517,
+ "seconds": 0.5
+}
