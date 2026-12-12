@@ -57,7 +57,7 @@ document.getElementById('btn').onclick = () => { ex = !ex; world.classList.toggl
 const FEET = 0.705 // grass top in the ground picture, fraction of its height
 const HERO = { w: 31, h: 52, n: 4 } // layers/hero.json, grid px (scene is 384 grid px wide)
 const ground = els.find((e) => e[3] === 'l5_ground')[0], heroEl = document.createElement('div')
-heroEl.style.cssText = 'position:absolute;background:url(layers/hero.png?v=1) 0 0 no-repeat;image-rendering:pixelated'
+heroEl.style.cssText = 'position:absolute;background:url(layers/hero.png?v=2) 0 0 no-repeat;image-rendering:pixelated'
 ground.appendChild(heroEl)
 const hero = { x: -0.25, y: 0, vy: 0, face: 1, walk: 0 } // x: -0.45..0.45 of the scene width
 function placeHero() {

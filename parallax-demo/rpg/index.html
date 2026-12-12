@@ -31,7 +31,7 @@ const BLOCK = [{ x: 96, y: 100, r: 30 }, { x: 224, y: 100, r: 30 }, { x: 42, y: 
 const SPOTS = [{ id: 'shelf', x: 222, y: 68 }, { id: 'barrel', x: 46, y: 76 }]
 const keeper = { x: 160, y: 70 } // in front of the back door
 const img = {}, meta = {}
-const load = (n) => new Promise((r) => { const i = new Image(); i.onload = () => r(img[n] = i); i.src = `img/${n}.png?v=1` })
+const load = (n) => new Promise((r) => { const i = new Image(); i.onload = () => r(img[n] = i); i.src = `img/${n}.png?v=2` })
 const cv = document.getElementById('c'), cx = cv.getContext('2d'), btn = document.getElementById('talk')
 let S = 2, OX = 0, OY = 0, VW = RW, CAM = 0
 function fit() {
@@ -91,11 +91,10 @@ function draw() {
   cx.fillStyle = '#000'; cx.fillRect(0, 0, VW, RH + 70)
   CAM = Math.max(0, Math.min(RW - VW, me.x - VW / 2)); cx.save(); cx.translate(-Math.round(CAM), 0)
   cx.drawImage(img.room, 0, 0)
-  const order = { down: 0, right1: 1, right2: 2, up: 3 }, stepF = Math.floor(me.walk * 8) % 2
+  const base = { down: 0, right: 4, left: 4, up: 8 }, stepF = me.walk ? Math.floor(me.walk * 8) % 4 : 0 // 4 step frames per direction (img/girl.json)
   const people = [{ y: keeper.y, f: () => sprite('npc', 0, keeper.x, keeper.y, false, Math.sin(performance.now() / 400) > 0.6 ? 1 : 0) },
     { y: me.y, f: () => {
-      const side = me.dir === 'left' || me.dir === 'right'
-      sprite('girl', side ? order['right' + (stepF + 1)] : order[me.dir], me.x, me.y, me.dir === 'left', !side && me.walk && stepF ? 1 : 0)
+      sprite('girl', base[me.dir] + stepF, me.x, me.y, me.dir === 'left', 0)
     } }]
   for (const p of people.sort((a, b) => a.y - b.y)) p.f()
   const n = !talk && near(); btn.style.display = n ? 'grid' : 'none'
@@ -114,7 +113,7 @@ let t0 = performance.now()
 function loop(t) { const dt = Math.min(0.05, (t - t0) / 1000); t0 = t; step(dt); draw(); requestAnimationFrame(loop) }
 window.__playType = 'move'
 window.__play = () => talk ? null : [Math.round(me.x), Math.round(me.y)] // changes only by the player's hand
-Promise.all([load('room'), load('girl'), load('npc'), fetch('img/girl.json?v=1').then((r) => r.json()).then((j) => { meta.girl = j }), document.fonts.load('11px G11')])
+Promise.all([load('room'), load('girl'), load('npc'), fetch('img/girl.json?v=2').then((r) => r.json()).then((j) => { meta.girl = j }), document.fonts.load('11px G11')])
   .then(() => { fit(); requestAnimationFrame(loop) })
 </script>
 </body>
