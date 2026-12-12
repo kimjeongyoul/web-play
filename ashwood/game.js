@@ -731,6 +731,7 @@ function draw() {
     const t = Math.min(1, Math.max(0, (ending.t - 2) / 3)), x = Z.armor - cam - 12 * CK
     if (ending.t > 2) { sprite('lantern_on', 0, x, ly, 0, 0.5); glow(x, ly - A.sprites.lantern_on.oh * CK * 0.5 * A.lanternFlame, 30 * t + 4, 0.8 * t) }
   }
+  if (state !== 'title') drawMirror(Z)
   // ash
   cx.fillStyle = 'rgba(210,210,210,0.55)'
   for (const a of ash) { const x = ((a.x * VW - tNow * 6 * a.s - cam * 0.6 * a.s) % VW + VW) % VW, y = ((a.y * VH + tNow * 9 * a.s) % VH); cx.fillRect(Math.round(x + Math.sin(tNow + a.p) * 3), Math.round(y), 1, 1) }
@@ -742,6 +743,41 @@ function draw() {
     cx.fillStyle = '#ffd7a8'; cx.font = '8px G11'; cx.textAlign = 'center'; cx.fillText(PHONE ? '!' : 'E', bx, by - 1)
   }
   cx.restore()
+}
+
+// ---------- the ash pool: the forest mirrored under the path (12-12 user "추천1") ----------
+// Phone portrait: the empty lower half is the pool. Wide screens: a thin pool in the dark earth under the path.
+// The mirror is the other side of the story: under the shine it shows what really stood there (no text, the pieces explain it).
+// MIRROR[zone] = [[sprite, x (world px), scale, flipX], ...] drawn upside down in the pool, only where the light reaches.
+const MIRROR = [
+  [['moru_sit', 1500, 0.5, 0], ['moru_sit', 1530, 0.45, 0], ['moru_sit', 1560, 0.5, 0], ['armor', 1610, 0.55, 1]], // the bridge: children crossing, a man behind them
+  [['lantern_on', 820, 0.35, 0], ['lantern_on', 900, 0.35, 0], ['lantern_on', 980, 0.35, 0], ['lantern_on', 1060, 0.35, 0]], // the feast: every lantern lit
+  [['armor', 1290, 0.55, 0]], // the arch: a man in armour, sword not drawn
+  [['armor', 1420, 0.5, 0], ['armor', 1450, 0.5, 0], ['armor', 1480, 0.5, 0]], // the flag: human soldiers under it
+  [['wolf', 1400, 0.42, 0], ['lantern_on', 1440, 0.35, 0]], // the house: whole, someone at home
+  [['armor', 120, 0.55, 0], ['moru_sit', 160, 0.5, 1], ['moru_sit', 190, 0.45, 1]], // the far side: handing the children over
+  [['armor', 2250, 0.6, 0], ['moru_sit', 2210, 0.5, 0]], // the silent armour: the man who handed a child over
+]
+function drawMirror(Z) {
+  const deep = VH - (OY + SCENE_H - 2) >= 40
+  const top = deep ? OY + SCENE_H + 4 : OY + GY + 26, H2 = (deep ? VH : OY + SCENE_H - 2) - top
+  if (H2 < 12) return
+  const d = S * DPR, sBot = Math.round((OY + GY + 4) * d), dTop = Math.round(top * d), n = Math.min(sBot - Math.round((OY + 20) * d), Math.round(H2 * d))
+  cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = deep ? 0.55 : 0.32
+  for (let r = 0; r < n; r += 2) { const wob = Math.round(Math.sin(tNow * 2 + r * 0.05) * 1.5 * DPR); cx.drawImage(cv, 0, sBot - r - 2, cv.width, 2, wob, dTop + r, cv.width, 2) }
+  cx.restore()
+  cx.fillStyle = 'rgba(12,12,18,0.42)'; cx.fillRect(0, top, VW + 1, H2)
+  cx.fillStyle = 'rgba(200,200,210,0.22)'; for (let i = 0; i < 6; i++) cx.fillRect(Math.round((i * 37 + tNow * 4) % (VW + 20) - 10), Math.round(top + (i * 13) % Math.max(6, H2 - 4)), 10, 1)
+  if (!lamp.on) return
+  const L = lampAt(), R = R_SMALL + (R_SHINE - R_SMALL) * lamp.s
+  cx.save(); cx.beginPath(); cx.rect(0, top, VW + 1, H2); cx.clip()
+  cx.translate(0, 2 * top); cx.scale(1, -1)
+  for (const [n, x, k, f] of MIRROR[zone] || []) {
+    const a = Math.max(0, Math.min(1, (R - Math.abs(x - L.x)) / 14)); if (!a) continue
+    cx.globalAlpha = 0.85 * a * lamp.s; sprite(n, 0, x - cam, top, f, k * Math.min(1, H2 / 60))
+  }
+  cx.restore(); cx.globalAlpha = 1
+  for (const [, x] of MIRROR[zone] || []) { const a = Math.max(0, Math.min(1, (R - Math.abs(x - L.x)) / 14)); if (a) glow(x - cam, top + 14, 18, 0.25 * a * lamp.s) }
 }
 
 // ---------- loop ----------
