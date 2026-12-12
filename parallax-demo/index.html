@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pixel Depth Layers</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#3a2f28;touch-action:none;user-select:none}
+#view{position:fixed;inset:0;perspective:800px;perspective-origin:50% 50%;overflow:hidden}
+#world{position:absolute;inset:0;transform-style:preserve-3d;transition:transform 1.4s cubic-bezier(.6,0,.3,1)}
+.ly{position:absolute;left:50%;top:50%;background-size:100% 100%;image-rendering:pixelated;outline:0 solid rgba(255,190,255,0);transition:outline-color 1s}
+.ex .ly{outline:3px solid rgba(255,190,255,.85)}
+#floor{position:fixed;inset:0;opacity:0;transition:opacity 1s;pointer-events:none;
+ background:repeating-linear-gradient(0deg,#0000 0 39px,#fff2 39px 40px),repeating-linear-gradient(90deg,#0000 0 39px,#fff2 39px 40px)}
+.ex ~ #floor{opacity:1}
+#btn{position:fixed;right:16px;bottom:16px;width:64px;height:64px;border-radius:16px;border:0;background:#000a;cursor:pointer;display:grid;place-items:center}
+#btn svg{width:38px;height:38px}
+</style>
+</head>
+<body>
+<div id="view"><div id="world"></div></div>
+<button id="btn" aria-label="3D"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg></button>
+<script>
+// depth layers: z in px (negative = far). Far layers are scaled up so the front view looks like one flat picture.
+// third value: shift up (fraction of height) so far layers peek out above the near ones
+const L = [['l0_sky', -1400, 0], ['l1_mountains', -1000, 0.12], ['l2_clouds', -760, 0.32], ['l3_hills', -560, 0.03],
+  ['l4_treeline', -360, -0.09], ['l5_ground', -150, 0], ['l6_bushes', -40, -0.4], ['l7_trunks', 60, 0], ['l8_vines', 130, 0.14]]
+const P = 800, world = document.getElementById('world'), els = []
+for (const [n, z, up] of L) {
+  const d = document.createElement('div'); d.className = 'ly'
+  d.style.backgroundImage = `url(layers/${n}.png?v=1)`; world.appendChild(d); els.push([d, z, up])
+}
+let W, H
+function fit() {
+  const vw = innerWidth, vh = innerHeight
+  H = Math.max(vh, vw / 2) * 1.18; W = H * 2 // cover the screen with room to pan
+  for (const [d, z, up] of els) {
+    const s = (P - z) / P
+    d.style.width = W + 'px'; d.style.height = H + 'px'
+    d.style.transform = `translate(-50%,-50%) translateZ(${z}px) scale(${s}) translateY(${-up * H}px)`
+  }
+}
+addEventListener('resize', fit); fit()
+if (/ex/.test(location.search)) world.classList.add('ex')
+let ex = /ex/.test(location.search), tx = 0, ty = 0, cx = 0, cy = 0, idle = 0
+document.getElementById('btn').onclick = () => { ex = !ex; world.classList.toggle('ex', ex) }
+addEventListener('keydown', (e) => { if (e.code === 'Space') document.getElementById('btn').click() })
+let drags = 0
+addEventListener('pointerdown', (e) => { drags++; tx = e.clientX / innerWidth * 2 - 1; ty = e.clientY / innerHeight * 2 - 1; idle = 0 })
+window.__playType = 'drag'; window.__play = () => drags // play_check: changes only by the player's hand
+addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth * 2 - 1; ty = e.clientY / innerHeight * 2 - 1; idle = 0 })
+addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault() }, { passive: false })
+addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; tx = Math.max(-1, Math.min(1, e.gamma / 25)); ty = Math.max(-1, Math.min(1, (e.beta - 45) / 25)); idle = 0 })
+let t0 = performance.now()
+function loop(t) {
+  const dt = Math.min(0.05, (t - t0) / 1000); t0 = t; idle += dt
+  if (idle > 2.5) { tx = Math.sin(t / 2600) * 0.9; ty = Math.sin(t / 3700) * 0.3 } // drifts by itself when nobody touches
+  cx += (tx - cx) * Math.min(1, dt * 3); cy += (ty - cy) * Math.min(1, dt * 3)
+  const mx = -cx * innerWidth * 0.07, my = -cy * innerHeight * 0.05
+  world.style.transform = ex
+    ? `translateZ(-3400px) rotateX(${8 + cy * 4}deg) rotateY(${-34 + cx * 14}deg) translateZ(650px)`
+    : `translate3d(${mx}px,${my}px,0)`
+  if (ex !== loop.ex) { loop.ex = ex; loop.sw = t }
+  world.style.transition = t - (loop.sw || -1e9) < 1400 ? '' : 'none' // smooth only while switching views
+  requestAnimationFrame(loop)
+}
+requestAnimationFrame(loop)
+</script>
+</body>
+</html>
