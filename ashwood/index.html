@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ashwood Lantern</title>
+<style>
+@font-face{font-family:G11;src:url(fonts/Galmuri11.woff2) format('woff2')}
+html,body{margin:0;height:100%;overflow:hidden;background:#141414;touch-action:none;user-select:none;-webkit-user-select:none;font-family:G11,monospace;color:#e6e6e6}
+#c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+button{font-family:G11,monospace;cursor:pointer}
+.hide{display:none!important}
+#hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 12px 0;pointer-events:none}
+#pips{display:flex;gap:3px;background:#0009;border-radius:8px;padding:5px 8px}
+#pips canvas{width:14px;height:20px;image-rendering:pixelated}
+#count{background:#0009;border-radius:8px;padding:6px 10px;font-size:14px;white-space:nowrap}
+#hud .sp{flex:1}
+.ib{pointer-events:auto;width:44px;height:44px;border-radius:10px;border:2px solid #777;background:#000b;display:grid;place-items:center;padding:0}
+.ib svg{width:24px;height:24px}
+#banner{position:fixed;left:0;right:0;text-align:center;font-size:22px;letter-spacing:2px;color:#f0f0f0;text-shadow:0 2px 0 #000,0 0 8px #000;opacity:0;transition:opacity .8s;pointer-events:none}
+#banner small{display:block;font-size:13px;color:#aaa;margin-bottom:4px}
+#hint{position:fixed;left:50%;transform:translateX(-50%);font-size:13px;color:#ccc;background:#000a;border-radius:8px;padding:6px 12px;white-space:nowrap;pointer-events:none}
+#box{position:fixed;left:50%;transform:translateX(-50%);width:min(92vw,720px);box-sizing:border-box;background:#0c0c0ce8;border:3px solid #d8d8d8;border-radius:6px;padding:12px 16px 14px;display:flex;gap:14px;align-items:flex-start}
+#box canvas{flex:none;width:64px;height:64px;image-rendering:pixelated;background:#1d1d1d;border-radius:4px}
+#box .who{font-size:13px;color:#ffae5c;margin-bottom:6px}
+#box .tx{font-size:17px;line-height:1.55;min-height:3.1em;word-break:keep-all;overflow-wrap:anywhere}
+#box .more{position:absolute;right:12px;bottom:6px;font-size:12px;color:#aaa}
+.panel{position:fixed;inset:0;background:#000c;display:grid;place-items:center;z-index:5}
+.card{background:#151515;border:3px solid #cfcfcf;border-radius:8px;padding:18px;box-sizing:border-box;width:min(94vw,560px);max-height:92vh;overflow:auto}
+.card h2{margin:0 0 12px;font-size:20px;font-weight:normal;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #333;font-size:16px;gap:10px}
+.tg{min-width:96px;padding:8px 12px;border-radius:8px;border:2px solid #888;background:#222;color:#eee;font-size:15px}
+.tg.on{border-color:#ffae5c;color:#ffcf99}
+.big{display:block;width:100%;margin-top:14px;padding:12px;border-radius:10px;border:2px solid #ffae5c;background:#2a1b0e;color:#ffd7a8;font-size:18px}
+.ev{margin:10px 0 4px;font-size:15px;color:#ffae5c}
+.ev.q{color:#777}
+.frs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.fr{background:#202020;border-radius:6px;padding:6px;font-size:12px;line-height:1.45;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.fr canvas{width:32px;height:32px;image-rendering:pixelated}
+.fr.q{color:#666}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:4;background:linear-gradient(#0008,#0003 40%,#0008)}
+#title h1{margin:0;font-size:clamp(30px,7vw,54px);font-weight:normal;letter-spacing:3px;text-shadow:0 3px 0 #000;text-align:center}
+#title .sub{font-size:16px;color:#e8e8e8;margin-bottom:10px;background:#000b;padding:3px 12px;border-radius:6px}
+#title .btns{display:flex;flex-direction:column;gap:10px;width:min(72vw,280px)}
+#title .btns button{padding:12px;border-radius:10px;border:2px solid #bbb;background:#000a;color:#eee;font-size:19px}
+#title .btns button.main{border-color:#ffae5c;color:#ffd7a8;background:#2a1b0ecc}
+#zl{display:flex;gap:6px;margin-top:6px}
+#zl button{width:36px;height:46px;border-radius:8px;border:2px solid #555;background:#000a;padding:2px}
+#zl button.lit{border-color:#ffae5c}
+#zl canvas{width:14px;height:20px;image-rendering:pixelated}
+#end{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:12vh;gap:12px;z-index:4;pointer-events:none}
+#end h1{margin:0;font-size:clamp(26px,6vw,44px);font-weight:normal;text-shadow:0 3px 0 #000}
+#end div{font-size:16px;color:#ddd;text-shadow:0 2px 0 #000}
+#end button{pointer-events:auto;margin-top:8px;padding:10px 28px;border-radius:10px;border:2px solid #ffae5c;background:#2a1b0ecc;color:#ffd7a8;font-size:18px}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .9s;z-index:6}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hide"><div id="pips"></div><div id="count"></div><div class="sp"></div>
+ <button class="ib" id="bCodex" aria-label="codex"><svg viewBox="0 0 24 24" fill="none" stroke="#eee" stroke-width="2"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z"/></svg></button>
+ <button class="ib" id="bSet" aria-label="settings"><svg viewBox="0 0 24 24" fill="none" stroke="#eee" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+</div>
+<div id="banner"></div>
+<div id="hint" class="hide"></div>
+<div id="box" class="hide"><canvas width="16" height="16"></canvas><div style="flex:1;min-width:0"><div class="who"></div><div class="tx"></div></div><div class="more">▼</div></div>
+<div id="title" class="hide"><h1 id="tName"></h1><div class="sub" id="tSub"></div><div class="btns" id="tBtns"></div><div id="zl"></div></div>
+<div id="end" class="hide"></div>
+<div id="codex" class="panel hide"><div class="card"><h2><span id="cTitle"></span><span id="cCount" style="font-size:15px;color:#ffae5c"></span></h2><div id="cBody"></div><button class="big" id="cClose"></button></div></div>
+<div id="settings" class="panel hide"><div class="card"><h2 id="sTitle"></h2><div id="sBody"></div><button class="big" id="sClose"></button></div></div>
+<div id="fade"></div>
+<script src="text.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+{
+ "sprites": {
+  "lm_bridge": {
+   "w": 384,
+   "h": 111
+  },
+  "lm_feast": {
+   "w": 305,
+   "h": 134
+  },
+  "lm_arch": {
+   "w": 384,
+   "h": 174
+  },
+  "lm_flag": {
+   "w": 384,
+   "h": 176
+  },
+  "lm_house": {
+   "w": 384,
+   "h": 138
+  },
+  "lm_throne": {
+   "w": 281,
+   "h": 158
+  },
+  "lantern_on": {
+   "w": 26,
+   "h": 44
+  },
+  "lantern_off": {
+   "w": 26,
+   "h": 44
+  },
+  "moru": {
+   "w": 20,
+   "h": 30,
+   "n": 5
+  },
+  "moru_sit": {
+   "w": 14,
+   "h": 20,
+   "n": 1
+  },
+  "wolf": {
+   "w": 25,
+   "h": 38,
+   "n": 1
+  },
+  "bat": {
+   "w": 26,
+   "h": 36,
+   "n": 1
+  },
+  "deer": {
+   "w": 26,
+   "h": 40,
+   "n": 1
+  },
+  "armor": {
+   "w": 47,
+   "h": 40,
+   "n": 1
+  }
+ },
+ "icons": [
+  "ic_letter",
+  "ic_flag",
+  "ic_card",
+  "ic_scroll",
+  "ic_toy",
+  "ic_sword",
+  "ic_shoe",
+  "ic_feather",
+  "ic_note",
+  "ic_crown",
+  "ic_cup"
+ ],
+ "iconSize": 16,
+ "skyTop": "#6c6c6c",
+ "gy": 127,
+ "dirt": "#121212",
+ "lanternFlame": 0.448,
+ "load": [
+  "sky",
+  "far",
+  "mid",
+  "ground",
+  "front",
+  "icons",
+  "lantern_on",
+  "lantern_off",
+  "moru",
+  "moru_sit",
+  "wolf",
+  "bat",
+  "deer",
+  "armor",
+  "lm_bridge",
+  "lm_feast",
+  "lm_arch",
+  "lm_flag",
+  "lm_house",
+  "lm_throne"
+ ]
+}
