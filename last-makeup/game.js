@@ -40,7 +40,7 @@ function reset() {
   Object.assign(st, { phase: 'text', mode: 'scene', bg: null, min: START_MIN, tool: 'cloth', rubbed: 0, opened: new Set(),
     covered: new Set(), skip: false, spread: false, eyes: false, locked: false, tutorial: false, scared: false, line: null, typing: false, onOpen: null,
     onEncoffin: null, busy: false, ending: null, run: (st.run || 0) + 1 });
-  Z.forEach(clearZone);
+  Z.forEach(z => clearZone(z, 'clear'));
   body.classList.remove('clock', 'tools');
   setTag(null); showPaper(null); hideFinger();
 }
@@ -57,11 +57,18 @@ const Z = ZONES.map(z => {
   const g = fc.createRadialGradient(0, 0, 0, 0, 0, 1);
   g.addColorStop(0, '#000'); g.addColorStop(0.7, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
   fc.fillStyle = g; fc.beginPath(); fc.arc(0, 0, 1, 0, Math.PI * 2); fc.fill(); fc.restore();
-  return Object.assign({}, z, { brush: Math.pow(z.rx * z.ry / (64 * 104), 0.25), raw, rctx: raw.getContext('2d'), eff, ectx: eff.getContext('2d'), fea, sum: alphaSum(fea), cov: 0 });
+  const powder = canvas(MS);
+  return Object.assign({}, z, { powder, pctx: powder.getContext('2d'), peff: canvas(MS), brush: Math.pow(z.rx * z.ry / (64 * 104), 0.25), raw, rctx: raw.getContext('2d'), eff, ectx: eff.getContext('2d'), fea, sum: alphaSum(fea), cov: 0 });
 });
 const zone = id => Z.find(z => z.id === id);
 const mask = canvas(MS), mctx = mask.getContext('2d');
 const layer = canvas(1024), lctx = layer.getContext('2d');
+// fresh powder: the puff paints this pale matte layer, so a covered place reads as covered
+const pmask = canvas(MS), pmctx = pmask.getContext('2d');
+const powderTex = canvas(1024), ptx = powderTex.getContext('2d');
+ptx.fillStyle = 'rgb(238,222,210)'; ptx.fillRect(0, 0, 1024, 1024);
+for (let i = 0; i < 9000; i++) { ptx.fillStyle = `rgba(${Math.random() < 0.5 ? '255,250,245' : '200,180,170'},${0.05 + Math.random() * 0.08})`; ptx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2); }
+const plyr = canvas(1024), plctx = plyr.getContext('2d');
 let dirty = true;
 
 function updateZone(z) {
@@ -75,10 +82,18 @@ function compose() {
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, 1024, 1024);
   if (PIC.face_wound) lctx.drawImage(PIC.face_wound, 0, 0, 1024, 1024);
   lctx.globalCompositeOperation = 'destination-in'; lctx.drawImage(mask, 0, 0, 1024, 1024); lctx.globalCompositeOperation = 'source-over';
+  pmctx.clearRect(0, 0, MS, MS); pmctx.globalCompositeOperation = 'lighter';
+  Z.forEach(z => { const e = z.peff.getContext('2d'); e.globalCompositeOperation = 'source-over'; e.clearRect(0, 0, MS, MS); e.drawImage(z.powder, 0, 0);
+    e.globalCompositeOperation = 'destination-in'; e.drawImage(z.fea, 0, 0); e.globalCompositeOperation = 'source-over'; pmctx.drawImage(z.peff, 0, 0); });
+  pmctx.globalCompositeOperation = 'source-over';
+  plctx.globalCompositeOperation = 'source-over'; plctx.clearRect(0, 0, 1024, 1024); plctx.drawImage(powderTex, 0, 0);
+  plctx.globalCompositeOperation = 'destination-in'; plctx.drawImage(pmask, 0, 0, 1024, 1024); plctx.globalCompositeOperation = 'source-over';
   dirty = true;
 }
-function clearZone(z) { z.rctx.clearRect(0, 0, MS, MS); updateZone(z); compose(); }
-function fillZone(z) { z.rctx.globalCompositeOperation = 'source-over'; z.rctx.fillStyle = '#000'; z.rctx.fillRect(0, 0, MS, MS); updateZone(z); compose(); }
+function clearZone(z, powder) { z.rctx.clearRect(0, 0, MS, MS); if (powder === 'clear') z.pctx.clearRect(0, 0, MS, MS);
+  if (powder === 'fill') { z.pctx.clearRect(0, 0, MS, MS); z.pctx.fillStyle = 'rgba(0,0,0,.82)'; z.pctx.fillRect(0, 0, MS, MS); }
+  updateZone(z); compose(); }
+function fillZone(z) { z.pctx.clearRect(0, 0, MS, MS); z.rctx.globalCompositeOperation = 'source-over'; z.rctx.fillStyle = '#000'; z.rctx.fillRect(0, 0, MS, MS); updateZone(z); compose(); }
 
 // one cloth or puff touch at picture point (x, y)
 function stamp(z, x, y, tool) {
@@ -91,6 +106,8 @@ function stamp(z, x, y, tool) {
     const al = tool === 'puff' ? 0.2 : CLOTH_ALPHA;   // one pass lifts only part of the powder: the bruise comes up slowly
     g.addColorStop(0, `rgba(0,0,0,${al})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = g; c.beginPath(); c.arc(px, py, rr, 0, Math.PI * 2); c.fill();
+    const q = z.pctx; q.globalCompositeOperation = tool === 'puff' ? 'source-over' : 'destination-out';
+    q.fillStyle = g; q.beginPath(); q.arc(px, py, rr, 0, Math.PI * 2); q.fill(); q.globalCompositeOperation = 'source-over';
   }
   c.globalCompositeOperation = 'source-over';
 }
@@ -121,6 +138,7 @@ function drawFace() {
   const base = st.eyes && PIC.face_eyes ? PIC.face_eyes : PIC.face_base;
   if (base) fctx.drawImage(base, ox, oy, 1024 * s, 1024 * s);
   fctx.drawImage(layer, ox, oy, 1024 * s, 1024 * s);
+  fctx.globalAlpha = 0.72; fctx.drawImage(plyr, ox, oy, 1024 * s, 1024 * s); fctx.globalAlpha = 1;
 }
 const toImg = e => { const r = face.getBoundingClientRect(); return { x: (e.clientX - r.left - view.ox) / view.s, y: (e.clientY - r.top - view.oy) / view.s }; };
 const toScreen = (x, y) => ({ x: view.ox + x * view.s, y: view.oy + y * view.s });
@@ -182,7 +200,7 @@ function afterStroke(z) {
     if (!st.opened.has(z.id) && z.cov >= OPEN_AT) return openZone(z);
     if (st.opened.has(z.id) && st.covered.has(z.id) && z.cov >= OPEN_AT) { st.covered.delete(z.id); fillZone(z); }
   } else if (st.opened.has(z.id) && !st.covered.has(z.id) && z.cov <= COVERED_AT) {
-    st.covered.add(z.id); clearZone(z); Sound.play('puff');
+    st.covered.add(z.id); clearZone(z, 'fill'); Sound.play('puff');
   }
 }
 function openZone(z) {
@@ -356,7 +374,7 @@ async function night() {
   st.phase = 'cover'; setTool('puff'); tools(true); hint(S.hint.cover);
   await new Promise(res => { st.onEncoffin = res; });
   st.phase = 'text'; tools(false);
-  Z.forEach(z => { if (!st.opened.has(z.id)) clearZone(z); });   // by the book: half-wiped places get powdered again
+  Z.forEach(z => { if (!st.opened.has(z.id)) clearZone(z, 'clear'); });   // by the book: half-wiped places get powdered again
   await addTime(DUE_MIN - st.min);
   await lines(S.viewing);
   st.ending = pickEnding();
