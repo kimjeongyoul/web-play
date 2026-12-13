@@ -682,7 +682,7 @@ function drawPath(Z, play) {
     cx.globalAlpha = 1
   }
   if (!play) return
-  for (const [id, x, h, b] of Z.frags) if (b && !got.has(id)) slab(x - 7, h + 3, 14, 3, 1) // the ash heap over a buried piece
+  if (zone === 0) for (const [id, x, h, b] of Z.frags) if (b && !got.has(id)) slab(x - 7, h + 3, 14, 3, 1) // the ash heap over a buried piece: first forest only, after that the pool shows where
   if (zone === 0 && PIP_ON && !lamp.on) { // first time of each: a small lantern over it, nothing more
     const f = Z.frags.find((q) => q[3] && !got.has(q[0]))
     const tips = [[Z.gaps[0][0] + Z.gaps[0][1] / 2, 0, hero.x < Z.gaps[0][0] + Z.gaps[0][1]], [f && f[1], f ? f[2] : 0, !!f && f[1] < 1300], [Z.doors[0], 0, hero.x < Z.doors[0]]]
@@ -819,12 +819,27 @@ function drawMirror(Z) {
   const deep = VH - (OY + SCENE_H - 2) >= 40
   const top = deep ? OY + SCENE_H + 4 : OY + GY + 26, H2 = (deep ? VH : OY + SCENE_H - 2) - top
   if (H2 < 12) return
-  const d = S * DPR, sBot = Math.round((OY + GY + 4) * d), dTop = Math.round(top * d), n = Math.min(sBot - Math.round((OY + 20) * d), Math.round(H2 * d))
+  // q: a thin pool (wide screens) squeezes the whole forest height into it, so high slabs and pieces still show
+  const q = Math.min(1, H2 / (GY - 16))
+  const d = S * DPR, sBot = Math.round((OY + GY + 4) * d), dTop = Math.round(top * d), maxS = sBot - Math.round((OY + 20) * d), n = Math.round(H2 * d)
   cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = deep ? 0.55 : 0.32
-  for (let r = 0; r < n; r += 2) { const wob = Math.round(Math.sin(tNow * 2 + r * 0.05) * 1.5 * DPR); cx.drawImage(cv, 0, sBot - r - 2, cv.width, 2, wob, dTop + r, cv.width, 2) }
+  for (let r = 0; r < n; r += 2) { const sr = Math.round(r / q); if (sr > maxS) break
+    const wob = Math.round(Math.sin(tNow * 2 + r * 0.05) * 1.5 * DPR); cx.drawImage(cv, 0, sBot - sr - 2, cv.width, Math.max(2, Math.round(2 / q)), wob, dTop + r, cv.width, 2) }
   cx.restore()
   cx.fillStyle = 'rgba(12,12,18,0.42)'; cx.fillRect(0, top, VW + 1, H2)
   cx.fillStyle = 'rgba(200,200,210,0.22)'; for (let i = 0; i < 6; i++) cx.fillRect(Math.round((i * 37 + tNow * 4) % (VW + 20) - 10), Math.round(top + (i * 13) % Math.max(6, H2 - 4)), 10, 1)
+  // only in the pool (12-12 user "1,+2"): the hidden light slabs as a lit path, and the buried pieces glowing where they lie
+  if (state === 'play') {
+    const pulse = 0.55 + 0.25 * Math.sin(tNow * 2.6)
+    cx.save(); cx.beginPath(); cx.rect(0, top, VW + 1, H2); cx.clip()
+    cx.translate(0, top + (OY + GY + 4) * q); cx.scale(1, -q)
+    cx.globalAlpha = pulse; for (const [x, h, w] of Z.glow) wslab(x, h, w, 7, 0, IMG.groundHot)
+    cx.globalAlpha = 1
+    for (const [id, x, h, b] of Z.frags) if (b && !got.has(id)) { const ix = A.icons.indexOf(FRAG[id][1]), fy = OY + GY - h - 12
+      if (ix >= 0) cx.drawImage(IMG.icons, ix * A.iconSize, 0, A.iconSize, A.iconSize, Math.round(x - cam - 8), Math.round(fy - 8), 16, 16) }
+    cx.restore()
+    for (const [id, x, h, b] of Z.frags) if (b && !got.has(id)) glow(x - cam, top + (h + 16) * q, 22, 0.9 * pulse)
+  }
   // where a truth sleeps, a small ember glints on the pool: something there wants the light (no text)
   for (const [, x] of MIRROR[zone] || []) { const sx = x - cam; if (sx < -10 || sx > VW + 10) continue
     const tw = 0.6 + 0.4 * Math.sin(tNow * 2.3 + x * 0.7)
