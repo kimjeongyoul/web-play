@@ -5,19 +5,42 @@
 const $ = id => document.getElementById(id);
 const S = window.STORY, U = window.UI;
 
-// The five places on the face, in the 1024 x 1024 face picture (tools/zones_check.py draws them over the wounds).
-const ZONES = [
+// The three bodies of the night: one table drives every body (pictures, the five places, the clock).
+// ZONES: the five places on each face, in the 1024 x 1024 face picture (tools/zones_check.py <body> draws them over the wounds).
+const ZONES = {
+ "grandma": [
   {"id": "forehead", "x": 462, "y": 304, "rx": 158, "ry": 82},
   {"id": "eye", "x": 664, "y": 498, "rx": 60, "ry": 70},
   {"id": "cheek", "x": 392, "y": 500, "rx": 64, "ry": 104},
   {"id": "lip", "x": 506, "y": 618, "rx": 96, "ry": 46},
   {"id": "neck", "x": 515, "y": 776, "rx": 152, "ry": 114}
+ ],
+ "bride": [
+  {"id": "forehead", "x": 512, "y": 282, "rx": 196, "ry": 76},
+  {"id": "eye", "x": 666, "y": 478, "rx": 68, "ry": 92},
+  {"id": "cheek", "x": 405, "y": 482, "rx": 64, "ry": 106},
+  {"id": "lip", "x": 522, "y": 530, "rx": 82, "ry": 42},
+  {"id": "neck", "x": 518, "y": 760, "rx": 156, "ry": 120}
+ ],
+ "stage": [
+  {"id": "forehead", "x": 420, "y": 300, "rx": 96, "ry": 60},
+  {"id": "eye", "x": 664, "y": 466, "rx": 76, "ry": 96},
+  {"id": "cheek", "x": 365, "y": 512, "rx": 64, "ry": 104},
+  {"id": "lip", "x": 512, "y": 621, "rx": 96, "ry": 50},
+  {"id": "neck", "x": 518, "y": 819, "rx": 150, "ry": 138}
+ ]
+};
+// time: minutes after midnight. start = first look at the face, limit = last moment a new place can be opened, due = who looks at the face.
+const BODIES = [
+  { id: 'grandma', pics: { base: 'face_base', wound: 'face_wound', eyes: 'face_eyes' }, time: { start: 100, limit: 220, due: 240 }, tutorial: 'cheek', focus: { x: 512, y: 520 } },
+  { id: 'bride', pics: { base: 'bride_base', wound: 'bride_wound', eyes: 'bride_eyes' }, time: { start: 290, limit: 410, due: 420 }, focus: { x: 512, y: 520 } },
+  { id: 'stage', pics: { base: 'stage_base', wound: 'stage_wound', eyes: 'stage_eyes', cloth: 'stage_cloth' }, time: { start: 440, limit: 560, due: 570 }, focus: { x: 512, y: 520 } },
 ];
-const START_MIN = 100, LIMIT_MIN = 220, DUE_MIN = 240, WIPE_COST = 40;  // 1:40, 3:40, 4:00 (minutes after midnight)
-const OPEN_AT = 0.62, COVERED_AT = 0.12, SCARE_AT = 0.45, SCARE_FORCE = 0.58, SPREAD_AT = 0.15;
+const WIPE_COST = 40;
+const OPEN_AT = 0.62, COVERED_AT = 0.12, SCARE_AT = 0.45, SCARE_FORCE = 0.58, SPREAD_AT = 0.15, LIFT_PX = 520;
 const CLOTH_ALPHA = 0.1;
 const MS = 512;                                // wipe mask size (half the picture)
-const FOCUS = { x: 512, y: 520 };
+let B = BODIES[0], SB = null, FOCUS = B.focus, START_MIN = 100, LIMIT_MIN = 220, DUE_MIN = 240;
 
 // ---------- settings ----------
 const set = Object.assign({ lang: /^ko/i.test(navigator.language || '') ? 'ko' : 'en', music: 0.7, sfx: 0.8, shake: true },
@@ -27,17 +50,30 @@ const L = o => (o ? (o[set.lang] != null ? o[set.lang] : o.ko) : '');
 Sound.setVol('music', set.music); Sound.setVol('sfx', set.sfx);
 
 // ---------- pictures ----------
-const PIC = {};
-const PICS = ['face_base', 'face_wound', 'face_eyes', 'room', 'corridor', 'cold', 'yunseo', 'viewing',
-  'mem_cheek', 'mem_eye', 'mem_forehead', 'mem_lip', 'mem_neck'];
-const loaded = Promise.all(PICS.map(n => new Promise(res => {
+// each body loads its own face pictures and every background its lines name (the next body loads while this one plays)
+const PIC = {}, picLoads = {};
+const loadPic = n => picLoads[n] || (picLoads[n] = new Promise(res => {
   const i = new Image(); i.onload = () => { PIC[n] = i; res(); }; i.onerror = () => res(); i.src = 'img/' + n + '.webp';
-})));
+}));
+function bgsOf(o, out = new Set()) {
+  if (Array.isArray(o)) o.forEach(x => bgsOf(x, out));
+  else if (o && typeof o === 'object') { if (typeof o.bg === 'string' && o.bg !== 'black' && o.bg !== 'face') out.add(o.bg); Object.values(o).forEach(x => bgsOf(x, out)); }
+  return out;
+}
+const loadBody = i => { const b = BODIES[i]; return Promise.all([...Object.values(b.pics), 'room', ...bgsOf(S.bodies[b.id])].map(loadPic)); };
+const loaded = loadBody(0);
 
 // ---------- state ----------
 const st = {};
-function reset() {
-  Object.assign(st, { phase: 'text', mode: 'scene', bg: null, min: START_MIN, tool: 'cloth', rubbed: 0, opened: new Set(),
+function useBody(i) {
+  B = BODIES[i]; SB = S.bodies[B.id]; FOCUS = B.focus;
+  START_MIN = B.time.start; LIMIT_MIN = B.time.limit; DUE_MIN = B.time.due;
+  Z = ZONES[B.id].map(makeZone);
+  if (i + 1 < BODIES.length) loadBody(i + 1);
+}
+function reset(i) {
+  useBody(i);
+  Object.assign(st, { body: i, cloth: 0, lift: 0, phase: 'text', mode: 'scene', bg: null, min: START_MIN, tool: 'cloth', rubbed: 0, opened: new Set(),
     covered: new Set(), skip: false, spread: false, eyes: false, locked: false, tutorial: false, scared: false, line: null, typing: false, onOpen: null,
     onEncoffin: null, busy: false, ending: null, run: (st.run || 0) + 1 });
   Z.forEach(z => clearZone(z, 'clear'));
@@ -51,7 +87,8 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 const small = canvas(64), sctx = small.getContext('2d', { willReadFrequently: true });
 const alphaSum = c => { sctx.clearRect(0, 0, 64, 64); sctx.drawImage(c, 0, 0, 64, 64); const d = sctx.getImageData(0, 0, 64, 64).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i]; return s; };
 
-const Z = ZONES.map(z => {
+let Z = [];
+function makeZone(z) {
   const raw = canvas(MS), eff = canvas(MS), fea = canvas(MS), fc = fea.getContext('2d');
   fc.save(); fc.translate(z.x / 2, z.y / 2); fc.scale(z.rx / 2, z.ry / 2);
   const g = fc.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -59,7 +96,7 @@ const Z = ZONES.map(z => {
   fc.fillStyle = g; fc.beginPath(); fc.arc(0, 0, 1, 0, Math.PI * 2); fc.fill(); fc.restore();
   const powder = canvas(MS);
   return Object.assign({}, z, { powder, pctx: powder.getContext('2d'), peff: canvas(MS), brush: Math.pow(z.rx * z.ry / (64 * 104), 0.25), raw, rctx: raw.getContext('2d'), eff, ectx: eff.getContext('2d'), fea, sum: alphaSum(fea), cov: 0 });
-});
+}
 const zone = id => Z.find(z => z.id === id);
 const mask = canvas(MS), mctx = mask.getContext('2d');
 const layer = canvas(1024), lctx = layer.getContext('2d');
@@ -80,7 +117,7 @@ function compose() {
   mctx.clearRect(0, 0, MS, MS); mctx.globalCompositeOperation = 'lighter';
   Z.forEach(z => mctx.drawImage(z.eff, 0, 0)); mctx.globalCompositeOperation = 'source-over';
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, 1024, 1024);
-  if (PIC.face_wound) lctx.drawImage(PIC.face_wound, 0, 0, 1024, 1024);
+  if (PIC[B.pics.wound]) lctx.drawImage(PIC[B.pics.wound], 0, 0, 1024, 1024);
   lctx.globalCompositeOperation = 'destination-in'; lctx.drawImage(mask, 0, 0, 1024, 1024); lctx.globalCompositeOperation = 'source-over';
   pmctx.clearRect(0, 0, MS, MS); pmctx.globalCompositeOperation = 'lighter';
   Z.forEach(z => { const e = z.peff.getContext('2d'); e.globalCompositeOperation = 'source-over'; e.clearRect(0, 0, MS, MS); e.drawImage(z.powder, 0, 0);
@@ -135,10 +172,12 @@ function drawFace() {
   dirty = false;
   const { s, ox, oy, dpr } = view;
   fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.fillStyle = '#000'; fctx.fillRect(0, 0, view.w, view.h);
-  const base = st.eyes && PIC.face_eyes ? PIC.face_eyes : PIC.face_base;
+  const P = B.pics, base = st.eyes && PIC[P.eyes] ? PIC[P.eyes] : PIC[P.base];
   if (base) fctx.drawImage(base, ox, oy, 1024 * s, 1024 * s);
   fctx.drawImage(layer, ox, oy, 1024 * s, 1024 * s);
   fctx.globalAlpha = 0.72; fctx.drawImage(plyr, ox, oy, 1024 * s, 1024 * s); fctx.globalAlpha = 1;
+  // the white cloth over the third face: dragging thins it until it comes off
+  if (st.cloth > 0 && PIC[P.cloth]) { fctx.globalAlpha = st.cloth; fctx.drawImage(PIC[P.cloth], ox, oy, 1024 * s, 1024 * s); fctx.globalAlpha = 1; }
 }
 const toImg = e => { const r = face.getBoundingClientRect(); return { x: (e.clientX - r.left - view.ox) / view.s, y: (e.clientY - r.top - view.oy) / view.s }; };
 const toScreen = (x, y) => ({ x: view.ox + x * view.s, y: view.oy + y * view.s });
@@ -152,7 +191,7 @@ function zoneAt(p) {
 const finger = $('finger');
 let fingerOn = false, fingerIdle = 0;
 function placeFinger() {
-  const z = zone('cheek'), a = toScreen(z.x - 10, z.y - z.ry * 0.7), b = toScreen(z.x + 8, z.y + z.ry * 0.6);
+  const z = zone(B.tutorial || 'cheek'), a = toScreen(z.x - 10, z.y - z.ry * 0.7), b = toScreen(z.x + 8, z.y + z.ry * 0.6);
   finger.style.setProperty('--x1', a.x + 'px'); finger.style.setProperty('--y1', a.y + 'px');
   finger.style.setProperty('--x2', b.x + 'px'); finger.style.setProperty('--y2', b.y + 'px');
 }
@@ -161,13 +200,15 @@ function hideFinger() { fingerOn = false; finger.classList.remove('on'); }
 
 // ---------- dragging on the face ----------
 let drag = null;
-const interactive = () => (st.phase === 'wipe' || st.phase === 'cover') && !st.locked && !st.busy;
+const interactive = () => (st.phase === 'wipe' || st.phase === 'cover' || st.phase === 'lift') && !st.locked && !st.busy;
 face.addEventListener('pointerdown', e => {
   if (!interactive()) return;
   e.preventDefault(); Sound.resume();
-  const p = toImg(e), z = zoneAt(p);
+  const p = toImg(e);
+  if (st.phase === 'lift') { try { face.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ } drag = { z: null, last: p, moved: performance.now(), id: e.pointerId }; return; }
+  const z = zoneAt(p);
   if (!z) return;
-  if (st.tutorial && z.id !== 'cheek') return;
+  if (st.tutorial && z.id !== B.tutorial) return;
   if (st.tool === 'cloth' && !st.opened.has(z.id) && (st.phase === 'cover' || st.min + WIPE_COST > LIMIT_MIN)) { hint(S.hint.notime); return; }
   try { face.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
   drag = { z, last: p, moved: performance.now(), id: e.pointerId };
@@ -178,6 +219,7 @@ face.addEventListener('pointermove', e => {
   const p = toImg(e), d = Math.hypot(p.x - drag.last.x, p.y - drag.last.y);
   if (d < 1.5) return;
   const t = performance.now(), speed = Math.min(1, d / Math.max(8, t - drag.moved) / 1.2);
+  if (st.phase === 'lift') { drag.last = p; drag.moved = t; st.rubbed += d / 10; Sound.rub(speed * 0.6, 'puff'); return liftBy(d); }
   stroke(drag.z, drag.last, p, st.tool); drag.last = p; drag.moved = t;
   Sound.rub(speed, st.tool);
   afterStroke(drag.z);
@@ -185,15 +227,15 @@ face.addEventListener('pointermove', e => {
 const endDrag = () => {
   if (!drag) return;
   const z = drag.z; drag = null; Sound.rub(0, st.tool);
-  if (st.tutorial && !st.scared && z.id === 'cheek' && z.cov >= SCARE_AT) scare();
+  if (z && !st.scared && st.phase === 'wipe' && z.cov >= SCARE_AT) scare();
 };
 face.addEventListener('pointerup', endDrag); face.addEventListener('pointercancel', endDrag);
 
 function afterStroke(z) {
   updateZone(z); compose();
   if (st.tool === 'cloth') {
-    if (st.tutorial && !st.scared) {
-      if (!st.spread && z.cov >= SPREAD_AT) { st.spread = true; hint(S.hint.spread); }
+    if (!st.scared) {   // every body: the first place wiped half-way makes the eyes open once, before anything opens
+      if (!st.spread && z.cov >= SPREAD_AT) { st.spread = true; hint(SB.hint.spread); }
       if (z.cov >= SCARE_FORCE) scare();
       return;
     }
@@ -202,6 +244,11 @@ function afterStroke(z) {
   } else if (st.opened.has(z.id) && !st.covered.has(z.id) && z.cov <= COVERED_AT) {
     st.covered.add(z.id); clearZone(z, 'fill'); Sound.play('puff');
   }
+}
+// the white cloth: LIFT_PX of dragging (picture pixels) takes it off
+function liftBy(d) {
+  st.lift += d; st.cloth = Math.max(0.25, 1 - st.lift / LIFT_PX * 0.75); dirty = true;
+  if (st.lift >= LIFT_PX && st.onLift) { const f = st.onLift; st.onLift = null; drag = null; Sound.rub(0); f(); }
 }
 function openZone(z) {
   drag = null; Sound.rub(0); fillZone(z); st.opened.add(z.id);
@@ -212,7 +259,7 @@ async function scare() {
   Sound.cut(0.3); st.eyes = true; dirty = true; shake(true);
   await wait(300); Sound.play('sting');
   await wait(1200); await flash(140); st.eyes = false; dirty = true;
-  hint(S.hint.scare1); await wait(1600); hint(S.hint.scare2);
+  hint(SB.hint.scare1); await wait(1600); hint(SB.hint.scare2);
   st.locked = false;
 }
 
@@ -225,9 +272,9 @@ function shake(strong) {
   if (navigator.vibrate) try { navigator.vibrate(strong ? [80, 40, 120] : 60); } catch (e) { /* not allowed */ }
 }
 function setTag(t) { const el = $('tag'); if (t) { el.textContent = L(t); el._t = t; el.classList.add('on'); } else { el._t = null; el.classList.remove('on'); } }
-function showPaper(k) { const el = $('paper'); if (k) { el.textContent = L(S.paper[k]); el._k = k; el.classList.add('on'); } else { el._k = null; el.classList.remove('on'); } }
+function showPaper(k) { const el = $('paper'); if (k) { el.textContent = L(SB.paper[k]); el._k = k; el.classList.add('on'); } else { el._k = null; el.classList.remove('on'); } }
 function clockText(m) { const h = Math.floor(m / 60), mm = m % 60; return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
-function drawClock() { $('clockT').textContent = clockText(st.min); $('clockD').textContent = L(U.due) + ' ' + clockText(DUE_MIN); }
+function drawClock() { $('clockT').textContent = clockText(st.min); $('clockD').textContent = L((SB && SB.due) || U.due) + ' ' + clockText(DUE_MIN); }
 async function addTime(m) {
   const from = st.min;
   for (let i = 1; i <= m; i++) { st.min = from + i; drawClock(); if (i % 5 === 0) Sound.play('tick'); await wait(28); }
@@ -240,7 +287,7 @@ function layoutClass() {
 }
 function ambienceFor(bg) {
   if (!bg || bg === 'black') return Sound.ambience(null);
-  Sound.ambience(bg.startsWith('mem_') ? 'memory' : bg === 'cold' ? 'cold' : 'room');
+  Sound.ambience(bg.startsWith('mem') ? 'memory' : bg === 'cold' ? 'cold' : 'room');
 }
 async function swap(fn) {
   st.busy = true; stage.classList.add('fade'); await wait(330); fn(); fitFace(); stage.classList.remove('fade'); await wait(360); st.busy = false;
@@ -251,8 +298,8 @@ async function showScene(bg) {
     st.mode = 'scene'; st.bg = bg; body.classList.remove('mode-face'); body.classList.add('mode-scene');
     const el = $('bg');
     el.style.backgroundImage = bg === 'black' || !PIC[bg] ? 'none' : `url(${PIC[bg].src})`;
-    el.style.backgroundPosition = bg === 'yunseo' ? 'center 22%' : 'center';
-    stage.classList.toggle('memory', bg.startsWith('mem_'));
+    el.style.backgroundPosition = bg === 'yunseo' || bg === 'mirror_end' ? 'center 22%' : 'center';
+    stage.classList.toggle('memory', bg.startsWith('mem'));
     ambienceFor(bg);
   });
 }
@@ -288,10 +335,20 @@ function type(full, done) {
 }
 function hint(t) { st.skip = false; $('bSkip').classList.remove('on'); st.hintObj = t; st.line = null; render({}, true); clearInterval(typer); st.typing = false; textEl.textContent = L(t); nextEl.classList.remove('on'); }
 const visible = id => st.opened.has(id) && !st.covered.has(id);
+// what the people at the earlier bodies saw: 'grandma.neck', 'any.neck' (either earlier body) or 'any' (anything at all)
+function prevSeen(k) {
+  const [b, z] = k.split('.'), done = Object.entries(save.done).filter(([id]) => id !== B.id && (b === 'any' || id === b));
+  return done.some(([, r]) => z ? r.seen.includes(z) : r.seen.length > 0);
+}
 async function say(l) {
   if (l.if && !st.opened.has(l.if)) return;
   if (l.ifnot && st.opened.has(l.ifnot)) return;
   if (l.see && !visible(l.see)) return;
+  if (l.prev && !prevSeen(l.prev)) return;
+  if (l.noprev && prevSeen(l.noprev)) return;
+  if (l.atLeast && st.opened.size < l.atLeast) return;
+  if (l.under && st.opened.size >= l.under) return;
+  if ('cloth' in l) { st.cloth = l.cloth ? 1 : 0; st.lift = 0; dirty = true; }
   showPaper(null);
   if ('tag' in l) setTag(l.tag);
   if (l.bg) await showScene(l.bg);
@@ -341,14 +398,12 @@ $('tFinish').onclick = () => { if (st.onOpen) { const f = st.onOpen; st.onOpen =
 $('tEncoffin').onclick = () => { if (st.onEncoffin) { const f = st.onEncoffin; st.onEncoffin = null; f(); } };
 
 // ---------- the night ----------
-function pickEnding() {
-  if (visible('neck')) return 'neck';
-  if (visible('lip') || visible('forehead')) return 'hand';
-  if (visible('cheek') || visible('eye')) return 'old';
-  return 'fine';
-}
+// saved only between bodies (never mid-body: a wiped place can't be taken back by reloading)
+const SAVE_KEY = 'lm_save';
+let save = Object.assign({ next: 0, done: {} }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
+const writeSave = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 async function zoneOpened(id) {
-  const z = S.zones[id];
+  const z = SB.zones[id];
   st.phase = 'text'; tools(false); hideFinger(); Sound.play('open');
   await say({ inner: 1, ko: z.found.ko, en: z.found.en });
   await addTime(WIPE_COST);
@@ -356,36 +411,57 @@ async function zoneOpened(id) {
   await say(Object.assign({ face: 1 }, z.after[0])); await lines(z.after.slice(1));
 }
 const waitOpen = () => new Promise(res => { st.onOpen = res; });
-async function night() {
-  reset(); body.classList.remove('mode-title');
-  await lines(S.intro);
-  st.phase = 'wipe'; st.tutorial = true; setTool('cloth'); tools(true); hint({ ko: '', en: '' }); showFinger();
-  let r = await waitOpen();
-  st.tutorial = false; await zoneOpened(r);
+async function night(i) {
+  reset(i); body.classList.remove('mode-title'); Sound.song(true);
+  await lines(SB.intro);
+  if (SB.lift) {   // the third body comes down with a white cloth over the face: drag it off
+    st.phase = 'lift'; hint(SB.hint.lift);
+    await new Promise(res => { st.onLift = res; });
+    st.phase = 'text';
+    for (let k = 0; k < 12; k++) { st.cloth = Math.max(0, st.cloth - 0.1); dirty = true; await wait(40); }
+    st.cloth = 0; dirty = true;
+    await lines(SB.lift);
+  }
+  let r;
+  if (B.tutorial) {
+    st.phase = 'wipe'; st.tutorial = true; setTool('cloth'); tools(true); hint({ ko: '', en: '' }); showFinger();
+    r = await waitOpen();
+    st.tutorial = false; await zoneOpened(r);
+  }
   while (st.min + WIPE_COST <= LIMIT_MIN && st.opened.size < Z.length) {
-    st.phase = 'wipe'; setTool('cloth'); tools(true); hint(S.hint.where);
+    st.phase = 'wipe'; setTool('cloth'); tools(true); hint(st.opened.size ? S.hint.where : SB.hint.start);
     r = await waitOpen();
     if (r === 'finish') break;
     await zoneOpened(r);
   }
   st.phase = 'text'; tools(false);
-  if (st.min + WIPE_COST > LIMIT_MIN) await lines(S.timeUp);
-  await lines(S.cover);
-  st.phase = 'cover'; setTool('puff'); tools(true); hint(S.hint.cover);
+  if (SB.reveal) await lines(SB.reveal);
+  if (st.min + WIPE_COST > LIMIT_MIN) await lines(SB.timeUp);
+  await lines(SB.cover);
+  st.phase = 'cover'; setTool('puff'); tools(true); hint(SB.hint.cover || S.hint.cover);
   await new Promise(res => { st.onEncoffin = res; });
   st.phase = 'text'; tools(false);
   Z.forEach(z => { if (!st.opened.has(z.id)) clearZone(z, 'clear'); });   // by the book: half-wiped places get powdered again
   await addTime(DUE_MIN - st.min);
-  await lines(S.viewing);
-  st.ending = pickEnding();
-  await lines(S.endings[st.ending].lines);
+  await lines(SB.viewing);
+  st.ending = SB.pick(visible, prevSeen);
+  await lines(SB.endings[st.ending].lines);
   st.eyes = false;
-  await lines(S.teaser);
+  save.done[B.id] = { opened: [...st.opened], seen: [...st.opened].filter(visible), ending: st.ending };
+  save.next = Math.max(save.next, i + 1); writeSave();
+  await lines(SB.teaser);
   setTag(null); Sound.ambience(null);
-  $('endName').textContent = L(S.endings[st.ending].name);
+  showEnd();
+}
+function showEnd() {
+  $('endName').textContent = L(SB.endings[st.ending].name); $('endBody').textContent = L(SB.endBody);
+  $('bNext').style.display = st.body + 1 < BODIES.length ? '' : 'none';
   $('end').classList.add('on'); st.phase = 'end';
 }
-function startNight() { $('end').classList.remove('on'); night().catch(e => { if (e.message !== 'restart') throw e; }); }
+function startNight(i) {
+  $('end').classList.remove('on');
+  loadBody(i).then(() => night(i)).catch(e => { if (e.message !== 'restart') throw e; });
+}
 
 // ---------- menus ----------
 function applyLang() {
@@ -395,8 +471,8 @@ function applyLang() {
   if (st.line) { textEl.textContent = L(st.line); nameEl.textContent = st.line.s ? L(S.names[st.line.s]) : ''; if (st.typing) st.finishType(); }
   else if (st.hintObj) textEl.textContent = L(st.hintObj);
   const tg = $('tag'); if (tg._t) tg.textContent = L(tg._t);
-  const pp = $('paper'); if (pp._k) pp.textContent = L(S.paper[pp._k]);
-  if (st.ending) $('endName').textContent = L(S.endings[st.ending].name);
+  const pp = $('paper'); if (pp._k) pp.textContent = L(SB.paper[pp._k]);
+  if (st.ending) { $('endName').textContent = L(SB.endings[st.ending].name); $('endBody').textContent = L(SB.endBody); }
   drawClock();
 }
 function syncSettings() {
@@ -421,18 +497,20 @@ document.addEventListener('fullscreenchange', () => { syncSettings(); setTimeout
 $('gear').onclick = () => toggleSettings(true);
 $('bSet').onclick = () => toggleSettings(true);
 $('bClose').onclick = () => toggleSettings(false);
+function titleButtons() { $('bCont').style.display = save.next > 0 && save.next < BODIES.length ? '' : 'none'; }
 function goHome() {
-  st.run++; waiter = null; st.onOpen = null; st.onEncoffin = null; st.phase = 'title';
+  st.run++; waiter = null; st.onOpen = null; st.onEncoffin = null; st.onLift = null; st.phase = 'title';
   ['settings', 'end', 'warn'].forEach(k => $(k).classList.remove('on'));
-  $('title').classList.add('on'); body.classList.add('mode-title'); Sound.ambience(null);
+  $('title').classList.add('on'); body.classList.add('mode-title'); Sound.ambience(null); Sound.song(false); titleButtons();
 }
 $('bHome').onclick = goHome; $('bHome2').onclick = goHome;
-$('bRetry').onclick = () => startNight();
-$('bStart').onclick = async () => {
-  Sound.resume(); await loaded;
-  $('title').classList.remove('on'); $('warn').classList.add('on');
-};
-$('bGo').onclick = () => { Sound.resume(); $('warn').classList.remove('on'); startNight(); };
+$('bRetry').onclick = () => startNight(st.body);
+$('bNext').onclick = () => startNight(st.body + 1);
+let pending = 0;
+const toWarn = async i => { pending = i; Sound.resume(); await loaded; $('title').classList.remove('on'); $('warn').classList.add('on'); };
+$('bStart').onclick = () => { save = { next: 0, done: {} }; writeSave(); toWarn(0); };
+$('bCont').onclick = () => toWarn(Math.min(save.next, BODIES.length - 1));
+$('bGo').onclick = () => { Sound.resume(); $('warn').classList.remove('on'); startNight(pending); };
 
 // film grain: one noise tile, moved by CSS
 (() => {
@@ -444,23 +522,23 @@ $('bGo').onclick = () => { Sound.resume(); $('warn').classList.remove('on'); sta
 addEventListener('resize', layoutClass);
 function frame() {
   if (fingerOn && st.phase === 'wipe' && !drag && !st.locked) { /* keeps showing */ }
-  else if (st.tutorial && !drag && !st.locked && !fingerOn && st.phase === 'wipe' && zone('cheek').cov < 0.1) {
+  else if (st.tutorial && !drag && !st.locked && !fingerOn && st.phase === 'wipe' && zone(B.tutorial).cov < 0.1) {
     if (++fingerIdle > 300) { fingerIdle = 0; showFinger(); }
   }
-  if (drag && st.tutorial && !st.scared && drag.z.cov >= SCARE_AT && performance.now() - drag.moved > 420) scare();
+  if (drag && drag.z && st.phase === 'wipe' && !st.scared && drag.z.cov >= SCARE_AT && performance.now() - drag.moved > 420) scare();
   drawFace(); requestAnimationFrame(frame);
 }
 body.classList.add('mode-title');
-reset(); layoutClass(); applyLang(); requestAnimationFrame(frame);
+reset(0); layoutClass(); applyLang(); titleButtons(); requestAnimationFrame(frame);
 $('bStart').classList.add('wait');
 loaded.then(() => { compose(); $('bStart').classList.remove('wait'); });
 
 // first-input check (gamedev-kit/web/play_check): only the player's wiping changes this value
 window.__playType = 'drag';
-window.__play = () => (st.phase === 'wipe' || st.phase === 'cover') ? Math.round(st.rubbed) : null;
+window.__play = () => (st.phase === 'wipe' || st.phase === 'cover' || st.phase === 'lift') ? Math.round(st.rubbed) : null;
 // for tests: wipe a place the way a finger would (zig-zag strokes through the same code)
 window.__lm = {
-  st, Z, view,
+  st, get Z() { return Z; }, view, get save() { return save; }, lift() { liftBy(LIFT_PX); },
   wipe(id, tool) {
     const z = zone(id), t = tool || st.tool, saveTool = st.tool; st.tool = t;
     for (let y = z.y - z.ry; y <= z.y + z.ry; y += 12) {

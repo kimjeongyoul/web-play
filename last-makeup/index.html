@@ -38,6 +38,7 @@
     <div class="tcol">
       <h1 data-t="title"></h1>
       <p class="sub" data-t="titleSub"></p>
+      <button id="bCont" class="big" data-t="continue"></button>
       <button id="bStart" class="big" data-t="start"></button>
       <button id="bSet" class="big ghost" data-t="settings"></button>
       <div class="langs"><button data-lang="ko">한국어</button><button data-lang="en">English</button></div>
@@ -69,13 +70,16 @@
     <div class="card">
       <p class="dim" data-t="ending"></p>
       <h2 id="endName"></h2>
-      <p class="dim" data-t="endBody"></p>
-      <div class="btns"><button id="bHome2" class="big ghost" data-t="home"></button><button id="bRetry" class="big" data-t="retry"></button></div>
+      <p class="dim" id="endBody"></p>
+      <div class="btns"><button id="bHome2" class="big ghost" data-t="home"></button><button id="bRetry" class="big ghost" data-t="retry"></button><button id="bNext" class="big" data-t="next"></button></div>
     </div>
   </div>
 </div>
 <script src="ui.js"></script>
+<script src="story/common.js"></script>
 <script src="story/grandmother.js"></script>
+<script src="story/bride.js"></script>
+<script src="story/stage.js"></script>
 <script src="audio.js"></script>
 <script src="game.js"></script>
 </body>

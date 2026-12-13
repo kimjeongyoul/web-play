@@ -79,7 +79,9 @@ body.landscape.mode-face #panel { left: 56%; top: 0; min-height: 0; padding: 4% 
   text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
 body.mode-face.clock #clock { display: flex; }
 #clockT { font-size: 22px; letter-spacing: .08em; color: #f0dcc0; }
-#clockD { font-size: 11px; letter-spacing: .12em; color: #a59d90; }
+#clockD { font-size: 11px; letter-spacing: .12em; color: #cfc6b8; }
+/* the third face lies on a white sheet: the clock gets a dark plate so it reads on light pictures */
+#clock { padding: 5px 9px 6px; border-radius: 4px; background: rgba(8,5,4,.62); }
 #gear { position: absolute; right: 10px; top: 10px; width: 42px; height: 42px; border: none; background: rgba(0,0,0,.35); border-radius: 50%;
   color: #cfc6b8; padding: 9px; z-index: 6; }
 body.mode-title #gear { display: none; }

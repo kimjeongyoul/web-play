@@ -3,6 +3,8 @@ window.UI = {
   title: { ko: '마지막 화장', en: 'Last Makeup' },
   titleSub: { ko: 'Last Makeup', en: 'a horror visual novel' },
   start: { ko: '시작', en: 'Start' },
+  continue: { ko: '이어하기', en: 'Continue' },
+  next: { ko: '다음', en: 'Next' },
   settings: { ko: '설정', en: 'Settings' },
   warnTitle: { ko: '주의', en: 'Content warning' },
   warnBody: { ko: '시신 · 피 · 상처 · 가정 폭력 · 죽음 묘사\n성적 내용 없음', en: 'Corpses · blood · wounds · domestic violence · death\nNo sexual content' },
@@ -24,5 +26,4 @@ window.UI = {
   due: { ko: '입관', en: 'Encoffining' },
   ending: { ko: '엔딩', en: 'Ending' },
   retry: { ko: '다시 하기', en: 'Play again' },
-  endBody: { ko: '첫째 분 · 오순자', en: 'The first of three · Oh Sun-ja' },
 };

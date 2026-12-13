@@ -1,7 +1,9 @@
-// Every sound is made in code (Web Audio): room hum, drones, cloth, stingers. No sound files.
-// Music = the ambience bed (BGM slider), effects = everything else (SFX slider). Silent under automation (tests).
+// Sounds are made in code (Web Audio): room hum, drones, cloth, stingers. One music file under them: audio/night.mp3
+// (ACE-Step 1.5, local, instrumental: README). Music = the bed + that track (BGM slider), effects = everything else (SFX slider).
+// Silent under automation (tests): nothing is loaded or played.
 window.Sound = (() => {
-  let ctx = null, master, music, sfx, noiseBuf, cloth = null, bed = null;
+  let ctx = null, master, music, sfx, noiseBuf, cloth = null, bed = null, track = null, trackOn = false;
+  const TRACK_GAIN = 0.32;   // the track sits under the code sounds
   const vol = { music: 0.7, sfx: 0.8 };
   const muted = !!navigator.webdriver || /[?&]mute/.test(location.search);
 
@@ -107,5 +109,23 @@ window.Sound = (() => {
     cloth.f.frequency.setTargetAtTime(tool === 'puff' ? 600 : 1500 + speed * 1500, now(), 0.03);
     cloth.g.gain.setTargetAtTime(Math.min(1, speed) * (tool === 'puff' ? 0.12 : 0.22), now(), 0.04);
   }
-  return { resume, setVol, ambience, play, cut, rub, vol, get muted() { return muted; } };
+  // the music track: loaded once, looped, faded in and out (memory scenes keep it, the title stops it)
+  let trackBuf = null, trackLoad = null;
+  function song(on) {
+    trackOn = on;
+    if (!ctx) return;
+    if (on && !trackBuf) {
+      if (!trackLoad) trackLoad = fetch('audio/night.mp3').then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b))
+        .then(buf => { trackBuf = buf; song(trackOn); }).catch(() => {});
+      return;
+    }
+    if (on && !track) {
+      const src = ctx.createBufferSource(); src.buffer = trackBuf; src.loop = true;
+      const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(music); src.start();
+      g.gain.setTargetAtTime(TRACK_GAIN, now(), 2.5); track = { src, g };
+    } else if (!on && track) {
+      const t = track; track = null; t.g.gain.setTargetAtTime(0, now(), 0.8); setTimeout(() => { try { t.src.stop(); } catch (e) {} }, 4000);
+    }
+  }
+  return { resume, setVol, ambience, play, cut, rub, song, vol, get muted() { return muted; } };
 })();
