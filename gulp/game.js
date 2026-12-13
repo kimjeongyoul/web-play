@@ -31,6 +31,20 @@ const TEXT = {
   zh: {"newSkin": "新皮肤！", "talk1": "这个洞现在只吞得下一个路障。", "talk2": "吞得越多越大。最后连城里的地标也吞掉。", "dex": "吞下种类", "helper": "帮手洞", "helperGo": "帮手来了!", "play": "开始", "again": "再来一局", "home": "主页", "upgrades": "升级", "skins": "黑洞", "settings": "设置", "close": "关闭", "paused": "已暂停", "resume": "继续", "quit": "结束本局", "music": "音乐", "sfx": "音效", "shake": "屏幕震动", "language": "语言", "on": "开", "off": "关", "size": "大小", "eaten": "吞噬", "best": "最高", "timeUp": "时间到!", "cleared": "小镇吃光了!", "double": "金币翻倍", "drag": "拖动来移动", "mouse": "移动鼠标", "frenzy": "暴食时刻!", "sizeUp": "变大了!", "locked": "需在上一镇获得1星", "owned": "已拥有", "use": "使用", "used": "使用中", "max": "满级", "lvl": "Lv", "upTime": "时间", "upTimeD": "每局+3秒", "upSpeed": "速度", "upSpeedD": "移动更快", "upStart": "大号开局", "upStartD": "开局更大", "upMagnet": "吸力", "upMagnetD": "吸引周围物体", "upGold": "金币", "upGoldD": "金币+10%", "nextTown": "下一个小镇", "newTown": "新小镇!", "moreTime": "+15秒", "newsTitle": "5个新小镇!", "lockedBy": "{t}\n★1 解锁"},
 }
 const TOWN_NAMES = { en: ['Maple Town', 'Sunny Beach', 'Snow Village', 'Candy Land', 'Neon City', "Toy Room", "Mushroom Woods", "Undersea Town", "Dino Jungle", "Pumpkin Hollow"], ko: ['단풍 마을', '햇살 해변', '눈 마을', '사탕 나라', '네온 시티', "장난감 방", "버섯 숲", "해저 마을", "공룡 정글", "호박 마을"], es: ["Villa Arce", "Playa Soleada", "Aldea Nevada", "Tierra Dulce", "Ciudad Neón", "Cuarto de Juguetes", "Bosque de Setas", "Pueblo Submarino", "Jungla Dino", "Valle Calabaza"], pt: ["Vila Bordo", "Praia do Sol", "Vila da Neve", "Terra Doce", "Cidade Neon", "Quarto dos Brinquedos", "Floresta dos Cogumelos", "Vila Submarina", "Selva dos Dinos", "Vale das Abóboras"], ru: ["Кленовый город", "Солнечный пляж", "Снежная деревня", "Страна сладостей", "Неоновый город", "Комната игрушек", "Грибной лес", "Подводный город", "Джунгли динозавров", "Тыквенная долина"], tr: ["Akçaağaç Kasabası", "Güneşli Sahil", "Kar Köyü", "Şeker Diyarı", "Neon Şehir", "Oyuncak Odası", "Mantar Ormanı", "Denizaltı Köyü", "Dinozor Ormanı", "Balkabağı Köyü"], de: ["Ahornstadt", "Sonnenstrand", "Schneedorf", "Süßigkeitenland", "Neonstadt", "Spielzimmer", "Pilzwald", "Unterwasserdorf", "Dino-Dschungel", "Kürbistal"], fr: ["Bourg Érable", "Plage du Soleil", "Village Neige", "Pays Bonbon", "Néon City", "Chambre à Jouets", "Bois des Champignons", "Village Sous-Marin", "Jungle des Dinos", "Vallée des Citrouilles"], ja: ["カエデの町", "サニービーチ", "雪の村", "お菓子の国", "ネオンシティ", "おもちゃ部屋", "キノコの森", "海底の町", "恐竜ジャングル", "かぼちゃ村"], zh: ["枫叶镇", "阳光海滩", "雪村", "糖果国", "霓虹城", "玩具房", "蘑菇森林", "海底小镇", "恐龙丛林", "南瓜村"] }
+// Things that laugh at the hole (12-10 사용자 "재밌는요소 그걸게임에 반영하란 말이야 업데이트요소로"): the dinosaur that mocked the hole
+// was only a caption in the 959-view short; now big things say it in the game, and say one last line when they go down.
+const TALK = {
+  ko: { taunt: ['그 구멍으로? 어림없지', '간지러운데?', '더 커서 와'], last: ['잠깐, 말로 하자!', '농담이었어!', '엄마아!'] },
+  en: { taunt: ['That hole? Cute.', 'Ha, that tickles.', 'Come back bigger.'], last: ["Wait, let's talk!", 'I was joking!', 'Nooo!'] },
+  es: { taunt: ['¿Ese agujero? Qué tierno.', 'Jaja, cosquillas.', 'Vuelve más grande.'], last: ['¡Espera, hablemos!', '¡Era broma!', '¡Nooo!'] },
+  pt: { taunt: ['Esse buraco? Fofo.', 'Haha, cócegas.', 'Volta maior.'], last: ['Espera, vamos conversar!', 'Era brincadeira!', 'Nããão!'] },
+  ru: { taunt: ['Эта дырка? Мило.', 'Ха, щекотно.', 'Подрасти сначала.'], last: ['Стой, давай поговорим!', 'Я пошутил!', 'Неет!'] },
+  tr: { taunt: ['O delik mi? Tatlı.', 'Ha, gıdıklıyor.', 'Büyüyünce gel.'], last: ['Dur, konuşalım!', 'Şaka yapıyordum!', 'Hayııır!'] },
+  de: { taunt: ['Das Loch? Süß.', 'Haha, das kitzelt.', 'Komm größer wieder.'], last: ['Warte, lass uns reden!', 'War nur Spaß!', 'Neeein!'] },
+  fr: { taunt: ['Ce trou ? Mignon.', 'Ha, ça chatouille.', 'Reviens plus gros.'], last: ['Attends, parlons-en !', 'Je rigolais !', 'Nooon !'] },
+  ja: { taunt: ['その穴で？かわいいね', 'くすぐったい', '大きくなってから来な'], last: ['待って、話し合おう！', '冗談だって！', 'うわあああ！'] },
+  zh: { taunt: ['就这个洞？真可爱', '哈，好痒', '长大了再来'], last: ['等等，有话好说！', '开玩笑的啦！', '不要啊！'] },
+}
 // Town news (gamedev-kit/narrative/2026-11-08_gulp_town.md): one line on the result screen the first time a town gives 1 star and 3 stars
 const NEWS = {"ko": [["빵집이 통째로 사라졌다는 신고", "시장 \"구멍이 웃는 걸 봤다\""], ["파라솔 실종 사건", "바다만 남았다"], ["눈사람 무더기 실종", "눈 마을, 이제 그냥 눈"], ["\"누가 먹었나\" 조사 시작", "범인은 구멍, 반성 없음"], ["간판이 줄줄이 꺼졌다", "정전인 줄 알았는데 도시가 없다"], ["블록 하나가 모자라다", "\"방 치웠니?\" \"응.\""], ["버섯 따러 갔는데 바구니가 비었다", "버섯 숲, 버섯 0개"], ["물고기 \"집이 없어졌어요\"", "바닷속도 안전하지 않다"], ["공룡도 무서워할 놈 나타남", "멸종, 두 번째"], ["호박 하나가 사라졌다, 장난인 줄", "할로윈 취소"]], "en": [["Bakery reported missing", "Mayor: \"I saw the hole smile.\""], ["Beach umbrellas go missing", "Only the sea is left"], ["Snowmen vanish in bulk", "Snow Village is now just snow"], ["Candy Land asks: who ate it?", "Culprit: a hole. No regrets."], ["Neon signs go dark", "Blackout? No, the city is gone"], ["One block is missing", "\"Did you clean your room?\" \"Yes.\""], ["Mushroom pickers come home empty", "Mushroom Woods: zero mushrooms"], ["Fish: \"Our house is gone!\"", "Not even the deep sea is safe"], ["Something even dinosaurs fear", "Extinction, part two"], ["A pumpkin vanished. A prank?", "Halloween cancelled"]], "es": [["Denuncian la desaparición de una panadería", "El alcalde: «Vi sonreír al agujero»"], ["Desaparecen las sombrillas de la playa", "Solo queda el mar"], ["Muñecos de nieve desaparecen en masa", "Aldea Nevada ya es solo nieve"], ["Tierra Dulce investiga: ¿quién se lo comió?", "Culpable: un agujero. Sin remordimientos."], ["Los letreros de neón se apagan uno tras otro", "¿Apagón? No, la ciudad ya no está"], ["Falta un bloque", "«¿Ordenaste tu cuarto?» «Sí.»"], ["Los recolectores vuelven con la cesta vacía", "Bosque de Setas: cero setas"], ["Peces: «¡Nuestra casa desapareció!»", "Ni el fondo del mar es seguro"], ["Apareció algo que asusta hasta a los dinosaurios", "Extinción, segunda parte"], ["Desapareció una calabaza. ¿Una broma?", "Halloween cancelado"]], "pt": [["Padaria dada como desaparecida", "Prefeito: \"Eu vi o buraco sorrir.\""], ["Guarda-sóis desaparecem da praia", "Só sobrou o mar"], ["Bonecos de neve somem aos montes", "Vila da Neve agora é só neve"], ["Terra Doce pergunta: quem comeu?", "Culpado: um buraco. Sem remorso."], ["Letreiros de neon se apagam um a um", "Apagão? Não, a cidade sumiu"], ["Está faltando um bloco", "\"Arrumou o quarto?\" \"Arrumei.\""], ["Catadores de cogumelos voltam de cesta vazia", "Floresta dos Cogumelos: zero cogumelos"], ["Peixes: \"Nossa casa sumiu!\"", "Nem o fundo do mar é seguro"], ["Surge algo que até dinossauros temem", "Extinção, parte dois"], ["Uma abóbora sumiu. Brincadeira?", "Halloween cancelado"]], "ru": [["Пропала пекарня", "Мэр: «Я видел, как дыра улыбнулась»"], ["Пропадают пляжные зонтики", "Осталось только море"], ["Снеговики исчезают толпами", "Снежная деревня — теперь просто снег"], ["Страна сладостей: кто это съел?", "Виновник: дыра. Не раскаивается."], ["Неоновые вывески гаснут одна за другой", "Отключение? Нет, города больше нет"], ["Не хватает одного кубика", "«Убрал комнату?» — «Да.»"], ["Грибники вернулись с пустыми корзинами", "Грибной лес: ноль грибов"], ["Рыбы: «Наш дом пропал!»", "Даже на дне моря небезопасно"], ["Появилось то, чего боятся даже динозавры", "Вымирание, часть вторая"], ["Пропала тыква. Розыгрыш?", "Хэллоуин отменён"]], "tr": [["Fırın kayıp ihbarı", "Belediye başkanı: \"Deliğin gülümsediğini gördüm.\""], ["Plaj şemsiyeleri kayboluyor", "Geriye sadece deniz kaldı"], ["Kardan adamlar topluca kayboldu", "Kar Köyü artık sadece kar"], ["Şeker Diyarı soruyor: Kim yedi?", "Suçlu: bir delik. Pişman değil."], ["Neon tabelalar birer birer sönüyor", "Elektrik mi kesildi? Hayır, şehir yok"], ["Bir blok eksik", "\"Odanı topladın mı?\" \"Evet.\""], ["Mantar toplayanlar eli boş döndü", "Mantar Ormanı: sıfır mantar"], ["Balıklar: \"Evimiz gitti!\"", "Denizin dibi bile güvenli değil"], ["Dinozorların bile korktuğu bir şey çıktı", "Yok oluş, ikinci bölüm"], ["Bir balkabağı kayboldu. Şaka mı?", "Cadılar Bayramı iptal"]], "de": [["Bäckerei als vermisst gemeldet", "Bürgermeister: „Ich sah das Loch lächeln.“"], ["Sonnenschirme verschwinden", "Nur das Meer ist übrig"], ["Schneemänner verschwinden reihenweise", "Schneedorf ist jetzt nur noch Schnee"], ["Süßigkeitenland fragt: Wer hat’s gegessen?", "Täter: ein Loch. Keine Reue."], ["Neonschilder gehen eins nach dem anderen aus", "Stromausfall? Nein, die Stadt ist weg"], ["Ein Bauklotz fehlt", "„Zimmer aufgeräumt?“ „Ja.“"], ["Pilzsammler kommen mit leeren Körben heim", "Pilzwald: null Pilze"], ["Fische: „Unser Haus ist weg!“", "Nicht mal die Tiefsee ist sicher"], ["Etwas, vor dem sogar Dinos Angst haben", "Aussterben, Teil zwei"], ["Ein Kürbis ist weg. Ein Streich?", "Halloween abgesagt"]], "fr": [["Une boulangerie portée disparue", "Le maire : « J’ai vu le trou sourire. »"], ["Les parasols disparaissent", "Il ne reste que la mer"], ["Les bonshommes de neige disparaissent en masse", "Village Neige n’est plus que de la neige"], ["Pays Bonbon enquête : qui l’a mangé ?", "Coupable : un trou. Aucun remords."], ["Les enseignes au néon s’éteignent une à une", "Panne ? Non, la ville a disparu"], ["Il manque un cube", "« Tu as rangé ta chambre ? » « Oui. »"], ["Les cueilleurs rentrent panier vide", "Bois des Champignons : zéro champignon"], ["Les poissons : « Notre maison a disparu ! »", "Même le fond de la mer n’est pas sûr"], ["Quelque chose fait peur même aux dinosaures", "Extinction, deuxième partie"], ["Une citrouille a disparu. Une farce ?", "Halloween annulé"]], "ja": [["パン屋がまるごと消えたと通報", "町長「穴が笑うのを見た」"], ["パラソル失踪事件", "海だけが残った"], ["雪だるまが大量に失踪", "雪の村、いまはただの雪"], ["「だれが食べた？」調査開始", "犯人は穴。反省なし"], ["看板が次々に消えた", "停電かと思ったら町がない"], ["ブロックがひとつ足りない", "「部屋片づけた？」「うん」"], ["キノコ狩りに行ったらカゴが空っぽ", "キノコの森、キノコ0本"], ["魚「家がなくなりました」", "海の底も安全じゃない"], ["恐竜もこわがるものが現れた", "絶滅、ふたたび"], ["かぼちゃがひとつ消えた。いたずら？", "ハロウィン中止"]], "zh": [["有人报案：面包店整个不见了", "镇长：“我看见那个洞在笑。”"], ["遮阳伞失踪事件", "只剩下大海了"], ["雪人成批失踪", "雪村，现在只剩雪了"], ["糖果国开始调查：谁吃的？", "凶手：一个洞。毫无悔意。"], ["霓虹招牌一个接一个熄灭", "以为停电了，其实城市没了"], ["少了一块积木", "“房间收拾了吗？”“收拾了。”"], ["去采蘑菇，篮子却是空的", "蘑菇森林：蘑菇0个"], ["鱼：“我们的家不见了！”", "连海底也不安全"], ["出现了连恐龙都怕的东西", "灭绝，第二次"], ["一个南瓜不见了，是恶作剧？", "万圣节取消"]]}
 const LANGUAGES = { en: 'English', ko: '한국어', es: 'Español', pt: 'Português', ru: 'Русский', tr: 'Türkçe', de: 'Deutsch', fr: 'Français', ja: '日本語', zh: '简体中文' }
@@ -45,7 +59,7 @@ const RANK_TEXT = {
   ja: ['ランキング', 'ベストスコア', 'いちばん大きい穴', 'あなた'], zh: ['排行榜', '最高分', '最大的洞', '你'],
 }
 // an empty board invites the first record (11-14 user: per-town boards start empty)
-const NO_RECORD = { en: 'Be the first to set a record!', ko: '첫 기록을 남겨 보세요!', es: '¡Marca el primer récord!', pt: 'Marque o primeiro recorde!', ru: 'Поставь первый рекорд!', tr: 'İlk rekoru sen kır!', de: 'Stell den ersten Rekord auf!', fr: 'Établis le premier record !', ja: '最初の記録を残そう!', zh: '来创下第一个纪录吧!' }
+const NO_RECORD = { en: 'Be the first to set a record!', ko: '아직 기록 없음', es: '¡Marca el primer récord!', pt: 'Marque o primeiro recorde!', ru: 'Поставь первый рекорд!', tr: 'İlk rekoru sen kır!', de: 'Stell den ersten Rekord auf!', fr: 'Établis le premier record !', ja: '最初の記録を残そう!', zh: '来创下第一个纪录吧!' }
 // biggest hole is one board for every town: its title says so (11-14 user "전체")
 const RANK_ALL = { en: 'All towns', ko: '전체', es: 'Todos', pt: 'Geral', ru: 'Все города', tr: 'Tümü', de: 'Alle Orte', fr: 'Toutes les villes', ja: '全体', zh: '全部' }
 // today's goals + in-run cards (11-11 user "1,2,3 하자")
@@ -1201,7 +1215,8 @@ function resetRun() {
   game.startR = startRadius(); hole.r = hole.shown = game.startR
   // 11-22 user "1,2 둘 다 해": the very first run is short (39% left mid-run, never saw the result screen, upgrades or unlocks)
   game.total = game.time = (save.runs === 0 && !RENDER && !BOT && !Q.has('run') ? FIRST_RUN : RUN) + save.up.time * 3
-  Object.assign(game, { score: 0, eaten: 0, combo: 0, comboTime: 0, frenzy: false, finished: false, gold: 0, sizeShown: 1, shake: 0, firstAction: false, doubled: false, more: false, nextTown: false, lastEat: game.total, helped: false, helpOffers: 0, helpOffer: 0, helpCool: 8 })
+  Object.assign(game, { score: 0, eaten: 0, combo: 0, comboTime: 0, frenzy: false, finished: false, gold: 0, sizeShown: 1, shake: 0, firstAction: false, doubled: false, more: false, nextTown: false, lastEat: game.total, helped: false, helpOffers: 0, helpOffer: 0, helpCool: 8, taunts: 0, revenge: 0 })
+  talkOff()
   game.mod = { pull: 1, speed: 1, combo: 1, grow: 1, frenzy: 0 }; game.cards = []; game.cardAt = [...CARD_AT]; game.clock = 0; game.count = 0; game.frenzyCount = 0
   game.ate = []; shot.view = false
   game.holeKind = Q.has('hole') ? clamp(+Q.get('hole') || 0, 0, 3) : (game.trial ?? save.hole ?? 0); game.trial = null; hole.ang = 0; game.tailClock = 0; trail.forEach((h) => { h.life = 0 })
@@ -1316,7 +1331,7 @@ function resumeRun() { if (game.state !== 'pause') return; platform.paused = fal
 
 function endRun(cleared) {
   if (game.finished) return
-  game.finished = true; game.state = 'over'
+  game.finished = true; game.state = 'over'; talkOff()
   fxEnd(); surMarks.forEach((s) => { s.visible = false }); game.sur = []; dropsOff() // true size for the records; marks off for the spit-shot
   platform.message('gameplay_stopped'); setHint('')
   audio.play('end'); audio.music('menu')
@@ -1404,6 +1419,7 @@ function swallow(item, by = hole) {
   }
   { const base = item.base || item.kind, seen = save.seen[save.town]; if (!seen.includes(base)) { seen.push(base); dexPop(base) } }
   objEat(item); if (item.sur) surHit(item)
+  if (item.taunted) { game.revenge++; talkSay(item, pick(TALK[lang].last), 1.6, true); quip.cool = Math.max(quip.cool, 2.5) }
   if (BOT && Q.has('cnt') && game.clock < game.total * 0.35) { const b = baseOf(item); game.cnt = game.cnt || {}; game.cnt[b] = (game.cnt[b] || 0) + 1 } // bot's first 35% of a run ~ a person's whole run (goal counts)
   game.comboTime = 1.4 * game.mod.combo; game.combo++; game.lastEat = game.time; if (by === helper) helper.eaten++
   game.count++; if (game.frenzy) game.frenzyCount++
@@ -1442,6 +1458,42 @@ function floatText(text, x, z, big) {
   span.style.left = `${(fall.vector.x * 0.5 + 0.5) * 100}%`; span.style.top = `${(-fall.vector.y * 0.5 + 0.5) * 100}%`
   if (big) span.style.fontSize = '34px'
   $('float').appendChild(span); setTimeout(() => span.remove(), 800)
+}
+// quip bubbles (TALK above): one at a time over the thing that speaks
+const quip = { el: null, item: null, until: 0, cool: 3, scan: 0, x: 0, y: 0, z: 0, scare: 0 }
+function talkSay(item, text, secs, last) {
+  if (!quip.el) { quip.el = document.createElement('div'); quip.el.id = 'quip'; document.body.appendChild(quip.el) }
+  clearTimeout(quip.timer); quip.el.textContent = text; quip.el.classList.toggle('last', last); quip.el.classList.add('on')
+  quip.item = item; quip.until = game.clock + secs; quip.x = item.x; quip.z = item.z
+  quip.y = last ? 1.5 : Math.min(world.kinds[item.kind].h || item.r * 2, 24) * 0.7 + 1
+}
+// the landmark's last line as it falls in the end-of-run shot (game.clock stops there, so a timer hides it)
+function quipAt(x, y, z, text) {
+  if (!quip.el) { quip.el = document.createElement('div'); quip.el.id = 'quip'; document.body.appendChild(quip.el) }
+  quip.el.textContent = text; quip.el.classList.add('on', 'last'); quip.item = null
+  fall.vector.set(x, y, z).project(camera)
+  quip.el.style.left = `${clamp(fall.vector.x * 0.5 + 0.5, 0.2, 0.8) * 100}%`; quip.el.style.top = `${clamp(-fall.vector.y * 0.5 + 0.5, 0.22, 0.85) * 100}%`
+  clearTimeout(quip.timer); quip.timer = setTimeout(() => quip.el.classList.remove('on'), 1900)
+}
+function talkOff() { quip.item = null; quip.cool = 3; if (quip.el) quip.el.classList.remove('on') }
+function talkTick(dt) {
+  quip.cool -= dt; quip.scan -= dt; quip.scare -= dt
+  if (quip.item && game.clock > quip.until) talkOff()
+  if (!quip.item && quip.cool <= 0 && quip.scan <= 0) {
+    quip.scan = 0.4
+    // the nearest big thing the hole cannot eat yet laughs once per run when the hole comes close
+    let best = null, bd = 9
+    for (const it of world.items) {
+      if (!it.alive || it.mover || it.taunted || it.r < 2.5 || it.r < hole.r * 1.25) continue
+      const d = Math.hypot(it.x - hole.x, it.z - hole.z) - it.r - hole.r
+      if (d < bd) { bd = d; best = it }
+    }
+    if (best) { best.taunted = true; game.taunts++; talkSay(best, pick(TALK[lang].taunt), 2.4, false); quip.cool = 7 }
+  }
+  if (quip.item) {
+    fall.vector.set(quip.x, quip.y, quip.z).project(camera)
+    quip.el.style.left = `${clamp(fall.vector.x * 0.5 + 0.5, 0.2, 0.8) * 100}%`; quip.el.style.top = `${clamp(-fall.vector.y * 0.5 + 0.5, 0.22, 0.85) * 100}%` // tall landmarks put the head off screen
+  }
 }
 function banner(text) { const b = $('banner'); b.textContent = text; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on') }
 // coins pour from a spot in the town to a HUD element (run goal, surprise coins): looks only, the gold is already added
@@ -1854,6 +1906,7 @@ function landFallTick(dt) {
 }
 function landFallStart() {
   land.fall = 0; banner(t('collapse')); audio.play('huge', 1, 0.7); audio.play('levelup', 0.8)
+  quipAt(land.x, land.h * 0.75, land.z, pick(TALK[lang].last))
   for (let i = 0; i < 3; i++) dustRing(land.x, land.z, land.r * (1.1 + i * 0.4))
   burst(land.x, land.z, 60, 2.4, 0xd8cbb8)
   $('shotHpText').textContent = t('collapse'); $('shot').classList.add('fell')
@@ -1938,7 +1991,13 @@ function eat(item, dt, h = hole) {
 function updateWorld(dt) {
   for (const item of world.movers) {
     if (!item.alive) continue
-    item.along += item.dir * item.speed * dt
+    // people the hole can eat run away from it (12-10, same reason as TALK): turn on their street, twice as fast
+    if (item.base === 'person' && item.r < hole.r * 0.98 && Math.hypot(item.x - hole.x, item.z - hole.z) < hole.r * 2 + 5) {
+      const away = Math.sign(item.axis ? item.z - hole.z : item.x - hole.x) || item.dir
+      if (!item.scared && quip.scare <= 0) { quip.scare = 0.35; floatText('!', item.x, item.z) }
+      item.dir = away; item.scared = 1
+    } else if (item.scared) item.scared = Math.max(0, item.scared - dt)
+    item.along += item.dir * item.speed * (item.scared ? 2 : 1) * dt
     if (item.along > WORLD + 4) item.along = -WORLD - 4
     if (item.along < -WORLD - 4) item.along = WORLD + 4
     placeMover(item)
@@ -2022,6 +2081,7 @@ function tick(dt) {
   helperTick(dt)
   fxTick(dt); surTick(); dropTick(dt)
   updateWorld(dt)
+  talkTick(dt)
   helpCheck(dt)
   game.comboTime -= dt
   if (game.comboTime <= 0) game.combo = 0
@@ -2641,7 +2701,7 @@ if (RENDER) window.__render = {
     for (let i = 0; i < frames && game.state === 'run'; i++) { renderClock += 1 / 60; tick(1 / 60); updateFallers(1 / 60); updateSparks(1 / 60); updateView(1 / 60, renderClock * 1000) }
     if (this.view) this.view(camera, hole)
     if (draw) renderer.render(scene, camera)
-    return { time: game.time, r: hole.r, state: game.state, castle: world.items.find((x) => x.kind === 'castle')?.alive, clock: renderClock }
+    return { time: game.time, r: hole.r, state: game.state, taunts: game.taunts, revenge: game.revenge, castle: world.items.find((x) => x.kind === 'castle')?.alive, clock: renderClock }
   },
   // twin(spread, flip): recording only, holds the twin holes apart (spread > 1) and picks which one pulls last
   twin(spread, flip = false) { twinSpread = spread; twinFlip = flip },
@@ -2662,6 +2722,9 @@ if (RENDER) window.__render = {
   juice(o = {}) { Object.assign(juice, o); rimMaterial.color.set(juice.eyes ? SKINS[save.skin].color : 0x8a8a92); return { ...juice } },
   caption(text) { let c = document.getElementById('cap'); if (!c) { c = document.createElement('div'); c.id = 'cap'; c.style.cssText = 'position:fixed;left:0;right:0;top:19%;z-index:9;text-align:center;font-size:42px;line-height:1.15;color:#fff;-webkit-text-stroke:8px #24183f;paint-order:stroke fill;padding:0 16px'; document.body.appendChild(c) } c.textContent = text },
 }
-if (BOT || RENDER || Q.has('debug')) window.__gt = { quality, pauseRun, attendOpen, attGold, trophyPop, renderer, shot, land, landHp, isFallen, twins, trail, HOLES, renderLobby, ranks, offerCards, rollGoals, goalsAfterRun, openPanel, countdown, size, game, hole, world, save, THEMES, startRun, sync, audio, platform, helper, offerHelp, helperStart, camera, objPick, objDone, surHit, sizeFx, dropSpawn, extra: () => ({ obj: game.obj && { ...game.obj }, sur: game.sur.filter((it) => it.sur).length, marks: game.sur.filter((it) => it.sur && it.mark.visible).length, fx: game.fx.length, drops: drops.filter((d) => d.state).length }), icons, NEWS, TOWN_NAMES, get lang() { return lang }, get size() { return size() } }
+// 첫 입력 검사(gamedev-kit/web/play_check): 판 중 구멍 위치, 그 밖에는 null
+window.__playType = 'move'
+window.__play = () => game.state === 'run' ? [Math.round(hole.x * 10), Math.round(hole.z * 10)] : null
+if (BOT || RENDER || Q.has('debug')) window.__gt = { quip, quality, pauseRun, attendOpen, attGold, trophyPop, renderer, shot, land, landHp, isFallen, twins, trail, HOLES, renderLobby, ranks, offerCards, rollGoals, goalsAfterRun, openPanel, countdown, size, game, hole, world, save, THEMES, startRun, sync, audio, platform, helper, offerHelp, helperStart, camera, objPick, objDone, surHit, sizeFx, dropSpawn, extra: () => ({ obj: game.obj && { ...game.obj }, sur: game.sur.filter((it) => it.sur).length, marks: game.sur.filter((it) => it.sur && it.mark.visible).length, fx: game.fx.length, drops: drops.filter((d) => d.state).length }), icons, NEWS, TOWN_NAMES, get lang() { return lang }, get size() { return size() } }
 window.addEventListener('error', (e) => console.error('page error', e.message))
 boot()
