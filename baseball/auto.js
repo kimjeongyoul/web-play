@@ -1,7 +1,8 @@
 // Mochi Baseball: a plate appearance played with no pictures, by a stand-in of a given skill (the same loop tools/balance.mjs uses).
 // The game uses it for the half-innings the player did not pick (role 'pit' -> our batting is AUTO, role 'bat' -> our pitching is AUTO),
 // and keeps a short story of the half: hits, runs and the one play worth a line (BALANCE.md '역할').
-import { batterOf, countPitch, advance, nextBatter, aiPitch, aiSwing, playerSwing, resolvePlay, makePitch, throwAt, qualityOf, botPitch, gaugeResult, gaugeSweep, GAUGE, botSwing, inZone } from './sim.js?v=2628966'
+import { batterOf, countPitch, advance, nextBatter, aiPitch, aiSwing, playerSwing, resolvePlay, makePitch, throwAt, qualityOf, botPitch, gaugeResult, gaugeSweep, GAUGE, botSwing, inZone } from './sim.js?v=21a0b6a'
+import { batMod, pitMod } from './perks.js?v=21a0b6a'
 
 // the stand-in for the side the player did not pick: a little under a fair player (0.7), so playing it yourself still pays
 export const AUTO_SKILL = 0.6
@@ -16,13 +17,15 @@ export function autoPA(m, o) {
       const p = aiPitch(rival.pit, m.balls, m.strikes, rnd), e = botSwing(p, m.strikes, o.skill, rnd, o.eye || 0)
       if (e === null) res = countPitch(m, inZone(p.cx, p.cy) ? 'strike' : 'ball')
       else {
-        const s = playerSwing(e, p, bat, rival.win * (o.winK || 1), rnd)
+        const bm = batMod(o.perks && o.perks.bat, m, p) // traits (perks.js): only tools/balance.mjs passes them, the game's AUTO half has none
+        const s = playerSwing(e, p, bm.pow ? { ...bat, pow: Math.min(1, bat.pow + bm.pow) } : bat, rival.win * (o.winK || 1) * bm.win, rnd)
         if (s.cls === 'miss') res = countPitch(m, 'strike')
         else if (s.cls === 'foul') { countPitch(m, 'foul'); continue }
         else play = resolvePlay(s.L, { def: rival.def, run: bat.spd, first: !!m.bases[0], outs: m.outs, wet: rival.theme === 'rain' }, rnd)
       }
     } else { // we pitch
-      const pit = o.pit || mine.pit, plan = botPitch(bat, o.last || '', m.strikes, o.skill, rnd, gaugeSweep(rival.lg, m.inning)); o.rep = plan.type === o.last ? (o.rep || 0) + 1 : 0; o.last = plan.type
+      const plan = botPitch(bat, o.last || '', m.strikes, o.skill, rnd, gaugeSweep(rival.lg, m.inning)); o.rep = plan.type === o.last ? (o.rep || 0) + 1 : 0; o.last = plan.type
+      const p0 = o.pit || mine.pit, pm = pitMod(o.perks && o.perks.pit, m, plan.type), pit = o.perks ? { ...p0, v: p0.v * pm.v, brk: p0.brk * pm.brk, goldK: (p0.goldK || 1) * pm.gold } : p0
       const g = gaugeResult(plan.u, plan.type, pit.goldK), gold = g.cls === 'perfect'; if (o.gauge) o.gauge[g.cls]++
       const [cx, cy] = throwAt(plan.tx, plan.ty, g.m, pit.ctrl, rnd), p = makePitch(plan.type, pit.v * (gold ? GAUGE.bonus.v : 1), cx, cy, pit.brk * (gold ? GAUGE.bonus.brk : 1))
       const s = aiSwing(bat, p, qualityOf(g.m), o.rep, m.strikes, rnd, pit)

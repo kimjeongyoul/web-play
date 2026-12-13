@@ -1,20 +1,22 @@
 // Mochi Baseball: drawing, feel, cameras, the flow of a match, screens, settings, the portal bridge. The rules live in sim.js.
-import { makeVoxelKid } from './voxel.js?v=2628966'
-import { numberTextures, THREE, makeKid, wearGear, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=2628966'
-import { buildStadium } from './stadium.js?v=2628966'
-import { K, ZONE, useZone, zoneScale, platoon, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, botGaugeU, extend, fenceR } from './sim.js?v=2628966'
-import { TEAMS, LEAGUES, MINE, rivalSide, mySide, myLineup, lineupOf } from './teams.js?v=2628966'
+import { makeVoxelKid } from './voxel.js?v=21a0b6a'
+import { numberTextures, THREE, makeKid, wearGear, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=21a0b6a'
+import { buildStadium } from './stadium.js?v=21a0b6a'
+import { K, ZONE, useZone, zoneScale, platoon, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, aiPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, botGaugeU, extend, fenceR } from './sim.js?v=21a0b6a'
+import { TEAMS, LEAGUES, MINE, rivalSide, mySide, myLineup, lineupOf } from './teams.js?v=21a0b6a'
 import { STATS, PMAX, DRILLS, DRILL_KEYS, TR, fresh, meanF, capOf, medalOf, gainOf, grow, costOf, matchCoins, nextDrill, levelOf, LV, SIDE_STATS, sidesOf, trainedPit, trainedLineup, winKOf, ringOf, eyeOf, kingsTrain, GEAR, GEAR_KEYS, GEAR_LV, gearCost, gearP, gearAdd,
-  bullpenMitt, bullpenSweep, scoreMitt, LT, ltSweep, ltScore, ltNext, spinType, spinSweep, spinMitt, SPIN_GREEN, scoreSpin, tossPitch, scoreToss, bpPitch, bpScore, BP_FLAGS, TRACK_PIT, trackDot, scoreTrack } from './train.js?v=2628966'
-import { TEXT, LANGS } from './text.js?v=2628966'
-import { autoHalf, AUTO_SKILL } from './auto.js?v=2628966'
-import { SEASON, newSeason, recordMine, table, regularDone, myPlace, finalOf } from './season.js?v=2628966'
-import { audio } from './sound.js?v=2628966'
-import { drawGrip, drawThrow, drawBreak, SPIN, SEAM_AXIS } from './grip.js?v=2628966'
-import { NOTES } from './notes.js?v=2628966'
-import { GOALS, ST0, BOARDS, LOCAL_BOARD } from './goals.js?v=2628966'
+  bullpenMitt, bullpenSweep, scoreMitt, LT, ltSweep, ltScore, ltNext, spinType, spinSweep, spinMitt, SPIN_GREEN, scoreSpin, tossPitch, scoreToss, bpPitch, bpScore, BP_FLAGS, TRACK_PIT, trackDot, scoreTrack } from './train.js?v=21a0b6a'
+import { TEXT, LANGS } from './text.js?v=21a0b6a'
+import { autoHalf, AUTO_SKILL } from './auto.js?v=21a0b6a'
+import { EV, evKind, evStart, evResult } from './events.js?v=21a0b6a'
+import { SEASON, newSeason, recordMine, table, regularDone, myPlace, finalOf, tierSide, tierCoins } from './season.js?v=21a0b6a'
+import { audio } from './sound.js?v=21a0b6a'
+import { drawGrip, drawThrow, drawBreak, SPIN, SEAM_AXIS } from './grip.js?v=21a0b6a'
+import { NOTES } from './notes.js?v=21a0b6a'
+import { GOALS, ST0, BOARDS, LOCAL_BOARD } from './goals.js?v=21a0b6a'
+import { PERKS, PERK_KEYS, batMod, pitMod, perksOwed, perkDeal, perkClean } from './perks.js?v=21a0b6a'
 
-const BUILD = '2628966'
+const BUILD = '21a0b6a'
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug'), TURBO = Math.max(1, +Q.get('turbo') || 1) // ?turbo=6: the check tool plays six times faster
 // the kids' look: 'round' (live default) or 'voxel'; ?chars=voxel / ?chars=round overrides it (2026-11-29 the user is choosing)
 const CHARS_DEFAULT = 'round', CHARS = Q.get('chars') === 'voxel' || Q.get('chars') === 'round' ? Q.get('chars') : CHARS_DEFAULT
@@ -38,12 +40,21 @@ save.xp = { pit: Math.max(0, Math.floor(+(save.xp && save.xp.pit) || 0)), bat: M
 save.gear = Object.fromEntries(GEAR_KEYS.map((k) => [k, Math.max(0, Math.min(GEAR_LV.max, Math.floor(+(save.gear && save.gear[k]) || 0)))]))
 save.armRest = !!save.armRest; save.trDone = Array.isArray(save.trDone) ? save.trDone.filter((k) => DRILLS[k]) : []; save.drills = +save.drills || 0
 // goals (goals.js): counters and the goals whose coins were taken
+// 12-13 map seasons (season.js TIER): save.tier = the season on the map now; Season 1 keeps save.stars / save.gold, Season n ≥ 2 its own in save.tiers[n]
+save.tiers = save.tiers && typeof save.tiers === 'object' ? save.tiers : {}; for (const n in save.tiers) { const o = save.tiers[n]; if (!o || typeof o !== 'object') delete save.tiers[n]; else { o.stars = o.stars && typeof o.stars === 'object' ? o.stars : {}; o.gold = o.gold && typeof o.gold === 'object' ? o.gold : {} } }
+save.perks = { pit: perkClean('pit', save.perks && save.perks.pit), bat: perkClean('bat', save.perks && save.perks.bat) }
 save.st = Object.fromEntries(Object.keys(ST0).map((k) => [k, Math.max(0, Math.floor(+(save.st && save.st[k]) || 0))])); save.goals = save.goals && typeof save.goals === 'object' ? save.goals : {}
 const writeSave = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)) } catch {} }
 let lang = TEXT[Q.get('lang')] ? Q.get('lang') : TEXT[save.lang] ? save.lang : String(navigator.language || 'en').startsWith('ko') ? 'ko' : 'en'
 const t = (key, vars) => { let s = TEXT[lang][key] ?? TEXT.en[key] ?? key; if (vars) for (const k in vars) s = s.replace('{' + k + '}', vars[k]); return s }
 const teamName = (i) => t('tm_' + TEAMS[i].id)
-const isOpen = (i) => i === 0 || (save.stars[TEAMS[i - 1].id] || 0) >= 1 || Q.has('all')
+const NO_TIER = { stars: {}, gold: {} }
+const tierOf = (n = save.tier) => n === 1 ? { stars: save.stars, gold: save.gold } : save.tiers[n] || NO_TIER // read only (an unplayed season: empty)
+const cs = () => tierOf().stars, cg = () => tierOf().gold
+const clearedIn = (n) => TEAMS.filter((tm) => (tierOf(n).stars[tm.id] || 0) >= 1).length
+const tierTop = () => { let n = 1; while (clearedIn(n) >= TEAMS.length) n++; return n } // the highest open season
+save.tier = Math.max(1, Math.min(tierTop(), Math.floor(+save.tier || 1)))
+const isOpen = (i) => i === 0 || (cs()[TEAMS[i - 1].id] || 0) >= 1 || Q.has('all')
 
 // ---------------------------------------------------------------- portal (Playgama bridge)
 const game = { state: 'load', time: 0, team: 0, phase: '', pt: 0, adHold: false, hitstop: 0, shake: 0, slow: 1, slowT: 0, auto: false, skill: 0.7, turbo: TURBO, skip: false, frameDt: 0, freeMore: true }
@@ -305,9 +316,10 @@ let fl = null, pl = null, runners = [], foul = null
 const PITCH_UI = { up: 1, aim: 1, flight: 1, call: 1 }
 function setPhase(p) {
   game.phase = p; game.pt = 0; game.skip = false
+  if (p === 'up') game.evHold = evCheck() // an event at-bat: a short pause with the band before the pitch
   if (p !== 'flight') $('tapFinger').classList.remove('on')
   const mine = !!M && M.half === 0 && !!PITCH_UI[p], dr = !!drill // the pitch buttons and the hot/cold key only while the player is on the mound (not in a drill)
-  $('pitches').classList.toggle('hide', !mine || dr); $('gauge').classList.toggle('hide', p !== 'gauge' && p !== 'mywind'); $('legend').classList.toggle('hide', !mine || dr); $('grip').classList.toggle('hide', !mine || (p !== 'up' && p !== 'aim') || (dr && drill.key !== 'spin')); $('who').classList.toggle('hide', p === 'intro' || p === 'end' || p === 'auto' || dr)
+  $('pitches').classList.toggle('hide', !mine || dr); $('gauge').classList.toggle('hide', p !== 'gauge' && p !== 'mywind'); $('legend').classList.toggle('hide', !mine || dr); $('grip').classList.toggle('hide', !mine || (p !== 'up' && p !== 'aim') || (dr && drill.key !== 'spin') || game.time < (game.evGripT || 0)); $('who').classList.toggle('hide', p === 'intro' || p === 'end' || p === 'auto' || dr)
   gripGo()
 }
 const faceTo = (k, x, z) => { const dx = x - k.root.position.x, dz = z - k.root.position.z; if (dx * dx + dz * dz > 0.0004) k.root.rotation.y = Math.atan2(dx, dz) }
@@ -316,16 +328,16 @@ function startRun(idx = save.sel, fin = false) {
   idx = Math.max(0, Math.min(TEAMS.length - 1, idx | 0)); game.team = idx; game.final = fin
   if (rvSet) dropSet(rvSet)
   // the Kings train with me; my eye shows a late ring earlier, my contact widens the timing windows
-  rv = kingsTrain(rivalSide(idx), save.train); rv.ring = ringOf(rv.ring, playP()); rv.win *= winKOf(playP()); applyTraining(save.armRest); drill = null; $('hud').classList.remove('drill')
+  rv = tierSide(kingsTrain(rivalSide(idx), save.train), save.tier); rv.ring = ringOf(rv.ring, playP()); rv.win *= winKOf(playP()); applyTraining(save.armRest); drill = null; $('hud').classList.remove('drill')
   rv.win *= SEASON.hard(seasonOf(rv.lg).n) // a later season is a little harder
   rvSet = makeSet(rv.look, rv); M = newMatch(rv, me, fin ? SEASON.FINAL_INN : undefined)
   // 12-05 roles: the half the player did not pick plays itself (auto.js), as a fair stand-in a little under a good player
   game.role = save.role || 'both'; game.ao = [{ skill: AUTO_SKILL, pit: myPit }, { skill: AUTO_SKILL, eye: eyeOf(playP()), winK: 1 }] // rv.win already has my contact in it
   stadium.setTheme(rv.theme, rv.look)
   hideAll(); $('hud').classList.remove('hide'); setupHud(); updateHud(); hint('')
-  game.state = 'run'; game.freeMore = true; game.cyc = new Set(); game.x2 = false; game.np = [0, 0]; game.no = [0, 0]; game.gs = { perfect: 0, good: 0, miss: 0 }; game.prevOuts = 0; game.t0 = game.time; aim.last = ''; aim.rep = 0; timers.length = 0; fl = pl = foul = null
+  game.state = 'run'; game.freeMore = true; game.cyc = new Set(); game.x2 = false; game.np = [0, 0]; game.no = [0, 0]; game.gs = { perfect: 0, good: 0, miss: 0 }; game.ev = { done: new Set(), on: null }; game.evCoins = 0; game.evHold = 0; game.prevOuts = 0; game.t0 = game.time; aim.last = ''; aim.rep = 0; timers.length = 0; fl = pl = foul = null
   setSides(); camMode('intro'); setPhase('intro')
-  card(`${MINE.abbr}  ${t('vs')}  ${rv.abbr}`, teamName(idx) + (myPit.tired ? '  ·  ' + t('tired') : '')); audio.play('intro'); stadium.cheer = 0.6
+  card(`${MINE.abbr}  ${t('vs')}  ${rv.abbr}`, teamName(idx) + (save.tier > 1 ? '  ·  ' + t('season', { n: save.tier }) : '') + (myPit.tired ? '  ·  ' + t('tired') : '')); audio.play('intro'); stadium.cheer = 0.6
   audio.unlock(); applyVolume(); last = performance.now()
   platform.message('gameplay_started'); platform.track('match_start', { team: rv.id, runs: save.runs }); window.kvCount?.('play')
 }
@@ -440,7 +452,8 @@ function startGauge() {
   aim.on = false; aim.g = { t: 0, sweep: drill ? drillSweep() : gaugeSweep(rv.lg, M.inning), u: 0, prev: 0 }
   if (!drill && !save.easeG && !game.auto) { aim.g.sweep *= 1.7; save.easeG = 1; writeSave() } // 12-05 first 60 s: the first match pitch ever has a slow needle, once
   reticle.visible = !drill || drill.key !== 'longtoss'; reticle.position.set(aim.x, aim.y, -0.02); retOut.scale.setScalar(0.11)
-  const g = GAUGE.gold[aim.type] * myPit.goldK; $('gaugeGold').style.left = (50 - g * 100) + '%'; $('gaugeGold').style.width = (g * 200) + '%'
+  aim.pm = drill ? null : pitMod(save.perks.pit, M, aim.type) // 12-13 my pitcher's traits at this count (perks.js)
+  const g = GAUGE.gold[aim.type] * myPit.goldK * (aim.pm ? aim.pm.gold : 1); $('gaugeGold').style.left = (50 - g * 100) + '%'; $('gaugeGold').style.width = (g * 200) + '%'
   $('gaugeGreen').style.left = (50 - GAUGE.green * 100) + '%'; $('gaugeGreen').style.width = (GAUGE.green * 200) + '%'
   $('gauge').className = 'gauge'; $('needle').style.left = '0%'
   setPhase('gauge'); hint(save.tutPitch < 2 ? 'hintGauge' : '')
@@ -454,7 +467,7 @@ function stepGauge(dt) {
 function stopGauge(u = aim.g.u) {
   if (game.phase !== 'gauge') return
   aim.botU = undefined; $('needle').style.left = (u * 100) + '%'
-  const r = gaugeResult(u, aim.type, myPit.goldK); $('gauge').className = 'gauge ' + r.cls
+  const r = gaugeResult(u, aim.type, myPit.goldK * (aim.pm ? aim.pm.gold : 1)); $('gauge').className = 'gauge ' + r.cls
   if (game.gs) game.gs[r.cls]++
   if (drill && drill.key === 'longtoss') return ltThrow(r)
   throwPitch(aim.x, aim.y, r)
@@ -463,11 +476,12 @@ function throwPitch(tx, ty, r) {
   if (typeof r === 'number') r = { cls: r <= 0 ? 'perfect' : r < 0.5 ? 'good' : 'miss', m: r } // old callers (__dbg)
   const b = batterOf(M), gold = r.cls === 'perfect'; aim.on = false; hint(''); reticle.visible = false; landMark.visible = false
   aim.rep = aim.type === aim.last ? aim.rep + 1 : 0; aim.last = aim.type
-  let [cx, cy] = throwAt(tx, ty, r.m, myPit.ctrl), brk = myPit.brk * (gold ? GAUGE.bonus.brk : 1)
+  const pm = !drill && aim.pm, pit = pm ? { ...myPit, v: myPit.v * pm.v, brk: myPit.brk * pm.brk } : myPit
+  let [cx, cy] = throwAt(tx, ty, r.m, myPit.ctrl), brk = pit.brk * (gold ? GAUGE.bonus.brk : 1)
   if (drill && drill.key === 'spin' && r.cls === 'good') { // a mixed spin breaks less: it starts on the ring's line and ends next to the mitt
     const f = makePitch(aim.type, myPit.v, tx, ty, brk, 0.2, save.hand); cx = tx - (1 - SPIN_GREEN) * f.bx + rnd(-0.02, 0.02); cy = ty - (1 - SPIN_GREEN) * f.by + rnd(-0.02, 0.02); brk *= SPIN_GREEN }
-  const p = makePitch(aim.type, myPit.v * rnd(0.98, 1.03) * (gold ? GAUGE.bonus.v : 1), cx, cy, brk, 0.2, save.hand), q = qualityOf(r.m)
-  fl = { pitch: p, t: 0, mine: true, ai: drill ? { swing: false } : aiSwing(b, p, q, aim.rep, M.strikes, Math.random, myPit), q, done: false, tx, ty, cls: r.cls, gold }
+  const p = makePitch(aim.type, pit.v * rnd(0.98, 1.03) * (gold ? GAUGE.bonus.v : 1), cx, cy, brk, 0.2, save.hand), q = qualityOf(r.m)
+  fl = { pitch: p, t: 0, mine: true, ai: drill ? { swing: false } : aiSwing(b, p, q, aim.rep, M.strikes, Math.random, pit), q, done: false, tx, ty, cls: r.cls, gold }
   landMark.position.set(cx, cy, -0.015); landRing.material.color.set(gold ? 0xffd84a : r.cls === 'good' ? 0x7dff8a : 0xff5a5a)
   banner(t(drill && drill.key === 'spin' ? (gold ? 'sp_clean' : r.cls === 'good' ? 'sp_mixed' : 'sp_slip') : gold ? 'perfect' : r.cls === 'good' ? 'good' : 'miss'), (gold ? 'good' : r.cls === 'good' ? 'cool' : 'bad') + ' gw', '', 0.7) // under the gauge, away from the thumb
   if (gold) { audio.play('lock'); if (save.tutPitch < 9) { save.tutPitch++; writeSave() } }
@@ -525,7 +539,8 @@ function stepFlight(dt) {
     if (fl.swung && !fl.done && fl.t >= fl.contactAt) {
       fl.done = true
       if (!drill || drill.key !== 'track') { // pitch tracking: only the swing / take counts, the ball goes on to the mitt
-        const res = playerSwing(fl.e, p, batterOf(M), rv.win)
+        const bt = batterOf(M), bm = drill ? null : batMod(save.perks.bat, M, p) // 12-13 my batter's traits at this count (perks.js)
+        const res = playerSwing(fl.e, p, bm && bm.pow ? { ...bt, pow: Math.min(1, bt.pow + bm.pow) } : bt, rv.win * (bm ? bm.win : 1))
         fl.cls = res.cls
         if (res.cls === 'foul') return foulBall()
         if (res.cls !== 'miss') return startPlay(res.L, res.cls)
@@ -663,12 +678,32 @@ function celebrate() {
 function endPA() {
   if (drill) return drillNext()
   const half = M.half; game.no[half] += M.outs - game.prevOuts
-  const r = nextBatter(M); game.prevOuts = r === '' ? M.outs : 0
+  const r = nextBatter(M); game.prevOuts = r === '' ? M.outs : 0; evAfter(r)
   pl = null; fl = null; foul = null; game.slow = 1
   for (const x of runners) if (x.out) x.kid.root.visible = false
   if (r === 'over') { endMatch(); return }
   if (r === 'half') { beginHalf(); return }
   batterUp()
+}
+// 12-13 event at-bats (events.js): a big moment gets a band and a short pause before the pitch; pulling it off = the clutch gold star
+// (counts on a win, like every gold star) + coins at once
+function evBand(text, sub, cls) { const e = $('evBand'); $('evText').textContent = text; $('evSub').textContent = sub; e.className = ''; void e.offsetWidth; e.className = 'on ' + cls }
+function evCheck() {
+  const e = game.ev; if (drill || !M || M.over || game.state !== 'run' || !e || e.on) return 0
+  const k = evKind(M, e.done); if (!k) return 0
+  e.done.add(k); e.on = evStart(M, k)
+  const wait = game.evOkAt !== undefined && game.time - game.evOkAt < 1.6 ? 1.4 : 0 // the last band (a success) is still up
+  const show = () => { evBand(t('ev_' + k), t('evSub', { n: EV.coins }), M.half === 1 ? 'chance' : 'risk'); audio.play('charge'); if (M.half === 0) { game.evGripT = game.time + EV.hold + 0.75; $('grip').classList.add('hide'); later(EV.hold + 0.8, () => { if (game.state === 'run' && M.half === 0 && (game.phase === 'aim' || game.phase === 'up') && aim.type && !aim.on && !drill) { $('grip').classList.remove('hide'); showGrip(aim.type); gripGo() } }) } } // the grip card waits under the band, back as it fades
+  if (wait) later(wait, show); else show()
+  platform.track('event_pa', { k }); return EV.hold + wait
+}
+function evAfter(r) {
+  const e = game.ev && game.ev.on; if (!e) return
+  const res = evResult(e, M, r)
+  if (res < 0) return
+  game.ev.on = null; if (!res) { $('evBand').className = ''; return }
+  M.gold.clutch = true; save.coins += EV.coins; game.evCoins += EV.coins; game.evOkAt = game.time
+  evBand(t('evOk_' + e.k), t('evGot', { n: EV.coins }), 'ok'); audio.play('gold'); buzz(80); platform.track('event_ok', { k: e.k })
 }
 function endMatch() {
   setPhase('end'); hint(''); $('speed').classList.remove('on'); updateHud(); hideCard(); ring.visible = false; reticle.visible = false; landMark.visible = false; ballG.visible = false; ballShadow.visible = false
@@ -692,19 +727,21 @@ function endRun(done = true) {
   platform.message('gameplay_stopped'); hideAll(); $('banner').className = ''; hideCard(); mySet.bat.bat.visible = true
   if (!done) { if (drill) { drillClear(); showHub() } else toMap(); return }
   game.state = 'over'; save.runs++
-  const s = starsOf(M), id = rv.id, old = save.stars[id] || 0, g = save.gold[id] || []
+  if (save.tier > 1) save.tiers[save.tier] ||= { stars: {}, gold: {} }
+  const S = tierOf(), top0 = tierTop(), s = starsOf(M), id = rv.id, old = S.stars[id] || 0, g = S.gold[id] || []
   // coins (train.js matchCoins): a win by league, new stars and new gold stars on top; a match also rests the arm
-  const coins = matchCoins(rv, M.result, Math.max(0, s.stars - old), s.gold.filter((x) => !g.includes(x)).length); save.coins += coins; save.armRest = false
-  save.stars[id] = Math.max(old, s.stars); save.gold[id] = [...new Set([...g, ...s.gold])]
+  const coins = Math.round(matchCoins(rv, M.result, Math.max(0, s.stars - old), s.gold.filter((x) => !g.includes(x)).length) * tierCoins(save.tier)); save.coins += coins; save.armRest = false
+  S.stars[id] = Math.max(old, s.stars); S.gold[id] = [...new Set([...g, ...s.gold])]
+  if (tierTop() > top0) { setTimeout(() => toast(t('tierOpen', { n: tierTop() }), true), 1300); platform.track('season_open', { n: tierTop() }) } // all 12 cleared: the next season opens
   seasonAfter(id); for (const sd of sidesOf(game.role)) addXp(sd, M.result === 'win' ? LV.xp.win : LV.xp.lose) // the players who played this match
   if (M.result === 'win' && game.team + 1 < TEAMS.length && save.sel === game.team) save.sel = game.team + 1
   const st = save.st, win = M.result === 'win'; if (win) { st.wins++; if (M.score[0] === 0) st.shutout++; if (M.mercy) st.mercy++; if (M.gold.walkoff) st.walkoff++ }
   if (M.gold.slam) st.slam++; if (M.gold.kside) st.kside++; if ([1, 2, 3, 4].every((n) => game.cyc?.has(n))) st.cycle++
-  writeSave(); applyVolume(); showResult(s, old, coins); goalsNews(); ranks.send()
+  writeSave(); applyVolume(); showResult(s, old, coins + game.evCoins); goalsNews(); ranks.send()
   platform.track('match_done', { team: id, result: M.result, us: M.score[1], them: M.score[0], stars: s.stars, coins })
 }
 // 12-05 the season (season.js): my first result against a team counts; the final ends the season (a cup, coins, the next season)
-function seasonOf(lg) { save.season ||= {}; return (save.season[lg] ||= newSeason(lg)) }
+function seasonOf(lg) { save.season ||= {}; const k = save.tier > 1 ? lg + 't' + save.tier : lg; return (save.season[k] ||= newSeason(lg)) } // a league season per map season
 function seasonAfter(id) {
   const lg = rv.lg, s = seasonOf(lg)
   if (game.final) {
@@ -715,13 +752,13 @@ function seasonAfter(id) {
   }
   if (!recordMine(s, game.team, M.score[1], M.score[0])) return
   const done = regularDone(s), f = done && finalOf(s)
-  setTimeout(() => toast(f && f.mine ? t('finalIn') : t('placeNow', { n: myPlace(s) }), !!(f && f.mine)), 900)
+  setTimeout(() => toast(f && f.mine ? t('finalIn') : t('placeNow', { n: myPlace(s) }), true), 900) // at the top: at the bottom it sat on the result buttons (PC)
   if (done) platform.track('season_regular', { lg, place: myPlace(s), final: !!(f && f.mine) })
 }
 const tmName = (id) => (id === 'me' ? 'MOCHI' : teamName(id))
 function renderTable(lg) {
   const s = seasonOf(lg), f = finalOf(s), body = $('panelBody')
-  $('panelTitle').textContent = t(LEAGUES[lg]) + ' · ' + t('season', { n: s.n }); $('panelClose').textContent = t('close'); body.className = 'list rank'
+  $('panelTitle').textContent = t(LEAGUES[lg]) + ' · ' + t('season', { n: save.tier }) + (s.n > 1 ? ' · ' + t('round', { n: s.n }) : ''); $('panelClose').textContent = t('close'); body.className = 'list rank'
   const rows = table(s).map((r, k) => `<div class="rk${r.id === 'me' ? ' me' : ''}"><b>${k + 1}</b><span>${tmName(r.id)}</span><em>${t('wl', { w: r.w, l: r.l })}</em></div>`).join('')
   let foot = `<p class="tblNote">${t('gamesLeft', { n: 4 - Object.keys(s.mine).length })}</p>`
   if (f && f.mine) foot = `<p class="tblNote">${t('finalIn')}</p><button class="go" id="finalGo">${t('finalGo')}</button>`
@@ -749,7 +786,7 @@ function simulate(dt) {
     case 'intro': if (drill) { if (game.pt > 1.6 || (skip && game.pt > 0.3)) drillBegin(); break } if (game.pt > 2.3 || (skip && game.pt > 0.4)) beginHalf(); break
     case 'half': if (game.pt > 1.5 || (skip && game.pt > 0.3)) { hideCard(); setPhase('up') } break
     case 'auto': if (game.pt > game.autoDur || (skip && game.pt > 0.3)) { hideCard(); game.prevOuts = 0; if (game.autoRes.next === 'over' || M.over) endMatch(); else beginHalf() } break
-    case 'up': if (game.pt > 0.45) { if (M.half === 1) startWindup(); else { setPhase('aim'); if (save.tutPitch < 2 && !(drill && drill.key === 'longtoss')) hint('hintPitch') } } break
+    case 'up': if (game.pt > 0.45 + (skip ? 0 : game.evHold)) { if (M.half === 1) startWindup(); else { setPhase('aim'); if (save.tutPitch < 2 && !(drill && drill.key === 'longtoss')) hint('hintPitch') } } break
     case 'toss': stepToss(dt); break
     case 'aim': stepAim(dt); break
     case 'gauge': stepGauge(dt); break
@@ -821,12 +858,16 @@ const view = $('view')
 // a finger down on the aim: the grip card steps aside while it aims (a pitch button brings it back)
 view.addEventListener('pointerdown', (e) => {
   audio.unlock(); if (game.state !== 'run' || game.auto) return
+  game.taps = (game.taps || 0) + 1 // play_check: taps the match took (a swing, the gauge, an aim, a skip)
   if (game.phase === 'flight' && fl && !fl.mine) swing()
   else if (game.phase === 'gauge') { if (aim.g.t > 0.12) stopGauge() }
   else if (game.phase === 'aim') { $('grip').classList.add('hide'); aim.on = true; aim.t = 0; aim.id = e.pointerId; aimAt(e.clientX, e.clientY, e.pointerType === 'touch'); try { view.setPointerCapture(e.pointerId) } catch {} }
   else if (game.phase !== 'windup' && game.phase !== 'play' && game.phase !== 'up') game.skip = true
   else if (game.phase === 'play' && pl && pl.t > 1.2) { pl.t = Math.max(pl.t, Math.max(pl.play.tEnd, pl.tB + 0.25) - 0.05); for (const r of runners) if (!r.out) r.s = Math.max(r.s, r.to - 0.05) }
 })
+// play_check probe (gamedev-kit/web/play_check/README.md): a timing game, the value moves only with the player's taps
+window.__playType = 'tap'
+window.__play = () => (game.state === 'run' && !game.auto ? game.taps || 0 : null)
 view.addEventListener('pointermove', (e) => { if (aim.on && game.phase === 'aim' && e.pointerId === aim.id) aimAt(e.clientX, e.clientY, e.pointerType === 'touch') })
 const letGo = (e) => { if (!aim.on || game.phase !== 'aim' || game.state !== 'run' || e.pointerId !== aim.id) return; startGauge() }
 view.addEventListener('pointerup', letGo); view.addEventListener('pointercancel', () => { aim.on = false })
@@ -839,20 +880,21 @@ addEventListener('keydown', (e) => {
 })
 
 // ---------------------------------------------------------------- screens
-function hideAll() { for (const id of ['title', 'result', 'panel', 'pause', 'hud', 'train', 'pick']) $(id).classList.add('hide'); camera.clearViewOffset() }
-const totalStars = () => TEAMS.reduce((s, tm) => s + (save.stars[tm.id] || 0), 0), totalGold = () => TEAMS.reduce((s, tm) => s + (save.gold[tm.id] || []).length, 0)
+function hideAll() { for (const id of ['title', 'result', 'panel', 'pause', 'hud', 'train', 'pick', 'perk']) $(id).classList.add('hide'); camera.clearViewOffset() }
+const totalStars = (n) => TEAMS.reduce((s, tm) => s + (tierOf(n).stars[tm.id] || 0), 0), totalGold = (n) => TEAMS.reduce((s, tm) => s + (tierOf(n).gold[tm.id] || []).length, 0)
+const allStars = () => { let s = 0; for (let n = 1; n <= tierTop(); n++) s += totalStars(n); return s } // goals and the ranking count every season
 const badgeStyle = (tm) => `background:linear-gradient(135deg, ${hex(tm.look.cap)} 0 52%, ${hex(tm.look.trim === tm.look.cap ? tm.look.jersey : tm.look.trim)} 52%)`
 function showTitle() {
   if (!save.role) return showPick()
   hideAll(); $('title').classList.remove('hide'); game.state = 'title'
-  $('starTotal').textContent = totalStars(); $('goldTotal').textContent = totalGold(); $('goalBtn').classList.toggle('dot', GOALS.some(goalReady))
+  $('starTotal').textContent = totalStars(); $('goldTotal').textContent = totalGold(); renderTiers(); $('goalBtn').classList.toggle('dot', GOALS.some(goalReady))
   while (save.sel > 0 && !isOpen(save.sel)) save.sel--
   const map = $('map'), W = map.clientWidth || 360, STEP = 112, HEAD = 56
   let y = 14, html = '', pts = []
   TEAMS.forEach((tm, i) => {
     if (i === 0 || tm.lg !== TEAMS[i - 1].lg) { const s = seasonOf(tm.lg), f = finalOf(s), played = Object.keys(s.mine).length, cup = (save.cup || [])[tm.lg]; html += `<button class="lgHead l${tm.lg + 1}${f && f.mine ? ' fin' : ''}" data-lg="${tm.lg}" style="top:${y}px">${t(LEAGUES[tm.lg])}${f && f.mine ? ' · ' + t('final') : played ? ' · ' + t('place', { n: myPlace(s) }) : ''}${cup ? ' · 🏆' + cup : ''}</button>`; y += HEAD }
-    const x = W / 2 + Math.sin(i * 1.15 + 0.4) * Math.min(120, W * 0.3), open = isOpen(i), st = save.stars[tm.id] || 0, gd = (save.gold[tm.id] || []).length
-    const now = open && !st && (i === 0 || save.stars[TEAMS[i - 1].id])
+    const x = W / 2 + Math.sin(i * 1.15 + 0.4) * Math.min(120, W * 0.3), open = isOpen(i), st = cs()[tm.id] || 0, gd = (cg()[tm.id] || []).length
+    const now = open && !st && (i === 0 || cs()[TEAMS[i - 1].id])
     pts.push([x, y + 36])
     html += `<button class="node${open ? '' : ' lock'}${tm.boss ? ' boss' : ''}${i === save.sel ? ' sel' : ''}${now ? ' now' : ''}" data-i="${i}" style="left:${x}px;top:${y}px"><span class="badge" style="${badgeStyle(tm)}">${open ? tm.abbr : '<i></i>'}</span><small>${teamName(i)}</small><span class="st">${[0, 1, 2].map((k) => `<i class="${k < st ? 'on' : ''}"></i>`).join('')}${'<i class="g"></i>'.repeat(gd)}</span></button>`
     y += STEP + (tm.boss ? 14 : 0)
@@ -862,14 +904,27 @@ function showTitle() {
   map.innerHTML = `<svg viewBox="0 0 ${W} ${y + 10}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#2b2438" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity=".35"/><path d="${d}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 16"/></svg>` + html
   renderSel()
   const cur = map.querySelector('.node.sel'); if (cur) $('mapScroll').scrollTop = Math.max(0, cur.offsetTop - 150)
-  audio.music(true); applyVolume()
+  audio.music(true); applyVolume(); perkCheck()
 }
+// 12-13 the season row over the map: Season 1 .. the highest open one, then the next one locked with its rule (CLEAR n / 12)
+function renderTiers() {
+  const top = tierTop(), row = $('tierRow'); let h = ''
+  for (let n = 1; n <= top; n++) h += `<button class="tier${n === save.tier ? ' on' : ''}" data-t="${n}">${t('season', { n })}</button>`
+  row.innerHTML = h + `<button class="tier lock" data-t="0"><i class="lk"></i>${t('season', { n: top + 1 })}<small>${t('tierLock', { n: clearedIn(top), m: TEAMS.length })}</small></button>`
+  $('title').dataset.tier = Math.min(4, save.tier); const on = row.querySelector('.on'); if (on) row.scrollLeft = Math.max(0, on.offsetLeft - 60)
+}
+$('tierRow').addEventListener('click', (e) => {
+  const b = e.target.closest('.tier'); if (!b) return; audio.unlock()
+  if (b.classList.contains('lock')) { audio.play('deny'); toast(t('tierLockT', { s: tierTop() })); return }
+  const n = +b.dataset.t; if (n === save.tier) return
+  audio.play('click'); save.tier = n; save.sel = Math.max(0, TEAMS.findIndex((tm, k) => isOpen(k) && !cs()[tm.id])); writeSave(); showTitle(); platform.track('season_pick', { n })
+})
 function renderSel() {
-  const i = save.sel, tm = TEAMS[i], st = save.stars[tm.id] || 0
+  const i = save.sel, tm = TEAMS[i], st = cs()[tm.id] || 0
   $('sel').innerHTML = `<b>${teamName(i)}</b><div class="chips">${tm.traits.map((x) => `<span class="${x === 'tBoss' || x === 'tNight' || x === 'tRain' ? 'warn' : ''}">${t(x)}</span>`).join('')}<span>${tm.pit.v * 10 | 0} ${t('kmh')}</span>${tm.boss && meanF(save.train) > 0 ? `<span class="warn">${t('tKingsTr')}</span>` : ''}</div>`
   // 12-05 my player: pitcher Lv · batter Lv · both, and the xp bar of the one(s) I play (mock ②)
-  const r = save.role, xpRow = (sd) => { const L = levelOf(save.xp[sd]); return `<div class="xpRow ${sd}"><small>${t('xpOf', { r: t(sd === 'pit' ? 'roleP' : 'roleB') })} ${L.cur} / ${L.need}</small><span><i style="width:${Math.round(L.cur / L.need * 100)}%"></i></span></div>` }
-  $('sel').insertAdjacentHTML('beforeend', `<div class="me"><span class="mel">${t('myPl')}</span><div class="seg">${['pit', 'bat', 'both'].map((x) => `<button data-r="${x}" class="${x === r ? 'on' : ''}">${x === 'both' ? t('roleBoth') : t(x === 'pit' ? 'roleP' : 'roleB') + ' Lv.' + levelOf(save.xp[x]).lv}</button>`).join('')}</div>${sidesOf(r).map(xpRow).join('')}</div>`)
+  const r = save.role, xpRow = (sd) => { const L = levelOf(save.xp[sd]); const pk = PERK_KEYS[sd].filter((k) => save.perks[sd][k]).map((k) => `<em title="${t('pk_' + sd + '_' + k)}">${PERKS[sd][k].ico}<sub>${save.perks[sd][k]}</sub></em>`).join('') || `<em class="none">${t('pkNone')}</em>`; return `<div class="xpRow ${sd}"><small>${t('xpOf', { r: t(sd === 'pit' ? 'roleP' : 'roleB') })} ${L.cur} / ${L.need}<b class="pks">${pk}</b></small><span><i style="width:${Math.round(L.cur / L.need * 100)}%"></i></span></div>` }
+  $('sel').insertAdjacentHTML('beforeend', `<div class="me"><span class="mel">${t('myPl')}</span><div class="seg">${['pit', 'bat', 'both'].map((x) => `<button data-r="${x}" class="${x === r ? 'on' : ''}">${x === 'both' ? t('roleBoth') : t(x === 'pit' ? 'roleP' : 'roleB') + ` <small>Lv.${levelOf(save.xp[x]).lv}</small>`}</button>`).join('')}</div>${sidesOf(r).map(xpRow).join('')}</div>`)
   // 12-05 the season final waits for this league: the big button plays it (the league head says so too, but the map scrolls away from it)
   { const f = finalOf(seasonOf(TEAMS[save.sel].lg)); game.finSel = f && f.mine ? f.rival : -1 }
   $('playBtn').textContent = game.finSel >= 0 ? t('finalGo') : t('play'); $('playBtn').classList.toggle('fin', game.finSel >= 0); $('trBtnT').textContent = t(r === 'pit' ? 'trainP' : r === 'bat' ? 'trainB' : 'tr_ground'); $('trBtnC').textContent = save.coins
@@ -916,6 +971,42 @@ function showPick() {
 $('pick').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b) return; audio.unlock(); audio.play('click'); setRole(b.dataset.r); showTitle() })
 $('playBtn').addEventListener('click', () => { audio.unlock(); audio.play('click'); const i = save.sel, f = game.finSel; platform.interstitial(() => (f >= 0 ? startRun(f, true) : startRun(i))) })
 
+// 12-13 traits (perks.js): every new Lv owes one card; three cards, one tap takes one (Lv.1 → MAX 3). Shown over the result, the map or the training ground.
+const perkLine = (sd, k) => { const P = PERKS[sd][k], e = []; if (P.win) e.push(t('pe_win', { n: Math.round(P.win * 100) })); if (P.pow) e.push(t('pe_pow', { n: Math.round(P.pow * 100) })); if (P.gold) e.push(t('pe_gold', { n: Math.round(P.gold * 100) })); if (P.v) e.push(t('pe_v', { n: +(P.v * 100).toFixed(1) })); if (P.brk) e.push(t('pe_brk', { n: Math.round(P.brk * 100) })); return t('pw_' + sd + '_' + k) + ' · ' + e.join(' · ') }
+const perkOwedOf = (sd) => perkDeal(sd, save.perks[sd]).length ? perksOwed(levelOf(save.xp[sd]).lv, save.perks[sd]) : 0
+function perkCheck() {
+  if (!$('perk').classList.contains('hide')) return
+  const sd = sidesOf(save.role || 'both').find((x) => perkOwedOf(x) > 0); if (!sd) return
+  const have = save.perks[sd], owed = perkOwedOf(sd)
+  $('pkTitle').textContent = t('lvUp', { r: t(sd === 'pit' ? 'roleP' : 'roleB'), n: levelOf(save.xp[sd]).lv }); $('pkSub').textContent = t('pkPick') + (owed > 1 ? ' · ' + t('pkLeft', { n: owed }) : '')
+  $('pkCards').innerHTML = perkDeal(sd, have).map((k) => `<button class="pkc ${sd}" data-k="${k}"><i>${PERKS[sd][k].ico}</i><b>${t('pk_' + sd + '_' + k)}</b><span class="lv">${have[k] ? `Lv.${have[k]} → ${have[k] + 1 >= 3 ? 'MAX' : 'Lv.' + (have[k] + 1)}` : 'NEW'}</span><small>${perkLine(sd, k)}</small></button>`).join('')
+  $('perk').dataset.sd = sd; $('perk').classList.remove('hide'); audio.play('star', 1, 1.25)
+}
+$('pkCards').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-k]'), sd = $('perk').dataset.sd; if (!b || !sd) return
+  audio.unlock(); audio.play('gold'); save.perks[sd][b.dataset.k] = (save.perks[sd][b.dataset.k] || 0) + 1; writeSave(); platform.track('perk', { side: sd, key: b.dataset.k, lv: save.perks[sd][b.dataset.k] })
+  $('perk').classList.add('hide'); if (game.state === 'title') renderSel(); setTimeout(perkCheck, 260)
+})
+// 12-13 the next match: a waiting league final first, then the first open team with no star yet, then (all cleared) the team with the fewest stars
+function nextMatch() {
+  const f = rv && rv.lg !== undefined && finalOf(seasonOf(rv.lg)); if (f && f.mine) return { i: f.rival, fin: true }
+  let i = TEAMS.findIndex((tm, k) => isOpen(k) && !cs()[tm.id])
+  if (i < 0 && tierTop() > save.tier) return { i: TEAMS.findIndex((tm) => !tierOf(save.tier + 1).stars[tm.id]), fin: false, tier: save.tier + 1 } // all cleared: the next season
+  if (i < 0) { let lo = 9; TEAMS.forEach((tm, k) => { const st = cs()[tm.id] || 0; if (st < lo) { lo = st; i = k } }) }
+  return { i, fin: false }
+}
+// what a win opens: the cup, the next star's rule, a new league, a new ballpark (a weather not seen yet) or the next team
+function unlockOf(nx) {
+  const i = nx.i, tm = TEAMS[i], st = tierOf(nx.tier || save.tier).stars[tm.id] || 0
+  if (nx.tier) return t('tierNew', { k: tierCoins(nx.tier) })
+  if (nx.fin) return t('nxCup', { n: SEASON.prize(tm.lg) })
+  if (st) return st < 3 ? t('nxStar', { s: t(['starWin', 'star3', 'starShut'][st]) }) : ''
+  const j = i + 1; if (j >= TEAMS.length) return t('nxTier', { n: save.tier + 1 })
+  if (isOpen(j)) return ''
+  const nt = TEAMS[j]
+  if (nt.lg !== tm.lg) return t('nxLg', { x: t(LEAGUES[nt.lg]) })
+  return t(TEAMS.some((x, k) => k <= i && x.theme === nt.theme) ? 'nxTeam' : 'nxPark', { x: teamName(j) })
+}
 function showResult(s, old, coins = 0) {
   hideAll(); $('result').classList.remove('hide')
   const win = M.result === 'win', n = M.line[0].length
@@ -928,20 +1019,25 @@ function showResult(s, old, coins = 0) {
   const tb = $('resTable'); tb.style.setProperty('--n', n)
   tb.innerHTML = row(['', ''], [], 'R', 'h') + row([rv.abbr, hex(rv.look.cap)], M.line[0], M.score[0], '') + row([MINE.abbr, hex(MINE.look.cap)], M.line[1], M.score[1], '')
   $('resStars').innerHTML = ['starWin', 'star3', 'starShut'].map((k, i) => `<div class="${i < s.stars ? 'on' : ''}${i === s.stars - 1 ? ' cur' : ''}" style="--d:${0.25 + i * 0.25}s"><i class="s"></i><small>${t(k)}</small></div>`).join('')
-  $('resGold').innerHTML = [['slam', 'gSlam'], ['kside', 'gKside'], ['walkoff', 'gWalkoff']].map(([k, key]) => `<span class="${s.gold.includes(k) ? 'on' : ''}">${t(key)}</span>`).join('')
+  $('resGold').innerHTML = [['slam', 'gSlam'], ['kside', 'gKside'], ['walkoff', 'gWalkoff'], ['clutch', 'gClutch']].map(([k, key]) => `<span class="${s.gold.includes(k) ? 'on' : ''}">${t(key)}</span>`).join('')
   for (let i = 0; i < s.stars; i++) setTimeout(() => audio.play('star', 1, 1 + i * 0.12), 250 + i * 250)
   if (s.gold.length) setTimeout(() => audio.play('gold'), 1100)
   $('resCoinN').textContent = t('tr_coin', { n: coins }); $('resCoins').classList.toggle('hide', !coins); if (coins) setTimeout(() => audio.play('score'), 1250)
   // coins x2: a rewarded ad the player chooses, once per match; on a page with no ads the button is not there
   const x2 = $('coinAd'); x2.classList.toggle('hide', !coins || !platform.ready); x2.disabled = game.x2; x2.dataset.n = coins; x2.innerHTML = game.x2 ? t('coinX2done') : `<i>${t('adTag')}</i>${t('coinX2')}`
   $('resTrain').textContent = t('tr_ground')
-  const hasNext = win && game.team + 1 < TEAMS.length
-  $('nextBtn').textContent = t(hasNext ? 'next' : win ? 'map' : 'retry'); $('nextBtn').dataset.act = hasNext ? 'next' : win ? 'map' : 'retry'
-  $('retryBtn').textContent = t('retry'); $('retryBtn').classList.toggle('hide', !win); $('mapBtn').textContent = t('map'); $('mapBtn').classList.toggle('hide', !hasNext && win)
+  // 12-13 the next match (TIMELINE 12-13 "1,2,3,4"): who is next, his stars, what a win opens; the big button plays it at once, the map is a small button
+  const nx = game.next = nextMatch(), ntm = TEAMS[nx.i], nT = tierOf(nx.tier || save.tier), nst = nT.stars[ntm.id] || 0
+  $('nxHead').textContent = (nx.tier ? t('season', { n: nx.tier }) + ' · ' : '') + t(nx.fin ? 'final' : 'nxHead'); $('nxBadge').textContent = ntm.abbr; $('nxBadge').setAttribute('style', badgeStyle(ntm)); $('nxName').textContent = teamName(nx.i)
+  $('nxSt').innerHTML = [0, 1, 2].map((k) => `<i class="${k < nst ? 'on' : ''}"></i>`).join('') + '<i class="g"></i>'.repeat(Math.min(4, (nT.gold[ntm.id] || []).length))
+  $('nxWin').textContent = unlockOf(nx)
+  $('nextBtn').textContent = nx.fin ? t('finalGo') : t('nextGame')
+  $('retryBtn').textContent = t('retry'); $('retryBtn').classList.toggle('hide', nx.i === game.team && !nx.fin); $('mapBtn').textContent = t('map'); $('mapBtn').classList.remove('hide')
   const more = !win && M.inning < M.reg + K.EXTRA + 2 && !M.mercy && (platform.ready || game.freeMore)
   $('moreBtn').classList.toggle('hide', !more); $('moreBtn').textContent = t('oneMore')
+  setTimeout(() => { if (game.state === 'over') perkCheck() }, 1700) // a new Lv: the trait cards after the stars
 }
-$('nextBtn').addEventListener('click', () => { audio.play('click'); const a = $('nextBtn').dataset.act; if (a === 'map') toMap(); else { const i = a === 'next' ? game.team + 1 : game.team; save.sel = i; writeSave(); platform.interstitial(() => startRun(i)) } })
+$('nextBtn').addEventListener('click', () => { audio.play('click'); const nx = game.next || nextMatch(); if (nx.tier) save.tier = nx.tier; if (!nx.fin) save.sel = nx.i; writeSave(); platform.interstitial(() => startRun(nx.i, nx.fin)) })
 $('retryBtn').addEventListener('click', () => { audio.play('click'); const i = game.team; platform.interstitial(() => startRun(i)) })
 $('mapBtn').addEventListener('click', () => { audio.play('click'); toMap() })
 $('moreBtn').addEventListener('click', () => { audio.play('click'); oneMore() })
@@ -1191,6 +1287,7 @@ function showHub(res) {
   if (res) save.trTab = DRILLS[res.key].side
   drawStats(P); renderCards(); $('trPop').classList.add('hide')
   hubView(); if (res) showPop(res)
+  setTimeout(() => { if (game.state === 'hub') perkCheck() }, res ? 2400 : 300)
   audio.music(true); applyVolume(); last = performance.now()
 }
 function showPop(res) {
@@ -1221,7 +1318,7 @@ $('dInfo').addEventListener('click', (e) => { e.stopPropagation(); if (drill) op
 const lastOf = (lg) => TEAMS.reduce((k, tm, i) => tm.lg === lg ? i : k, -1)
 function goalVal(g) {
   if (g.st === 'drills') return save.drills
-  if (g.st === 'stars') return totalStars()
+  if (g.st === 'stars') return allStars()
   if (g.st.startsWith('lg')) return (save.stars[TEAMS[lastOf(+g.st[2] - 1)].id] || 0) >= 1 ? 1 : 0
   return save.st[g.st] || 0
 }
@@ -1248,7 +1345,7 @@ const ranks = {
   tab: 0, cache: {},
   // Playgama: in_game = we draw the board, native_popup = the portal's own window, native = scores only; anything else = our local board
   type() { try { return platform.ready ? window.bridge.leaderboards?.type || 'not_available' : 'not_available' } catch { return 'not_available' } },
-  local(i) { return [totalStars(), save.st.longHr, save.best.longtoss][i] || 0 },
+  local(i) { return [allStars(), save.st.longHr, save.best.longtoss][i] || 0 },
   send() {
     if (this.type() === 'not_available') return
     this.cache = {}
@@ -1374,7 +1471,7 @@ if (DEBUG) window.__dbg = {
   pMesh, get M() { return M }, get fl() { return fl }, get pl() { return pl }, get rv() { return rv }, get rvSet() { return rvSet }, get runners() { return runners },
   startRun, endRun, toMap, showTitle, swing, throwPitch, startGauge, stopGauge, aimAt, startPlay, beginHalf, batterUp, setPhase, camMode, fireworks, banner, selectType,
   auto(on = true, skill = 0.7) { game.auto = on; game.skill = skill },
-  startDrill, showHub, get drill() { return drill }, get myPit() { return myPit }, playP,
+  startDrill, showHub, tierTop, evCheck, evAfter, get drill() { return drill }, get myPit() { return myPit }, playP,
   ranks, renderGoals, renderRank, goalsNews, showResult, renderer, numberTextures,
   // put the game into the player's at-bat right now (pictures)
   toBat() { M.half = 1; M.outs = 0; beginHalf() },

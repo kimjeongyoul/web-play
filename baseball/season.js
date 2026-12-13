@@ -1,9 +1,18 @@
 // Mochi Baseball: a season per league (2026-12-05 사용자 "약간 리그같은게 있을까 그래야 영상찍을때도 9이닝 붙으면 좋겟는데" → 1).
 // Me + the league's 4 teams play each other once (4 games each). My game = the first result against that team on the map (3 innings);
 // the other games play themselves as I go. After my 4 games the top two meet in a 9-inning final. Values: BALANCE.md '시즌'.
-import { TEAMS } from './teams.js?v=2628966'
+import { TEAMS } from './teams.js?v=21a0b6a'
 
 export const SEASON = { FINAL_INN: 9, BEAT: 0.1, CAP: [0.2, 0.8], prize: (lg) => 60 + 40 * lg, hard: (n) => Math.max(0.8, 1 - 0.05 * (n - 1)) }
+// 12-13 map seasons (사용자 "1,2,3,4" → 3): when all 12 teams have a star, Season 2 opens with the same teams a step stronger, and so on
+// with no end. k(n) grows 1, 1.75, 2.31 ... towards 4, so a later season is never out of reach. Values: BALANCE.md '시즌 2 이상'.
+export const TIER = { v: 0.03, con: 0.07, pow: 0.07, ctrl: 0.05, win: 0.05, coin: 0.2, coinMax: 2 }
+export const tierK = (n) => (1 - Math.pow(0.75, Math.max(0, n - 1))) / 0.25
+export function tierSide(side, n) {
+  const k = tierK(n); if (!k) return side
+  return { ...side, tier: n, win: side.win * (1 - TIER.win * k), pit: { ...side.pit, v: side.pit.v * (1 + TIER.v * k), ctrl: Math.min(0.95, side.pit.ctrl * (1 + TIER.ctrl * k)) }, lineup: side.lineup.map((b) => ({ ...b, con: b.con * (1 + TIER.con * k), pow: Math.min(1, b.pow * (1 + TIER.pow * k)) })) }
+}
+export const tierCoins = (n) => Math.min(TIER.coinMax, 1 + TIER.coin * Math.max(0, n - 1))
 export const lgTeams = (lg) => TEAMS.map((t, i) => (t.lg === lg ? i : -1)).filter((i) => i >= 0)
 
 // the six games between the four other teams, in a fixed order

@@ -192,7 +192,7 @@ export function resolvePlay(L, ctx, rnd = Math.random) {
 // ---------------------------------------------------------------- a match (the player is the home team: pitches the top half, bats the bottom half)
 export function newMatch(rival, mine, inn = K.INNINGS) { // inn: 9 for a season final (season.js)
   const m = { sides: [rival, mine], inning: 1, half: 0, outs: 0, balls: 0, strikes: 0, bases: [null, null, null], score: [0, 0], line: [[0], []], at: [0, 0],
-    last: inn, reg: inn, over: false, result: '', mercy: false, hits: [0, 0], ks: [0, 0], hr: [0, 0], halfK: 0, halfOuts: 0, gold: { slam: false, kside: false, walkoff: false }, pitches: 0 }
+    last: inn, reg: inn, over: false, result: '', mercy: false, hits: [0, 0], ks: [0, 0], hr: [0, 0], halfK: 0, halfOuts: 0, gold: { slam: false, kside: false, walkoff: false, clutch: false }, pitches: 0 }
   useZone(batterOf(m)); return m
 }
 export const batterOf = (m) => m.sides[m.half].lineup[m.at[m.half] % 9]
