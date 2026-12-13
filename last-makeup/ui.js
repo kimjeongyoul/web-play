@@ -12,7 +12,7 @@ window.UI = {
   sfx: { ko: '효과음', en: 'Sound effects' },
   lang: { ko: '언어', en: 'Language' },
   shake: { ko: '흔들림', en: 'Screen shake' },
-  full: { ko: 'Fullscreen', en: 'Fullscreen' },
+  full: { ko: '전체 화면', en: 'Fullscreen' },
   on: { ko: '켬', en: 'On' },
   off: { ko: '끔', en: 'Off' },
   close: { ko: '닫기', en: 'Close' },
