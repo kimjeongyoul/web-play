@@ -43,8 +43,10 @@ const MS = 512;                                // wipe mask size (half the pictu
 let B = BODIES[0], SB = null, FOCUS = B.focus, START_MIN = 100, LIMIT_MIN = 220, DUE_MIN = 240;
 
 // ---------- settings ----------
-const set = Object.assign({ lang: /^ko/i.test(navigator.language || '') ? 'ko' : 'en', music: 0.7, sfx: 0.8, shake: true },
+const set = Object.assign({ lang: /^ko/i.test(navigator.language || '') ? 'ko' : 'en', music: 0.7, sfx: 0.8, shake: true, film: true },
   JSON.parse(localStorage.getItem('lm_settings') || '{}'));
+// effect sets: all / soft (no flash) / still (nothing moves); an old save with shake off starts as still
+if (!['all', 'soft', 'still'].includes(set.fx)) set.fx = set.shake === false ? 'still' : 'all';
 const saveSet = () => localStorage.setItem('lm_settings', JSON.stringify(set));
 const L = o => (o ? (o[set.lang] != null ? o[set.lang] : o.ko) : '');
 Sound.setVol('music', set.music); Sound.setVol('sfx', set.sfx);
@@ -212,7 +214,7 @@ face.addEventListener('pointerdown', e => {
   if (st.tool === 'cloth' && !st.opened.has(z.id) && (st.phase === 'cover' || st.min + WIPE_COST > LIMIT_MIN)) { hint(S.hint.notime); return; }
   try { face.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
   drag = { z, last: p, moved: performance.now(), id: e.pointerId };
-  if (st.tutorial) hideFinger();
+  if (st.tutorial || fingerOn) hideFinger();
 });
 face.addEventListener('pointermove', e => {
   if (!drag || !interactive()) return;
@@ -265,7 +267,8 @@ async function scare() {
 
 // ---------- screen helpers ----------
 const wait = ms => new Promise(r => setTimeout(r, ms));
-async function flash(ms) { const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 1; await wait(ms); f.style.transition = 'opacity .5s'; f.style.opacity = 0; }
+async function flash(ms) { const f = $('flash');
+  if (set.fx !== 'all') { f.style.transition = 'opacity .12s'; f.style.opacity = .7; await wait(ms); f.style.transition = 'opacity .5s'; f.style.opacity = 0; return; } f.style.transition = 'none'; f.style.opacity = 1; await wait(ms); f.style.transition = 'opacity .5s'; f.style.opacity = 0; }
 function shake(strong) {
   if (!set.shake) return;
   app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
@@ -380,6 +383,7 @@ function advance() {
 stage.addEventListener('pointerdown', e => { if (e.target !== face || st.phase === 'text') advance(); });
 $('panel').addEventListener('pointerdown', e => { if (!e.target.closest('button')) advance(); });
 addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input') && e.code !== 'Escape') return;   // typing a save code
   if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') { e.preventDefault(); advance(); }
   if (e.code === 'Escape') toggleSettings();
 });
@@ -426,10 +430,11 @@ async function night(i) {
   if (B.tutorial) {
     st.phase = 'wipe'; st.tutorial = true; setTool('cloth'); tools(true); hint({ ko: '', en: '' }); showFinger();
     r = await waitOpen();
-    st.tutorial = false; await zoneOpened(r);
+    st.tutorial = false; guideAgain = false; await zoneOpened(r);
   }
   while (st.min + WIPE_COST <= LIMIT_MIN && st.opened.size < Z.length) {
     st.phase = 'wipe'; setTool('cloth'); tools(true); hint(st.opened.size ? S.hint.where : SB.hint.start);
+    if (guideAgain) { guideAgain = false; showFinger(); }
     r = await waitOpen();
     if (r === 'finish') break;
     await zoneOpened(r);
@@ -456,6 +461,7 @@ async function night(i) {
 function showEnd() {
   $('endName').textContent = L(SB.endings[st.ending].name); $('endBody').textContent = L(SB.endBody);
   $('bNext').style.display = st.body + 1 < BODIES.length ? '' : 'none';
+  $('bHome2').classList.toggle('primary', st.body + 1 >= BODIES.length);
   $('end').classList.add('on'); st.phase = 'end';
 }
 function startNight(i) {
@@ -464,6 +470,20 @@ function startNight(i) {
 }
 
 // ---------- menus ----------
+// button icons: inline SVG lines (no picture files), drawn with currentColor so a button's state colours them too
+const ICON = {
+  continue: 'M8 5l11 7-11 7z', start: 'M12 3c2.2 3 2.2 5 0 6.4-2.2-1.4-2.2-3.4 0-6.4zM9.5 11h5v10h-5zM7 21h10',
+  settings: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1',
+  go: 'M5 12h13M13 6l6 6-6 6', next: 'M5 12h13M13 6l6 6-6 6', home: 'M4 11l8-7 8 7M6.5 9.5V20h11V9.5M10 20v-5h4v5',
+  close: 'M6 6l12 12M18 6L6 18', retry: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 3.5v3.7h3.7', finish: 'M5 12.5l4.5 4.5L19 7',
+  encoffin: 'M9 2.5h6l3.5 5.5-2.5 13.5H8L5.5 8zM12 7.5v8M9.5 10h5',
+  guide: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01', copy: 'M9 9h10v11H9zM5 15V4h10',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14', upload: 'M12 15V4M7 9l5-5 5 5M5 20h14', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6',
+  bug: 'M9 7a3 3 0 0 1 6 0M8 9h8v6a4 4 0 0 1-8 0zM12 9v10M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+};
+document.querySelectorAll('[data-i]').forEach(b => b.insertAdjacentHTML('afterbegin',
+  `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[b.dataset.i]}"/></svg>`));
 function applyLang() {
   document.documentElement.lang = set.lang;
   document.querySelectorAll('[data-t]').forEach(el => { el.textContent = L(U[el.dataset.t]); });
@@ -473,9 +493,16 @@ function applyLang() {
   const tg = $('tag'); if (tg._t) tg.textContent = L(tg._t);
   const pp = $('paper'); if (pp._k) pp.textContent = L(SB.paper[pp._k]);
   if (st.ending) { $('endName').textContent = L(SB.endings[st.ending].name); $('endBody').textContent = L(SB.endBody); }
+  $('sCode').placeholder = L(U.pasteCode); const m = $('sMsg'); if (m._k) m.textContent = L(U[m._k]);
   drawClock();
 }
+function applyFx() {
+  body.classList.toggle('fx-soft', set.fx !== 'all'); body.classList.toggle('fx-still', set.fx === 'still');
+  body.classList.toggle('nofilm', !set.film);
+}
 function syncSettings() {
+  ['all', 'soft', 'still'].forEach(k => $('sFx' + k[0].toUpperCase() + k.slice(1)).classList.toggle('sel', set.fx === k));
+  $('sFilmOn').classList.toggle('sel', set.film); $('sFilmOff').classList.toggle('sel', !set.film);
   $('sMusic').value = Math.round(set.music * 100); $('sSfx').value = Math.round(set.sfx * 100);
   $('sShakeOn').classList.toggle('sel', set.shake); $('sShakeOff').classList.toggle('sel', !set.shake);
   const fs = !!document.fullscreenElement;
@@ -484,8 +511,56 @@ function syncSettings() {
 }
 function toggleSettings(on) {
   const el = $('settings'); on = on == null ? !el.classList.contains('on') : on;
-  el.classList.toggle('on', on); if (on) syncSettings();
+  el.classList.toggle('on', on); if (on) { syncSettings(); msg(null); } else $('wipeAsk').classList.remove('on');
 }
+function msg(k, bad) { const m = $('sMsg'); m._k = k; m.textContent = k ? L(U[k]) : ''; m.classList.toggle('bad', !!bad); }
+const fxSet = (fx, shakeOn) => () => { set.fx = fx; set.shake = shakeOn; saveSet(); applyFx(); syncSettings(); if (shakeOn) shake(); };
+$('sFxAll').onclick = fxSet('all', true); $('sFxSoft').onclick = fxSet('soft', true); $('sFxStill').onclick = fxSet('still', false);
+$('sFilmOn').onclick = () => { set.film = true; saveSet(); applyFx(); syncSettings(); };
+$('sFilmOff').onclick = () => { set.film = false; saveSet(); applyFx(); syncSettings(); };
+let guideAgain = false;
+$('sGuide').onclick = () => {
+  if (st.phase === 'wipe' && !st.locked && !body.classList.contains('mode-title')) { toggleSettings(false); showFinger(); }
+  else { guideAgain = true; msg('guideSoon'); }
+};
+// moving the save to another device: the save (and read lines) as one base64 code, copied or kept in a file
+const saveCode = () => btoa(unescape(encodeURIComponent(JSON.stringify({ g: 'lm', v: 1, save, seen: [...seen] }))));
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* not allowed here: fall back to the box */ }
+  const i = $('sCode'); i.value = t; i.select();
+  try { return document.execCommand('copy'); } catch (e) { return false; }
+}
+function loadCode(text) {
+  try {
+    const d = JSON.parse(decodeURIComponent(escape(atob(String(text).trim()))));
+    if (d.g !== 'lm' || !d.save || typeof d.save.next !== 'number' || typeof d.save.done !== 'object') throw new Error('bad');
+    save = { next: Math.max(0, Math.min(BODIES.length, d.save.next | 0)), done: d.save.done || {} }; writeSave();
+    seen.clear(); (d.seen || []).forEach(k => seen.add(String(k))); localStorage.setItem('lm_seen', JSON.stringify([...seen]));
+    titleButtons(); $('sCode').value = ''; msg('loaded');
+  } catch (e) { msg('badCode', true); }
+}
+$('sCopy').onclick = async () => msg(await copyText(saveCode()) ? 'copied' : 'copyHere');
+$('sLoad').onclick = () => loadCode($('sCode').value);
+$('sSaveFile').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([saveCode()], { type: 'text/plain' }));
+  a.download = 'last-makeup-save.txt'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('sLoadFile').onclick = () => $('sFile').click();
+$('sFile').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(loadCode); e.target.value = ''; };
+$('sBug').onclick = async () => {
+  const t = [`Last Makeup ${window.BUILD}`, navigator.userAgent, `${innerWidth}x${innerHeight} dpr ${devicePixelRatio}`,
+    `lang ${set.lang} fx ${set.fx} film ${set.film} phase ${st.phase} body ${st.body}`, `save ${saveCode()}`].join('\n');
+  msg(await copyText(t) ? 'copied' : 'copyHere');
+};
+// reset: a red box that asks once more
+$('bWipe').onclick = () => $('wipeAsk').classList.add('on');
+$('bWipeNo').onclick = () => $('wipeAsk').classList.remove('on');
+$('bWipeYes').onclick = () => {
+  localStorage.removeItem(SAVE_KEY); localStorage.removeItem('lm_seen'); save = { next: 0, done: {} }; seen.clear();
+  $('wipeAsk').classList.remove('on'); msg('wiped');
+  if (body.classList.contains('mode-title')) titleButtons(); else goHome();
+};
+$('sVer').textContent = window.BUILD;
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { set.lang = b.dataset.lang; saveSet(); applyLang(); });
 $('sMusic').oninput = e => { set.music = e.target.value / 100; Sound.setVol('music', set.music); saveSet(); };
 $('sSfx').oninput = e => { set.sfx = e.target.value / 100; Sound.setVol('sfx', set.sfx); saveSet(); Sound.play('tick'); };
@@ -497,7 +572,10 @@ document.addEventListener('fullscreenchange', () => { syncSettings(); setTimeout
 $('gear').onclick = () => toggleSettings(true);
 $('bSet').onclick = () => toggleSettings(true);
 $('bClose').onclick = () => toggleSettings(false);
-function titleButtons() { $('bCont').style.display = save.next > 0 && save.next < BODIES.length ? '' : 'none'; }
+function titleButtons() {
+  const c = save.next > 0 && save.next < BODIES.length;
+  $('bCont').style.display = c ? '' : 'none'; $('bCont').classList.toggle('primary', c); $('bStart').classList.toggle('primary', !c);
+}
 function goHome() {
   st.run++; waiter = null; st.onOpen = null; st.onEncoffin = null; st.onLift = null; st.phase = 'title';
   ['settings', 'end', 'warn'].forEach(k => $(k).classList.remove('on'));
@@ -529,7 +607,7 @@ function frame() {
   drawFace(); requestAnimationFrame(frame);
 }
 body.classList.add('mode-title');
-reset(0); layoutClass(); applyLang(); titleButtons(); requestAnimationFrame(frame);
+reset(0); layoutClass(); applyLang(); applyFx(); titleButtons(); requestAnimationFrame(frame);
 $('bStart').classList.add('wait');
 loaded.then(() => { compose(); $('bStart').classList.remove('wait'); });
 
