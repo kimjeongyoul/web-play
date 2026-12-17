@@ -1,8 +1,8 @@
 // Bonk Golf: the gallery and the animals on the course (2026-12-10 user picked, scenes for the videos). Round little fans behind a rope at the fairway and green
 // edges, drawn in code with instanced meshes (a few draw calls for all of them). They watch the ball, jump and cheer at a nice shot,
 // and one hit by the ball falls over backwards and gets up again (the ball bounces off, no penalty).
-import * as THREE from './vendor/three.module.min.js'
-import { R, WATER_Y, ellD } from './course.js'
+import * as THREE from './vendor/three.module.min.js?v=7dd5104'
+import { R, WATER_Y, ellD } from './course.js?v=7dd5104'
 
 // vendor/three.module.min.js only carries the classes game.js / life.js name; these two come with every Object3D
 const _o = new THREE.Object3D(), Quaternion = _o.quaternion.constructor, Matrix4 = _o.matrix.constructor
@@ -35,7 +35,27 @@ const KINDS = {
     { g: 'b', c: 0xffd23a, p: [0, 0.47, 0.18], s: [0.14, 0.14, 0.14], v: [0, 0.34, 0.15], a: 'head', o: 1 }, { g: 'b', c: 0xff8a1e, p: [0, 0.44, 0.33], s: [0.08, 0.035, 0.09], v: [0, 0.34, 0.15], a: 'head' },
     { g: 'b', c: 0x2a1e30, p: [-0.075, 0.5, 0.28], s: [0.025, 0.03, 0.02], v: [0, 0.34, 0.15], a: 'head' }, { g: 'b', c: 0x2a1e30, p: [0.075, 0.5, 0.28], s: [0.025, 0.03, 0.02], v: [0, 0.34, 0.15], a: 'head' },
     { g: 'b', c: 0xf2b02a, p: [-0.2, 0.25, -0.02], s: [0.05, 0.11, 0.2], v: [-0.17, 0.3, 0], a: 'wingL' }, { g: 'b', c: 0xf2b02a, p: [0.2, 0.25, -0.02], s: [0.05, 0.11, 0.2], v: [0.17, 0.3, 0], a: 'wingR' }] },
+  // 2026-12-18: a goat by the green (picks up a ball that stops next to it and carries it off) and a goose by the cup (pecks a slow ball away)
+  goat: { r: 0.55, top: 1.3, speed: 0.5, roam: 3, parts: [
+    { g: 'b', c: 0xf4efe4, p: [0, 0.74, 0], s: [0.34, 0.32, 0.58], o: 1 },
+    { g: 'c', c: 0x8a6a50, p: [-0.18, 0.26, 0.34], s: [0.06, 0.52, 0.06], v: [-0.18, 0.52, 0.34], a: 'leg0' }, { g: 'c', c: 0x8a6a50, p: [0.18, 0.26, 0.34], s: [0.06, 0.52, 0.06], v: [0.18, 0.52, 0.34], a: 'leg1' },
+    { g: 'c', c: 0x8a6a50, p: [-0.18, 0.26, -0.34], s: [0.06, 0.52, 0.06], v: [-0.18, 0.52, -0.34], a: 'leg1' }, { g: 'c', c: 0x8a6a50, p: [0.18, 0.26, -0.34], s: [0.06, 0.52, 0.06], v: [0.18, 0.52, -0.34], a: 'leg0' },
+    { g: 'c', c: 0xf4efe4, p: [0, 1.0, 0.48], s: [0.11, 0.32, 0.11], v: [0, 0.95, 0.45], a: 'head' },
+    { g: 'b', c: 0xf4efe4, p: [0, 1.16, 0.66], s: [0.17, 0.17, 0.25], v: [0, 0.95, 0.45], a: 'head', o: 1 }, { g: 'b', c: 0xd8cfbe, p: [0, 0.98, 0.8], s: [0.05, 0.1, 0.05], v: [0, 0.95, 0.45], a: 'head' },
+    { g: 'c', c: 0x8a7a6a, p: [-0.08, 1.37, 0.58], s: [0.035, 0.2, 0.035], v: [0, 0.95, 0.45], a: 'head' }, { g: 'c', c: 0x8a7a6a, p: [0.08, 1.37, 0.58], s: [0.035, 0.2, 0.035], v: [0, 0.95, 0.45], a: 'head' },
+    { g: 'b', c: 0xf4efe4, p: [-0.21, 1.2, 0.6], s: [0.13, 0.04, 0.07], v: [0, 0.95, 0.45], a: 'head' }, { g: 'b', c: 0xf4efe4, p: [0.21, 1.2, 0.6], s: [0.13, 0.04, 0.07], v: [0, 0.95, 0.45], a: 'head' },
+    { g: 'b', c: 0x2a1e30, p: [-0.08, 1.21, 0.86], s: [0.035, 0.045, 0.03], v: [0, 0.95, 0.45], a: 'head' }, { g: 'b', c: 0x2a1e30, p: [0.08, 1.21, 0.86], s: [0.035, 0.045, 0.03], v: [0, 0.95, 0.45], a: 'head' },
+    { g: 'b', c: 0xf4efe4, p: [0, 0.94, -0.6], s: [0.07, 0.13, 0.07], v: [0, 0.88, -0.56], a: 'tail' }] },
+  goose: { r: 0.3, top: 1.0, speed: 0.45, roam: 2.5, parts: [
+    { g: 'b', c: 0xf6f6f2, p: [0, 0.4, 0], s: [0.26, 0.22, 0.38], o: 1 }, { g: 'b', c: 0xf6f6f2, p: [0, 0.48, -0.36], s: [0.12, 0.08, 0.11] },
+    { g: 'c', c: 0xff8a1e, p: [-0.08, 0.1, 0], s: [0.025, 0.22, 0.025] }, { g: 'c', c: 0xff8a1e, p: [0.08, 0.1, 0], s: [0.025, 0.22, 0.025] },
+    { g: 'c', c: 0xf6f6f2, p: [0, 0.68, 0.26], s: [0.065, 0.36, 0.065], v: [0, 0.52, 0.24], a: 'head' },
+    { g: 'b', c: 0xf6f6f2, p: [0, 0.88, 0.3], s: [0.1, 0.1, 0.12], v: [0, 0.52, 0.24], a: 'head', o: 1 }, { g: 'b', c: 0xff8a1e, p: [0, 0.86, 0.45], s: [0.05, 0.035, 0.1], v: [0, 0.52, 0.24], a: 'head' },
+    { g: 'b', c: 0x2a1e30, p: [-0.065, 0.91, 0.37], s: [0.02, 0.025, 0.02], v: [0, 0.52, 0.24], a: 'head' }, { g: 'b', c: 0x2a1e30, p: [0.065, 0.91, 0.37], s: [0.02, 0.025, 0.02], v: [0, 0.52, 0.24], a: 'head' },
+    { g: 'b', c: 0xe2e2da, p: [-0.24, 0.44, -0.03], s: [0.06, 0.14, 0.28], v: [-0.2, 0.5, 0], a: 'wingL' }, { g: 'b', c: 0xe2e2da, p: [0.24, 0.44, -0.03], s: [0.06, 0.14, 0.28], v: [0.2, 0.5, 0], a: 'wingR' }] },
 }
+const GOOSE_REACH = 0.9, GOOSE_SLOW = 5, GOOSE_KNOCK = 3.2 // the goose pecks a rolling ball slower than GOOSE_SLOW m/s within its reach, away at GOOSE_KNOCK m/s
+const NO_GOAT = new Set(['lava', 'sky', 'space'])
 const FARM = new Set(['meadow', 'lake', 'autumn', 'creek', 'sunset', 'blossom', 'snow', 'glacier', 'cliff', 'savanna', 'harbor', 'castle', 'rainbow', 'storm', 'bamboo'])
 const NO_DUCKS = new Set(['lava', 'sky', 'space', 'city', 'factory', 'arcade', 'crystal'])
 const ease = (t) => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -52,7 +72,7 @@ export function makeLife(scene) {
   const qFace = new Quaternion(), qFall = new Quaternion(), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), m4 = new Matrix4(), col = new THREE.Color()
   const im = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; root.add(m); meshes.push(m); return m }
   let M = null, events = []
-  let herd = [], AM = []
+  let herd = [], AM = [], okW = () => true
   const tmpl = {}
   function rigOf(kind) { // one node tree per kind, reused for every animal of that kind
     if (tmpl[kind]) return tmpl[kind]
@@ -66,7 +86,7 @@ export function makeLife(scene) {
     return (tmpl[kind] = { rig, pose, nodes, piv: Object.values(piv) })
   }
   // where they live: the cow in the rough by the first half of the fairway, the flock on the fairway further on, the ducks on the pond
-  function buildHerd(H, rand, ok) {
+  function buildHerd(H, rand, ok, hole = 0) {
     herd = []
     const land = (x, z) => !C.out(x, z) && C.landness(x, z) >= 0.999 && Math.hypot(x, z) > 22 && ellD(x, z, C.green) > 1.7 && !C.wet(x, z)
     const farm = FARM.has(H.theme), f = (H.fair || [])[0]
@@ -98,6 +118,23 @@ export function makeLife(scene) {
       const n = 3 + Math.floor(rand() * 2)
       for (let i = 0, k = 0; i < 80 && k < n; i++) { const x = w[0] + (rand() - 0.5) * w[2], z = w[1] + (rand() - 0.5) * w[3]; if (home.on(x, z) && !herd.some((q) => Math.hypot(q.x - x, q.z - z) < 0.9)) { add('duck', x, z, home); k++ } }
     }
+    // 2026-12-18: one goat in the rough by the green on holes 2, 5, 8 ... (never hole 1)
+    if (hole > 0 && !NO_GOAT.has(H.theme) && hole % 3 === 1) for (let tries = 0; tries < 40; tries++) {
+      const an = rand() * 6.3, want = 1.9 + rand() * 0.5, ux = Math.cos(an), uz = Math.sin(an)
+      let r = 1; while (r < 60 && ellD(C.pin[0] + ux * r, C.pin[1] + uz * r, C.green) < want) r += 0.25
+      const gx = C.pin[0] + ux * r, gz = C.pin[1] + uz * r
+      const home = { x: gx, z: gz, r: KINDS.goat.roam, on: (x, z) => land(x, z) && ok(x, z) && (C.surf(x, z) === 'rough' || C.surf(x, z) === 'fairway') }
+      if (!home.on(gx, gz) || C.surf(gx, gz) !== 'rough' || herd.some((q) => Math.hypot(q.x - gx, q.z - gz) < 4)) continue
+      add('goat', gx, gz, home); break
+    }
+    // 2026-12-18: one goose on the green near the cup on holes 3, 6, 9 ...
+    if (hole > 0 && !NO_GOAT.has(H.theme) && hole % 3 === 2) for (let tries = 0; tries < 40; tries++) {
+      const an = rand() * 6.3, d = 2.2 + rand() * 1.8, gx = C.pin[0] + Math.cos(an) * d, gz = C.pin[1] + Math.sin(an) * d
+      const home = { x: gx, z: gz, r: KINDS.goose.roam, on: (x, z) => !C.out(x, z) && !C.wet(x, z) && C.surf(x, z) === 'green' && ellD(x, z, C.green) < 0.85 && Math.hypot(x - C.pin[0], z - C.pin[1]) > 1.4 && ok(x, z) }
+      if (!home.on(gx, gz)) continue
+      add('goose', gx, gz, home, { peck: 0 }); break
+    }
+    okW = ok
     for (const a of herd) a.y = groundOf(a)
     // instanced meshes: one per (kind, shape, colour), one outline mesh per kind
     AM = []
@@ -123,9 +160,20 @@ export function makeLife(scene) {
   function stepHerd(dt, time, ball, rest) {
     for (const a of herd) {
       const K = KINDS[a.kind]
-      a.kick *= Math.exp(-4 * dt)
+      a.kick *= Math.exp(-4 * dt); if (a.peck) a.peck = Math.max(0, a.peck - dt * 2.5)
       let moving = 0
-      if (a.fly) {
+      if (a.carry) { // the goat with the ball: 0 walk to it, 1 pick it up, 2 trot off with it, 3 put it down
+        const c = a.carry; c.t += dt
+        if (c.s === 0 || c.s === 2) {
+          const px = c.s ? c.tx : c.bx, pz = c.s ? c.tz : c.bz, dx = px - a.x, dz = pz - a.z, d = Math.hypot(dx, dz), reach = mouthZ(a) * a.s
+          if (d > 0.01) { const want = Math.atan2(dx, dz), da = Math.atan2(Math.sin(want - a.face), Math.cos(want - a.face)); a.face += clamp(da, -7 * dt, 7 * dt) }
+          if (d > reach + 0.04 && c.t < (c.s ? 7 : 2.5)) { const st = Math.min((c.s ? 3 : 1.3) * dt, d - reach); a.x += dx / d * st; a.z += dz / d * st; moving = c.s ? 2 : 1 }
+          else { c.s++; c.t = 0 }
+        } else if (c.s === 1 && c.t > 0.5) { c.s = 2; c.t = 0 }
+        else if (c.s === 3 && c.t > 0.8) { a.carry = null; a.home = { ...a.home, x: a.x, z: a.z }; a.wait = 2; a.tgt = null }
+        const g = !a.carry ? 0 : c.s === 1 ? (c.t < 0.25 ? 2 : 0.4) : c.s === 3 ? 2 : c.s === 2 ? 0.4 : 0.3
+        a.graze += (g - a.graze) * Math.min(1, dt * 10)
+      } else if (a.fly) {
         const F = a.fly; F.t += dt; const u = Math.min(1, F.t / F.T), w0 = (1 - u) ** 2, w1 = 2 * u * (1 - u), w2 = u * u
         const nx = w0 * F.p0[0] + w1 * F.p1[0] + w2 * F.p2[0], ny = w0 * F.p0[1] + w1 * F.p1[1] + w2 * F.p2[1], nz = w0 * F.p0[2] + w1 * F.p1[2] + w2 * F.p2[2]
         if (Math.hypot(nx - a.x, nz - a.z) > 1e-4) a.face = Math.atan2(nx - a.x, nz - a.z)
@@ -136,7 +184,7 @@ export function makeLife(scene) {
         if (a.home.on(nx, nz)) { a.x = nx; a.z = nz } else a.flee = 0
         a.face = Math.atan2(a.vx, a.vz); moving = 2
       } else {
-        if (rest && !a.home.water) { const dx = a.x - rest.x, dz = a.z - rest.z, d = Math.hypot(dx, dz); if (d < 2.8) a.tgt = [a.x + dx / (d || 1) * 2, a.z + dz / (d || 1) * 2], a.wait = 0 }
+        if (rest && !a.home.water && a.kind !== 'goat') { const dx = a.x - rest.x, dz = a.z - rest.z, d = Math.hypot(dx, dz); if (d < 2.8) a.tgt = [a.x + dx / (d || 1) * 2, a.z + dz / (d || 1) * 2], a.wait = 0 }
         if (a.wait > 0) { a.wait -= dt; a.graze = Math.min(1, a.graze + dt * 2) }
         else {
           a.graze = Math.max(0, a.graze - dt * 3)
@@ -164,10 +212,10 @@ export function makeLife(scene) {
         for (const p of T.piv) {
           const tag = p.userData.a
           if (tag === 'leg0') p.rotation.x = sw * (G.kind === 'cow' ? 0.3 : 0.5); else if (tag === 'leg1') p.rotation.x = -sw * (G.kind === 'cow' ? 0.3 : 0.5)
-          else if (tag === 'head') p.rotation.x = a.graze * 0.7 - (a.kind === 'cow' ? k * 0.4 : 0)
+          else if (tag === 'head') p.rotation.x = a.peck ? Math.sin(Math.min(1, (1 - a.peck) * 2.5) * Math.PI) * 1.3 : a.graze * 0.7 - (a.kind === 'cow' ? k * 0.4 : 0)
           else if (tag === 'tail') p.rotation.x = 0.3 + Math.sin(time * 3 + a.walk) * 0.3
-          else if (tag === 'wingL') p.rotation.z = a.fly ? -0.4 - Math.sin(time * 28) * 1.1 : 0
-          else if (tag === 'wingR') p.rotation.z = a.fly ? 0.4 + Math.sin(time * 28) * 1.1 : 0
+          else if (tag === 'wingL') p.rotation.z = a.peck ? -0.6 - Math.sin(time * 30) * 0.6 : a.fly ? -0.4 - Math.sin(time * 28) * 1.1 : 0
+          else if (tag === 'wingR') p.rotation.z = a.peck ? 0.6 + Math.sin(time * 30) * 0.6 : a.fly ? 0.4 + Math.sin(time * 28) * 1.1 : 0
         }
         T.rig.updateMatrixWorld(true)
         for (const S of G.slots) S.js.forEach((j, n) => S.m.setMatrixAt(i * S.js.length + n, T.nodes[j].matrixWorld))
@@ -182,8 +230,13 @@ export function makeLife(scene) {
   }
   function hitHerd(b, real) {
     for (const a of herd) {
-      if (a.fly || b.lastPet === a) continue
+      if (a.fly || a.carry || b.lastPet === a) continue
       const K = KINDS[a.kind], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), r = K.r * a.s + R
+      if (a.kind === 'goose' && b.mode === 'roll' && d < GOOSE_REACH * a.s + R && d > 1e-3 && Math.hypot(b.vx, b.vz) < GOOSE_SLOW) { // the goose pecks a slow ball away (only from the ball and the goose: the ace look-ahead sees the same)
+        const sp = Math.hypot(b.vx, b.vz), nx = dx / d, nz = dz / d; b.vx = nx * GOOSE_KNOCK; b.vz = nz * GOOSE_KNOCK; b.vy = 0; b.lastPet = a
+        if (real) { a.peck = 1; a.face = Math.atan2(nx, nz); a.tgt = null; a.wait = 1.5 }
+        return { kind: 'goose', x: a.x, y: a.y + K.top * a.s, z: a.z, sp }
+      }
       if (d >= r || b.y > a.y + K.top * a.s || b.y < a.y - 0.4) continue
       const nx = dx / (d || 1), nz = dz / (d || 1), vn = b.vx * nx + b.vz * nz
       if (vn >= 0) continue
@@ -202,10 +255,34 @@ export function makeLife(scene) {
     return null
   }
 
+  // the goat's mouth: just under and in front of the snout, (0, -0.14, 0.56) from the head pivot (0, 0.95, 0.45); the head turns down by graze * 0.7
+  const mouthZ = (a) => { const g = a.graze * 0.7; return 0.45 - 0.14 * Math.sin(g) + 0.56 * Math.cos(g) }
+  function mouth(a) {
+    const g = a.graze * 0.7, ly = (0.95 - 0.14 * Math.cos(g) - 0.56 * Math.sin(g)) * a.s, lz = mouthZ(a) * a.s
+    return [a.x + Math.sin(a.face) * lz, a.y + ly, a.z + Math.cos(a.face) * lz]
+  }
+  // a ball that stopped next to the goat: it takes it a few metres further from the pin, to dry, playable rough or fairway (no stroke).
+  // Returns the goat (a.carry = the trip) or null when no goat is near or no such spot exists
+  function goatTake(bx, bz) {
+    const a = herd.find((q) => q.kind === 'goat' && !q.carry && Math.hypot(q.x - bx, q.z - bz) < 1.5 + KINDS.goat.r * q.s)
+    if (!a) return null
+    const px = C.pin[0], pz = C.pin[1], d0 = Math.hypot(bx - px, bz - pz), base = Math.atan2(bz - pz, bx - px)
+    const fine = (x, z) => !C.out(x, z) && !C.wet(x, z) && C.landness(x, z) >= 0.999
+    for (const r of [7, 6, 8, 5]) for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+      const an = base + k * Math.PI / 8, x = bx + Math.cos(an) * r, z = bz + Math.sin(an) * r, sf = C.surf(x, z)
+      if (!fine(x, z) || (sf !== 'rough' && sf !== 'fairway') || !okW(x, z) || Math.hypot(x - px, z - pz) < d0 + 2.5) continue
+      let dry = true; for (let u = 0.2; u < 1; u += 0.2) if (!fine(bx + (x - bx) * u, bz + (z - bz) * u)) dry = false
+      if (!dry) continue
+      a.carry = { s: 0, t: 0, bx, bz, tx: x, tz: z }; a.tgt = null; a.flee = 0; a.wait = 0
+      return a
+    }
+    return null
+  }
+
   function clear() { for (const m of meshes) { m.removeFromParent(); m.dispose(); if (m.userData.own) m.material.dispose() } meshes = []; fans = []; herd = []; AM = []; M = null; cheerLeft = 0; events = [] }
 
   // where the groups stand: beside the landing part of each fairway and beside / behind the green, never between the tee and the pin
-  function build(course, H, rand, ok, near) {
+  function build(course, H, rand, ok, near, hole = 0) {
     clear(); C = course
     const cands = [], green = C.green, px = C.pin[0], pz = C.pin[1]
     for (const f of H.fair || []) for (let i = 0; i < f.pts.length - 1; i++) {
@@ -250,7 +327,7 @@ export function makeLife(scene) {
       fans.push({ x: p.x, z: p.z, y, s: p.s, face: Math.atan2(g.fx, g.fz), look: 0, ph: rand() * 6.3, hop: 0, cheer: -1, cheerK: 0, fall: -1, fx: 0, fz: 0, ox: 0, oz: 0,
         shirt: SHIRTS[Math.floor(rand() * SHIRTS.length)], skin: SKINS[Math.floor(rand() * SKINS.length)], group: g })
     }
-    buildHerd(H, rand, (x, z) => near(x, z, 1.4) && !fans.some((f) => Math.hypot(f.x - x, f.z - z) < 3))
+    buildHerd(H, rand, (x, z) => near(x, z, 1.4) && !fans.some((f) => Math.hypot(f.x - x, f.z - z) < 3), hole)
     const n = fans.length
     if (!n) { step(0, 0, null); return }
     const lam = (c) => { const m = new THREE.MeshLambertMaterial({ color: c }); return m }
@@ -336,5 +413,5 @@ export function makeLife(scene) {
     return null
   }
   const drain = () => { const e = events; events = []; return e } // ducks that took off on their own (the ball flew close)
-  return { build, step, cheer, hit, clear, drain, get count() { return fans.length }, fans: () => fans, herd: () => herd, root }
+  return { build, step, cheer, hit, clear, drain, goatTake, mouth, get count() { return fans.length }, fans: () => fans, herd: () => herd, root }
 }
