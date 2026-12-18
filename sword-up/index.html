@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>+99 Sword Up</title>
+<link rel="icon" href="data:,">
+<link rel="preload" as="image" href="img/loading_portrait.webp" fetchpriority="high" media="(max-aspect-ratio: 1/1)">
+<link rel="preload" as="image" href="img/loading_landscape.webp" fetchpriority="high" media="(min-aspect-ratio: 1/1)">
+<link rel="stylesheet" href="style.css">
+<!-- the game files download while Bridge does, not after it (11-21: one after another took 9-12 s on a slow phone) -->
+<link rel="modulepreload" href="game.js" fetchpriority="low">
+<link rel="modulepreload" href="data.js" fetchpriority="low">
+<link rel="modulepreload" href="text.js" fetchpriority="low">
+<link rel="modulepreload" href="art.js" fetchpriority="low">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.2 8 11 4.6-1.8 8-6 8-11V5z" fill="#4fc3ff" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/><path d="M12 5.5v13.2c-3-1.6-5-4.6-5-8V7.2z" fill="#bfeaff"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 4v6h-6l2.3-2.3A6 6 0 1 0 18 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 9.5v5l4-2.5z" fill="currentColor"/></symbol><symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h3l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h7.6a1.5 1.5 0 0 0 1.5-1.1L21 8H7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="19.5" r="1.7" fill="currentColor"/><circle cx="17" cy="19.5" r="1.7" fill="currentColor"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path d="M3 9h18v11H3z" fill="#c77b30" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/><path d="M2 5h20v5H2z" fill="#e8a04f" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/><path d="M10 5h4v15h-4z" fill="#ffd23f" stroke="#1c1a22" stroke-width="1.6"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M8.5 8V6.5a3.5 3.5 0 0 1 7 0V8" fill="none" stroke="#1c1a22" stroke-width="2.4" stroke-linecap="round"/><path d="M4.5 8h15l-1.2 12.2a2 2 0 0 1-2 1.8H7.7a2 2 0 0 1-2-1.8z" fill="#e8a04f" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/><path d="M9 12.5h6v3.5H9z" fill="#ffd23f" stroke="#1c1a22" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M10.3 2h3.4l.5 2.6 2 .9 2.2-1.5 2.4 2.4-1.5 2.2.9 2 2.6.5v3.4l-2.6.5-.9 2 1.5 2.2-2.4 2.4-2.2-1.5-2 .9-.5 2.6h-3.4l-.5-2.6-2-.9-2.2 1.5-2.4-2.4 1.5-2.2-.9-2L2 13.7v-3.4l2.6-.5.9-2L4 5.6 6.4 3.2l2.2 1.5 2-.9z" fill="#e9e6f2" stroke="#1c1a22" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.6" fill="#2a2440" stroke="#1c1a22" stroke-width="1.6"/></symbol>
+    <symbol id="i-ad" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4" fill="#fff" stroke="#1c1a22" stroke-width="2"/><path d="M10 8.5v7l6-3.5z" fill="#1c1a22"/></symbol>
+    <symbol id="i-trap" viewBox="0 0 24 24"><path d="M2 21h20v2H2z" fill="#6b4a2e" stroke="#1c1a22" stroke-width="1.4"/><path d="M3 21l3-8 3 8zM9 21l3-11 3 11zM15 21l3-8 3 8z" fill="#d9dee6" stroke="#1c1a22" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="4" r="2.4" fill="#fff" stroke="#1c1a22" stroke-width="1.4"/></symbol>
+    <symbol id="i-spare" viewBox="0 0 24 24"><path d="M5 19 15 9l2 2L7 21z" fill="#9fd8ff" stroke="#1c1a22" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 19 19 9l2 2-10 10z" fill="#ffd23f" stroke="#1c1a22" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 9l3-6 3 3-6 3M19 9l3-6" stroke="#1c1a22" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-tower" viewBox="0 0 24 24"><path d="M6 22V9h12v13z" fill="#8f86b8" stroke="#1c1a22" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 9V5h3v2h2.5V5h3v2H16V5h3v4z" fill="#b3abd9" stroke="#1c1a22" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 22v-5a2 2 0 0 1 4 0v5" fill="#3a2a50" stroke="#1c1a22" stroke-width="1.6"/><circle cx="12" cy="12" r="1.6" fill="#ff5a4a"/></symbol>
+    <symbol id="i-dummy" viewBox="0 0 24 24"><path d="M12 6v16" stroke="#6b4a2e" stroke-width="3" stroke-linecap="round"/><path d="M4 10h16" stroke="#6b4a2e" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="6" r="4" fill="#f0c56a" stroke="#1c1a22" stroke-width="1.8"/><path d="M8 12h8l-1 6H9z" fill="#e8a04f" stroke="#1c1a22" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H3z" fill="#ff6b8a" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/><path d="M21 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z" fill="#ff9ab0" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-goal" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="19" rx="3" fill="#fff3d6" stroke="#1c1a22" stroke-width="2"/><path d="M9 2h6v3H9z" fill="#ffd23f" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/><path d="m7.5 11 2 2 3.5-4M7.5 17.5h9" stroke="#2bbd5a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+    <symbol id="i-cup" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0z" fill="#ffd23f" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/><path d="M7 5H3.5a3.5 3.5 0 0 0 3.8 4M17 5h3.5a3.5 3.5 0 0 1-3.8 4" fill="none" stroke="#1c1a22" stroke-width="2"/><path d="M10 14h4v3h-4zM7 20h10v2H7z" fill="#ffd23f" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#fff" stroke="#1c1a22" stroke-width="2"/><path d="M12 7v5l3 2" stroke="#1c1a22" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-shard" viewBox="0 0 24 24"><path d="M13 2 5 12l4 10 9-7 1-9z" fill="#5fd4ff" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/><path d="M13 2 5 12l6 1z" fill="#d6f7ff"/><path d="m11 13-2 9M11 13l8-7" stroke="#1c1a22" stroke-width="1.3" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-forge" viewBox="0 0 24 24"><path d="M16 8h6c-.6 2.2-2.6 3.4-6 3.4z" fill="#aeb6c6" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/><path d="M2 8h14.5v2.6c0 2.2-1.7 3.5-3.6 3.9V17h3v4H6v-4h3v-2.5C5.6 14 2.7 11.8 2 8z" fill="#aeb6c6" stroke="#1c1a22" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 1.5c1.8 1.4 2 2.8.6 4.2-1.6-.4-2-2-.6-4.2z" fill="#ffb03a" stroke="#1c1a22" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+    <symbol id="i-broken" viewBox="0 0 24 24"><path d="M5 19 13 11M14.5 9.5 19 5" stroke="#ff4f6d" stroke-width="3" stroke-linecap="round"/><path d="M11 8l2 3-3 1 2 3" stroke="#1c1a22" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div id="loading"><div class="brand">SWORD<br><b>UP</b></div><div class="bar"><i id="loadbar"></i></div></div>
+<div id="talk" class="hide"><img src="img/baekho_face.webp" alt=""><p id="talkText"></p></div>
+
+<div id="app">
+  <header id="top">
+    <div class="chip gold" id="goldChip">
+      <span class="coin"></span>
+      <span class="val"><b id="goldText">0</b><small id="refillText"></small></span>
+      <button class="plus ad" id="adGold" aria-label="Ad gold"><svg><use href="#i-ad"/></svg><em id="adGoldText"></em></button>
+    </div>
+    <div class="chip guard" id="guardChip">
+      <svg class="ico"><use href="#i-shield"/></svg>
+      <span class="val"><b id="guardText">0</b></span>
+      <button class="plus ad" id="adGuard" aria-label="Ad guard"><svg><use href="#i-ad"/></svg><em>+3</em></button>
+    </div>
+    <button class="chip cup hide" id="cupBtn" aria-label="Ranking"><svg class="ico"><use href="#i-cup"/></svg></button>
+    <button class="round" id="setBtn" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+  </header>
+
+  <aside id="rank" class="hide">
+    <div class="rhead"><button class="rtab on" id="rtabLevel" aria-label="Upgrade ranking"><svg class="ico"><use href="#i-cup"/></svg></button><button class="rtab" id="rtabDummy" aria-label="Dummy ranking"><svg class="ico"><use href="#i-dummy"/></svg></button><b id="rankTitle"></b><small class="gap hide" id="rankGap"></small><button class="mini" id="rankMore"></button></div>
+    <ol id="rankList"></ol>
+    <ol id="rankMe" class="me"></ol>
+  </aside>
+
+  <main id="stageWrap"><canvas id="stage"></canvas><div id="stageBtns"><button class="round goalb jumpb hide" id="jumpBtn" aria-label="Ad jump"><svg><use href="#i-ad"/></svg><em id="jumpText"></em></button><div id="firstChip" class="onchip firstchip hide"><b id="firstText"></b></div></div><button class="dgband hide" id="dgBand"><svg class="ico"><use id="dgBandUse" href="#i-tower"/></svg><b id="dgBandText"></b><i class="go">▶</i></button><div id="onChip" class="onchip hide"><b id="onText"></b></div><div id="toast" class="toast"></div></main>
+
+  <section id="table">
+    <div class="thead"><span id="thLv"></span><span id="thRate"></span><span id="thCost"></span></div>
+    <div class="tbody" id="tbody"></div>
+  </section>
+
+  <footer id="controls">
+    <div class="row main">
+      <button class="btn sell" id="sellBtn"><b id="sellLabel"></b><span class="price"><span class="coin sm"></span><i id="sellPrice"></i></span></button>
+      <button class="btn up" id="upBtn"><b id="upLabel"></b><span class="price"><span class="coin sm"></span><i id="upCost"></i></span></button>
+      <button class="btn guardT" id="guardBtn" aria-pressed="false"><svg class="ico"><use href="#i-shield"/></svg><span class="sw"><i></i></span><small id="guardLabel"></small></button>
+    </div>
+    <div class="row sub">
+      <button class="btn small" id="dummyBtn"><svg class="ico"><use href="#i-dummy"/></svg><b id="dummyLabel"></b></button>
+      <button class="btn small" id="towerBtn"><span class="ico2"><svg class="ico"><use href="#i-tower"/></svg><svg class="ico"><use href="#i-trap"/></svg></span><i class="dot hide" id="towerDot"></i><b id="towerLabel"></b></button>
+      <button class="btn small" id="autoBtn"><svg class="ico"><use href="#i-auto"/></svg><b id="autoLabel"></b></button>
+      <button class="btn small hide" id="forgeBtn"><svg class="ico"><use href="#i-forge"/></svg><b id="forgeLabel"></b><em class="bagt" id="shardText"></em><i class="dot hide" id="forgeDot"></i></button>
+      <button class="btn small bag" id="bagBtn"><svg class="ico"><use href="#i-bag"/></svg><b id="bagLabel"></b><em class="bagt hide" id="bagTime"></em><i class="dot hide" id="bagDot"></i></button>
+    </div>
+  </footer>
+</div>
+
+<div id="fly"></div>
+
+<section id="dummy" class="hide">
+  <canvas id="dcv"></canvas>
+  <div class="dhud">
+    <div class="dtime"><i id="dbar"></i></div>
+    <div class="dtotal"><b id="dtotal">0</b></div>
+    <div class="dtotal dgold"><span class="coin sm"></span><b id="dgoldText">0</b></div>
+    <button class="round x" id="dquit" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6 6 18" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="dhint" id="dhint"></div>
+</section>
+
+<section id="modal" class="hide"><div class="card" id="mcard"><h2 id="mtitle"></h2><div id="mbody"></div><div class="mfoot" id="mfoot"></div></div></section>
+
+<div id="tut" class="hide"><div class="hole" id="tutHole"></div><button class="mini skip" id="tutSkip"></button></div>
+<div id="hand" class="hide"><i></i><svg viewBox="0 0 60 80"><g transform="translate(0 80) scale(1 -1)" stroke="#1c1a22" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"><rect x="15" y="63" width="34" height="15" rx="4" fill="#ff8a3a"/><path d="M12 41Q12 32 21 32H45Q54 32 54 42V55Q54 66 43 66H23Q12 66 12 55Z" fill="#fff"/><path d="M32 33v8M40 33v8M48 35v7" fill="none"/><path d="M15 45Q4 43 6 53Q8 59 17 57" fill="#fff"/><rect x="16" y="2" width="14" height="42" rx="7" fill="#fff"/></g></svg></div>
+
+<script>
+(function () {
+  var started = false
+  function go() { if (started) return; started = true; var s = document.createElement('script'); s.type = 'module'; s.src = 'game.js'; document.body.appendChild(s) }
+  if (/[?&]nobridge/.test(location.search)) { window.__noBridge = true; go(); return }
+  // the copy the game uses: a CDN copy landing after the local one must not replace it (an uninitialised window.bridge)
+  var used = null
+  function local() { var s = document.createElement('script'); s.src = 'playgama-bridge.js'; s.onload = s.onerror = function () { used = window.bridge; go() }; document.head.appendChild(s) }
+  var cdn = document.createElement('script'), done = false
+  var timer = setTimeout(function () { if (!done) { done = true; local() } }, 5000)
+  cdn.src = 'https://bridge.playgama.com/v2/stable/playgama-bridge.js'
+  cdn.onload = function () { if (used) { window.bridge = used; return } if (!done) { done = true; clearTimeout(timer); used = window.bridge; go() } }
+  cdn.onerror = function () { if (!done) { done = true; clearTimeout(timer); local() } }
+  document.head.appendChild(cdn)
+})()
+</script>
+</body>
+</html>
