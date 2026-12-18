@@ -98,6 +98,19 @@ const LAND_TEXT = {
   ja: { collapse: 'くずれた!', lockedBy: '{t}のシンボルを\nくずすと開く', landmark: 'シンボル', rankScore: 'ベストダメージ' },
   zh: { collapse: '倒塌了!', lockedBy: '推倒{t}的地标\n即可解锁', landmark: '地标', rankScore: '最高伤害' },
 }
+// 12-18 town ground rules: [name, one line] per town (index = town), shown at the start of a run
+const RULE_TEXT = {
+  en: [['Leaf Gust', 'Gusts swirl small things around you'], ['High Tide', 'Waves wash small things to the middle'], ['Ice Floor', 'Your hole slides on the ice'], ['Sticky Candy', 'Slower hole, stronger suction'], ['Neon COMBO', 'Every 10 COMBO pays a bonus'], ['Wind-Up', 'Now and then the toys race'], ['Spores', 'Spore puffs boost your suction'], ['Current', 'The current drifts small things'], ['Stomp', 'Stomps shake things toward you'], ['Full Moon', 'Moonrise: points x2']],
+  ko: [['단풍 회오리', '바람이 작은 것을 빙글빙글'], ['밀물', '파도가 작은 것을 가운데로'], ['빙판', '미끌미끌 얼음 바닥'], ['끈적 사탕', '느리지만 빨아들이는 힘 UP'], ['네온 COMBO', '10 COMBO마다 보너스'], ['태엽', '가끔 장난감 속도 x3'], ['포자', '포자가 터지면 빨아들이는 힘 UP'], ['해류', '물살이 작은 것을 한쪽으로'], ['쿵쿵', '쿵! 물건이 구멍 쪽으로'], ['보름달', '달이 뜨면 점수 x2']],
+  es: [['Ráfaga de hojas', 'El viento arremolina cosas pequeñas'], ['Marea alta', 'Las olas llevan cosas al centro'], ['Suelo de hielo', 'Tu agujero patina en el hielo'], ['Caramelo pegajoso', 'Más lento, pero aspira más fuerte'], ['COMBO neón', 'Cada 10 COMBO da un bonus'], ['Cuerda', 'A veces los juguetes corren'], ['Esporas', 'Las esporas aumentan la succión'], ['Corriente', 'La corriente arrastra cosas pequeñas'], ['Pisotón', 'Los pisotones te acercan cosas'], ['Luna llena', 'Sale la luna: puntos x2']],
+  pt: [['Rajada de folhas', 'O vento gira coisas pequenas'], ['Maré alta', 'As ondas levam coisas ao centro'], ['Chão de gelo', 'Seu buraco desliza no gelo'], ['Doce grudento', 'Mais lento, mas suga mais forte'], ['COMBO neon', 'Cada 10 COMBO dá um bônus'], ['Corda', 'De vez em quando os brinquedos correm'], ['Esporos', 'Esporos aumentam a sucção'], ['Correnteza', 'A correnteza arrasta coisas pequenas'], ['Pisão', 'Pisões empurram coisas até você'], ['Lua cheia', 'A lua nasce: pontos x2']],
+  ru: [['Листопад', 'Ветер кружит мелочь вокруг тебя'], ['Прилив', 'Волны несут мелочь к центру'], ['Лёд', 'Дыра скользит по льду'], ['Липкая конфета', 'Медленнее, но тянет сильнее'], ['Неон COMBO', 'Каждые 10 COMBO — бонус'], ['Заводные', 'Иногда игрушки разгоняются'], ['Споры', 'Споры усиливают тягу'], ['Течение', 'Течение сносит мелочь'], ['Топот', 'Топот толкает вещи к тебе'], ['Полнолуние', 'Взошла луна: очки x2']],
+  tr: [['Yaprak Rüzgârı', 'Rüzgâr küçük şeyleri döndürür'], ['Met', 'Dalgalar küçük şeyleri ortaya iter'], ['Buz Zemin', 'Deliğin buzda kayar'], ['Yapışkan Şeker', 'Daha yavaş ama daha güçlü çeker'], ['Neon COMBO', 'Her 10 COMBO bonus verir'], ['Kurmalı', 'Arada bir oyuncaklar hızlanır'], ['Sporlar', 'Sporlar çekişi artırır'], ['Akıntı', 'Akıntı küçük şeyleri sürükler'], ['Gümbür', 'Gümbürtü eşyaları sana iter'], ['Dolunay', 'Ay doğunca puan x2']],
+  de: [['Blätterwind', 'Böen wirbeln Kleines um dich'], ['Flut', 'Wellen spülen Kleines zur Mitte'], ['Eisboden', 'Dein Loch rutscht auf dem Eis'], ['Klebebonbon', 'Langsamer, aber saugt stärker'], ['Neon-COMBO', 'Alle 10 COMBO ein Bonus'], ['Aufziehen', 'Ab und zu rasen die Spielzeuge'], ['Sporen', 'Sporen verstärken den Sog'], ['Strömung', 'Die Strömung treibt Kleines ab'], ['Stampfen', 'Stampfer schütteln Dinge zu dir'], ['Vollmond', 'Mondaufgang: Punkte x2']],
+  fr: [['Rafale de feuilles', 'Le vent fait tourner les petits objets'], ['Marée haute', 'Les vagues poussent vers le centre'], ['Sol gelé', 'Ton trou glisse sur la glace'], ['Bonbon collant', 'Plus lent, mais aspire plus fort'], ['COMBO néon', 'Tous les 10 COMBO, un bonus'], ['Remontoir', 'Parfois, les jouets foncent'], ['Spores', 'Les spores boostent l’aspiration'], ['Courant', 'Le courant emporte les petits objets'], ['Boum', 'Les secousses poussent tout vers toi'], ['Pleine lune', 'La lune se lève : points x2']],
+  ja: [['もみじつむじ風', '風が小物をぐるぐる運ぶ'], ['満ち潮', '波が小物をまん中へ運ぶ'], ['アイスバーン', '穴が氷の上ですべる'], ['ねばねばキャンディ', '遅いけど吸いこみが強い'], ['ネオンCOMBO', '10 COMBOごとにボーナス'], ['ぜんまい', 'ときどきおもちゃが加速'], ['胞子', '胞子で吸いこみUP'], ['海流', '海流が小物を流す'], ['ドシン', 'ドシン!物が穴へゆれる'], ['満月', '月が出たら点数x2']],
+  zh: [['落叶旋风', '风把小东西卷到你身边'], ['涨潮', '海浪把小东西推向中间'], ['冰面', '洞在冰上会打滑'], ['黏黏糖', '变慢，但吸力更强'], ['霓虹COMBO', '每10 COMBO有奖励'], ['发条', '玩具时不时会加速'], ['孢子', '孢子爆开时吸力UP'], ['洋流', '洋流把小东西冲走'], ['咚咚', '咚!东西被震向洞口'], ['满月', '月亮升起：分数x2']]
+}
 const HOLE_TEXT = {
   en: { hBasic: 'Basic', hTwin: 'Twin', hTail: 'Tail', hSlide: 'Slide', hShape: 'Shape', hColor: 'Color', tryAd: 'AD 1 run', hNeed: 'Topple {t}' },
   ko: { hBasic: '기본', hTwin: '쌍둥이', hTail: '꼬리', hSlide: '미끄럼', hShape: '모양', hColor: '색', tryAd: '광고 1판', hNeed: '{t} 붕괴' },
@@ -113,6 +126,17 @@ const HOLE_TEXT = {
 for (const [code, words] of Object.entries(RANK_TEXT)) { ['rank', 'rankScore', 'rankHole', 'you'].forEach((key, i) => { TEXT[code][key] = words[i] }); TEXT[code].noRecord = NO_RECORD[code]; TEXT[code].rankAll = RANK_ALL[code] }
 for (const [code, words] of Object.entries(HOLE_TEXT)) Object.assign(TEXT[code], words)
 for (const [code, words] of Object.entries(LAND_TEXT)) Object.assign(TEXT[code], words)
+// 12-14 the crowd laughs along (FEEDBACK 2026-12-14 웃음: people laugh when others laugh): a recorded laugh + a big wobbling word
+// when a thing that laughed at the hole gets swallowed (lol), the first huge thing goes down (wow) and the landmark topples (wow, its own
+// `big` slot). Too often grates: funny ones at most `max` a run, `gap` s apart, never the same clip twice in a row (BALANCE.md '관중 웃음').
+const LOL = { max: 3, big: 1, gap: 40, vol: 0.85 }
+const LOL_CLIPS = { lol: ['crowd_laugh_1', 'crowd_laugh_2', 'crowd_laugh_3', 'giggle'], wow: ['crowd_laugh_1', 'laugh_man', 'crowd_laugh_2'] }
+const LOL_TEXT = {
+  en: { lol: 'HA HA', wow: 'WOW!' }, ko: { lol: 'ㅋㅋㅋ', wow: '대박!' }, es: { lol: 'JAJAJA', wow: '¡GUAU!' }, pt: { lol: 'HAHAHA', wow: 'UAU!' },
+  ru: { lol: 'ХА-ХА', wow: 'ВАУ!' }, tr: { lol: 'HAHAHA', wow: 'VAY!' }, de: { lol: 'HAHA', wow: 'WOW!' }, fr: { lol: 'HAHA', wow: 'WAOUH !' },
+  ja: { lol: 'ワハハ', wow: 'すごい！' }, zh: { lol: '哈哈哈', wow: '哇！' },
+}
+for (const [code, words] of Object.entries(LOL_TEXT)) Object.assign(TEXT[code], words)
 // daily reward (7 days) and the landmark trophy shelf (11-23 총괄: come back another day, keep what you toppled)
 const ATT_TEXT = {
   en: { attTitle: 'Daily reward', attDay: 'Day {n}', attClaim: 'Claim', attNeed: 'Day 7 reward', trophyNew: 'New trophy!' },
@@ -128,6 +152,127 @@ const ATT_TEXT = {
 }
 for (const [code, words] of Object.entries(ATT_TEXT)) Object.assign(TEXT[code], words)
 const t = (key) => TEXT[lang][key] ?? key
+// 12-18 the swallowed-things book (FEEDBACK 2026-12-18 "다 개발해서 올려"): tap the town card's 'n/19' line for a 19-slot page, and a
+// first swallow pops NEW + the thing's name + one short line. Names per group (town kit, 'city' for towns 0-4) in BOOK_BASES order;
+// lines are per thing in ko/en, a small pool elsewhere.
+const BOOK_BASES = ['hydrant', 'cone', 'person', 'crate', 'bush', 'mail', 'lamp', 'bench', 'tree', 'car', 'bigTree', 'kiosk', 'bus', 'cottage', 'house', 'shop', 'tower', 'sky', 'castle']
+const BOOK_NAMES = {
+  en: {
+    city: 'Fire hydrant|Traffic cone|Passerby|Crate|Bush|Mailbox|Street lamp|Bench|Tree|Car|Big tree|Kiosk|Bus|Cottage|House|Shop|Office tower|Skyscraper|Castle',
+    toy: 'Crayon|Toy blocks|Toy soldier|Dice|Bouncy ball|Rubber duck|Spinning top|Dominoes|Ring stacker|Toy truck|Beach ball|Jack-in-the-box|Toy train|Toy house|Dollhouse|Xylophone|Block tower|Toy rocket|Teddy bear',
+    mushroom: 'Acorn|Toadstool|Gnome|Tree stump|Fern|Snail|Flower|Mossy log|Round tree|Ladybug|Giant toadstool|Purple mushroom|Caterpillar|Mushroom cottage|Mushroom house|Mushroom market|Stump tower|Giant tree|Mushroom castle',
+    sea: 'Seashell|Starfish|Fish|Treasure chest|Coral|Sea urchin|Seaweed|Anchor|Kelp|Submarine|Sea anemone|Clam|Sea turtle|Shell house|Bubble house|Sunken ship|Lighthouse|Coral tower|Coral palace',
+    dino: 'Bone|Dino egg|Pterosaur|Rock|Shrub|Fern|Torch|Log|Palm tree|Stone cart|Cycad|Straw hut|Triceratops|Stone hut|Treehouse|Giant nest|Long-neck dino|T-Rex|Volcano',
+    pumpkin: 'Candle|Pumpkin|Ghost|Gravestone|Peeping bush|Cauldron|Magic staff|Broken fence|Dead tree|Pumpkin coach|Giant pumpkin|Big cauldron|Black cat|Witch cottage|Haunted house|Pumpkin shop|Witch tower|Clock tower|Witch castle',
+  },
+  ko: {
+    city: '소화전|라바콘|행인|나무 상자|덤불|우체통|가로등|벤치|나무|자동차|큰 나무|가판대|버스|오두막|주택|가게|빌딩|고층 빌딩|성',
+    toy: '크레용|블록|장난감 병정|주사위|탱탱볼|고무 오리|팽이|도미노|링 쌓기|장난감 트럭|비치볼|깜짝 상자|장난감 기차|장난감 집|인형의 집|실로폰|블록 탑|장난감 로켓|곰 인형',
+    mushroom: '도토리|독버섯|노움|그루터기|고사리|달팽이|꽃|이끼 통나무|둥근 나무|무당벌레|거대 버섯|보라 버섯|애벌레|버섯 오두막|버섯 집|버섯 시장|그루터기 탑|거대 나무|버섯 성',
+    sea: '소라|불가사리|물고기|보물 상자|산호|성게|미역|닻|다시마|잠수함|말미잘|조개|바다거북|소라 집|거품 집|난파선|등대|산호 탑|산호 궁전',
+    dino: '뼈다귀|공룡알|익룡|바위|덤불|고사리|횃불|통나무|야자수|돌 수레|소철|초가 움막|트리케라톱스|돌집|나무 위 집|거대 둥지|목긴 공룡|티라노|화산',
+    pumpkin: '양초|호박|유령|묘비|눈 달린 덤불|가마솥|마법 지팡이|부서진 울타리|죽은 나무|호박 마차|거대 호박|큰 가마솥|검은 고양이|마녀 오두막|유령의 집|호박 가게|마녀 탑|시계탑|마녀 성',
+  },
+  es: {
+    city: 'Hidrante|Cono|Peatón|Caja|Arbusto|Buzón|Farola|Banco|Árbol|Coche|Árbol grande|Quiosco|Autobús|Casita|Casa|Tienda|Torre de oficinas|Rascacielos|Castillo',
+    toy: 'Crayón|Bloques|Soldadito|Dado|Pelota saltarina|Patito de goma|Peonza|Dominó|Aros apilables|Camión de juguete|Pelota de playa|Caja sorpresa|Tren de juguete|Casita de juguete|Casa de muñecas|Xilófono|Torre de bloques|Cohete de juguete|Osito de peluche',
+    mushroom: 'Bellota|Seta venenosa|Gnomo|Tocón|Helecho|Caracol|Flor|Tronco con musgo|Árbol redondo|Mariquita|Seta gigante|Seta morada|Oruga|Casita seta|Casa seta|Mercado de setas|Torre tocón|Árbol gigante|Castillo seta',
+    sea: 'Caracola|Estrella de mar|Pez|Cofre del tesoro|Coral|Erizo de mar|Alga|Ancla|Kelp|Submarino|Anémona|Almeja|Tortuga marina|Casa caracola|Casa burbuja|Barco hundido|Faro|Torre de coral|Palacio de coral',
+    dino: 'Hueso|Huevo de dino|Pterosaurio|Roca|Matorral|Helecho|Antorcha|Tronco|Palmera|Carro de piedra|Cícada|Choza de paja|Tricerátops|Casa de piedra|Casa del árbol|Nido gigante|Dino cuellilargo|T-Rex|Volcán',
+    pumpkin: 'Vela|Calabaza|Fantasma|Lápida|Arbusto con ojos|Caldero|Bastón mágico|Valla rota|Árbol seco|Carroza calabaza|Calabaza gigante|Caldero grande|Gato negro|Cabaña de bruja|Casa embrujada|Tienda calabaza|Torre de bruja|Torre del reloj|Castillo de bruja',
+  },
+  pt: {
+    city: 'Hidrante|Cone|Pedestre|Caixote|Arbusto|Caixa de correio|Poste de luz|Banco|Árvore|Carro|Árvore grande|Banca|Ônibus|Casinha|Casa|Loja|Prédio comercial|Arranha-céu|Castelo',
+    toy: 'Giz de cera|Blocos|Soldadinho|Dado|Bola pula-pula|Patinho de borracha|Pião|Dominó|Argolas|Caminhãozinho|Bola de praia|Caixa-surpresa|Trem de brinquedo|Casinha de brinquedo|Casa de bonecas|Xilofone|Torre de blocos|Foguete de brinquedo|Ursinho de pelúcia',
+    mushroom: 'Bolota|Cogumelo venenoso|Gnomo|Toco|Samambaia|Caracol|Flor|Tronco com musgo|Árvore redonda|Joaninha|Cogumelo gigante|Cogumelo roxo|Lagarta|Casinha cogumelo|Casa cogumelo|Feira de cogumelos|Torre toco|Árvore gigante|Castelo cogumelo',
+    sea: 'Concha|Estrela-do-mar|Peixe|Baú do tesouro|Coral|Ouriço-do-mar|Alga|Âncora|Kelp|Submarino|Anêmona|Marisco|Tartaruga marinha|Casa concha|Casa bolha|Navio naufragado|Farol|Torre de coral|Palácio de coral',
+    dino: 'Osso|Ovo de dino|Pterossauro|Pedra|Moita|Samambaia|Tocha|Tronco|Palmeira|Carroça de pedra|Cica|Cabana de palha|Tricerátops|Casa de pedra|Casa na árvore|Ninho gigante|Dino pescoçudo|T-Rex|Vulcão',
+    pumpkin: 'Vela|Abóbora|Fantasma|Lápide|Arbusto com olhos|Caldeirão|Cajado mágico|Cerca quebrada|Árvore seca|Carruagem abóbora|Abóbora gigante|Caldeirão grande|Gato preto|Cabana da bruxa|Casa assombrada|Loja de abóbora|Torre da bruxa|Torre do relógio|Castelo da bruxa',
+  },
+  ru: {
+    city: 'Гидрант|Конус|Прохожий|Ящик|Куст|Почтовый ящик|Фонарь|Скамейка|Дерево|Машина|Большое дерево|Киоск|Автобус|Домик|Дом|Магазин|Офисная башня|Небоскрёб|Замок',
+    toy: 'Мелок|Кубики|Солдатик|Игральная кость|Мяч-попрыгун|Резиновая уточка|Юла|Домино|Пирамидка|Грузовичок|Пляжный мяч|Чёртик в коробке|Паровозик|Игрушечный дом|Кукольный дом|Ксилофон|Башня из кубиков|Ракета|Плюшевый мишка',
+    mushroom: 'Жёлудь|Мухомор|Гном|Пень|Папоротник|Улитка|Цветок|Бревно со мхом|Круглое дерево|Божья коровка|Гигантский гриб|Фиолетовый гриб|Гусеница|Грибной домик|Грибной дом|Грибной рынок|Башня-пень|Огромное дерево|Грибной замок',
+    sea: 'Ракушка|Морская звезда|Рыба|Сундук|Коралл|Морской ёж|Водоросль|Якорь|Ламинария|Подлодка|Актиния|Моллюск|Морская черепаха|Дом-ракушка|Дом-пузырь|Затонувший корабль|Маяк|Коралловая башня|Коралловый дворец',
+    dino: 'Кость|Яйцо динозавра|Птерозавр|Камень|Кустик|Папоротник|Факел|Бревно|Пальма|Каменная тележка|Саговник|Соломенная хижина|Трицератопс|Каменный дом|Домик на дереве|Огромное гнездо|Длинношей|Ти-рекс|Вулкан',
+    pumpkin: 'Свеча|Тыква|Призрак|Надгробие|Глазастый куст|Котёл|Волшебный посох|Сломанный забор|Сухое дерево|Карета-тыква|Огромная тыква|Большой котёл|Чёрный кот|Домик ведьмы|Жуткий дом|Тыквенная лавка|Башня ведьмы|Часовая башня|Замок ведьмы',
+  },
+  tr: {
+    city: 'Yangın musluğu|Trafik konisi|Yaya|Sandık|Çalı|Posta kutusu|Sokak lambası|Bank|Ağaç|Araba|Büyük ağaç|Büfe|Otobüs|Kulübe|Ev|Dükkân|Ofis kulesi|Gökdelen|Kale',
+    toy: 'Pastel boya|Bloklar|Oyuncak asker|Zar|Zıp zıp top|Lastik ördek|Topaç|Domino|Halka kule|Oyuncak kamyon|Plaj topu|Kutu palyaço|Oyuncak tren|Oyuncak ev|Bebek evi|Ksilofon|Blok kule|Oyuncak roket|Oyuncak ayı',
+    mushroom: 'Meşe palamudu|Zehirli mantar|Cüce|Kütük|Eğrelti|Salyangoz|Çiçek|Yosunlu odun|Yuvarlak ağaç|Uğur böceği|Dev mantar|Mor mantar|Tırtıl|Mantar kulübe|Mantar ev|Mantar pazarı|Kütük kule|Dev ağaç|Mantar kalesi',
+    sea: 'Deniz kabuğu|Deniz yıldızı|Balık|Hazine sandığı|Mercan|Deniz kestanesi|Yosun|Çapa|Kelp|Denizaltı|Deniz şakayığı|İstiridye|Kaplumbağa|Kabuk ev|Baloncuk ev|Batık gemi|Deniz feneri|Mercan kule|Mercan saray',
+    dino: 'Kemik|Dino yumurtası|Pterozor|Kaya|Çalılık|Eğrelti|Meşale|Kütük|Palmiye|Taş araba|Sikas|Saman kulübe|Triseratops|Taş ev|Ağaç ev|Dev yuva|Uzun boyun|T-Rex|Yanardağ',
+    pumpkin: 'Mum|Balkabağı|Hayalet|Mezar taşı|Gözlü çalı|Kazan|Sihirli asa|Kırık çit|Kuru ağaç|Balkabağı araba|Dev balkabağı|Büyük kazan|Kara kedi|Cadı kulübesi|Perili ev|Balkabağı dükkânı|Cadı kulesi|Saat kulesi|Cadı kalesi',
+  },
+  de: {
+    city: 'Hydrant|Leitkegel|Passant|Kiste|Busch|Briefkasten|Laterne|Bank|Baum|Auto|Großer Baum|Kiosk|Bus|Häuschen|Haus|Laden|Büroturm|Wolkenkratzer|Schloss',
+    toy: 'Wachsmalstift|Bauklötze|Spielzeugsoldat|Würfel|Flummi|Quietscheente|Kreisel|Dominosteine|Stapelturm|Spielzeuglaster|Wasserball|Schachtelteufel|Spielzeugzug|Spielzeughaus|Puppenhaus|Xylofon|Klötzchenturm|Spielzeugrakete|Teddybär',
+    mushroom: 'Eichel|Fliegenpilz|Gnom|Baumstumpf|Farn|Schnecke|Blume|Moosstamm|Runder Baum|Marienkäfer|Riesenpilz|Lila Pilz|Raupe|Pilzhäuschen|Pilzhaus|Pilzmarkt|Stumpfturm|Riesenbaum|Pilzschloss',
+    sea: 'Muschel|Seestern|Fisch|Schatztruhe|Koralle|Seeigel|Seetang|Anker|Kelp|U-Boot|Seeanemone|Venusmuschel|Meeresschildkröte|Muschelhaus|Blasenhaus|Wrack|Leuchtturm|Korallenturm|Korallenpalast',
+    dino: 'Knochen|Dino-Ei|Flugsaurier|Fels|Gestrüpp|Farn|Fackel|Baumstamm|Palme|Steinkarren|Palmfarn|Strohhütte|Triceratops|Steinhaus|Baumhaus|Riesennest|Langhals|T-Rex|Vulkan',
+    pumpkin: 'Kerze|Kürbis|Geist|Grabstein|Augenbusch|Kessel|Zauberstab|Kaputter Zaun|Toter Baum|Kürbiskutsche|Riesenkürbis|Großer Kessel|Schwarze Katze|Hexenhütte|Spukhaus|Kürbisladen|Hexenturm|Uhrturm|Hexenschloss',
+  },
+  fr: {
+    city: 'Borne incendie|Cône|Passant|Caisse|Buisson|Boîte aux lettres|Lampadaire|Banc|Arbre|Voiture|Grand arbre|Kiosque|Bus|Chaumière|Maison|Boutique|Tour de bureaux|Gratte-ciel|Château',
+    toy: 'Crayon|Cubes|Soldat de plomb|Dé|Balle rebond|Canard en plastique|Toupie|Dominos|Anneaux à empiler|Camion jouet|Ballon de plage|Diable en boîte|Train jouet|Maison jouet|Maison de poupée|Xylophone|Tour de cubes|Fusée jouet|Ours en peluche',
+    mushroom: 'Gland|Amanite|Gnome|Souche|Fougère|Escargot|Fleur|Tronc moussu|Arbre rond|Coccinelle|Champignon géant|Champignon violet|Chenille|Chaumière champignon|Maison champignon|Marché aux cèpes|Tour souche|Arbre géant|Château champignon',
+    sea: 'Coquillage|Étoile de mer|Poisson|Coffre au trésor|Corail|Oursin|Algue|Ancre|Varech|Sous-marin|Anémone|Palourde|Tortue de mer|Maison coquillage|Maison bulle|Épave|Phare|Tour de corail|Palais de corail',
+    dino: 'Os|Œuf de dino|Ptérosaure|Rocher|Arbuste|Fougère|Torche|Rondin|Palmier|Chariot de pierre|Cycas|Hutte de paille|Tricératops|Maison de pierre|Cabane perchée|Nid géant|Dino long cou|T-Rex|Volcan',
+    pumpkin: 'Bougie|Citrouille|Fantôme|Pierre tombale|Buisson à yeux|Chaudron|Bâton magique|Clôture cassée|Arbre mort|Carrosse citrouille|Citrouille géante|Grand chaudron|Chat noir|Cabane de sorcière|Maison hantée|Boutique citrouille|Tour de sorcière|Tour de l’horloge|Château de sorcière',
+  },
+  ja: {
+    city: '消火栓|コーン|通行人|木箱|しげみ|ポスト|街灯|ベンチ|木|車|大きな木|売店|バス|小屋|家|お店|オフィスビル|高層ビル|お城',
+    toy: 'クレヨン|つみき|おもちゃの兵隊|サイコロ|スーパーボール|アヒル|コマ|ドミノ|リング積み|おもちゃのトラック|ビーチボール|びっくり箱|おもちゃの汽車|おもちゃの家|ドールハウス|木琴|つみきタワー|おもちゃロケット|クマのぬいぐるみ',
+    mushroom: 'どんぐり|毒キノコ|ノーム|切り株|シダ|カタツムリ|花|コケの丸太|まるい木|テントウムシ|巨大キノコ|むらさきキノコ|イモムシ|キノコ小屋|キノコの家|キノコ市場|切り株の塔|巨大な木|キノコ城',
+    sea: '巻き貝|ヒトデ|魚|宝箱|サンゴ|ウニ|海藻|いかり|コンブ|潜水艦|イソギンチャク|二枚貝|ウミガメ|貝の家|あわの家|沈没船|灯台|サンゴの塔|サンゴ宮殿',
+    dino: '骨|恐竜のたまご|翼竜|岩|やぶ|シダ|たいまつ|丸太|ヤシの木|石の荷車|ソテツ|わらの小屋|トリケラトプス|石の家|ツリーハウス|巨大な巣|首長竜|ティラノ|火山',
+    pumpkin: 'ろうそく|カボチャ|おばけ|お墓|目玉のしげみ|大なべ|魔法の杖|こわれた柵|枯れ木|カボチャの馬車|巨大カボチャ|魔女の大釜|黒ネコ|魔女の小屋|おばけ屋敷|カボチャ屋|魔女の塔|時計塔|魔女の城',
+  },
+  zh: {
+    city: '消防栓|路锥|路人|木箱|灌木|邮筒|路灯|长椅|树|汽车|大树|报亭|公交车|小屋|房子|商店|办公楼|摩天楼|城堡',
+    toy: '蜡笔|积木|玩具兵|骰子|弹力球|橡皮鸭|陀螺|多米诺|套圈塔|玩具卡车|沙滩球|惊吓盒|玩具火车|玩具屋|娃娃屋|木琴|积木塔|玩具火箭|泰迪熊',
+    mushroom: '橡果|毒蘑菇|地精|树桩|蕨菜|蜗牛|花|青苔木头|圆树|瓢虫|巨型蘑菇|紫蘑菇|毛毛虫|蘑菇小屋|蘑菇屋|蘑菇市场|树桩塔|巨树|蘑菇城堡',
+    sea: '海螺|海星|鱼|宝箱|珊瑚|海胆|海草|船锚|海带|潜水艇|海葵|蛤蜊|海龟|贝壳屋|泡泡屋|沉船|灯塔|珊瑚塔|珊瑚宫殿',
+    dino: '骨头|恐龙蛋|翼龙|石头|矮树丛|蕨类|火把|木头|棕榈树|石头车|苏铁|草棚|三角龙|石屋|树屋|巨型鸟巢|长颈龙|霸王龙|火山',
+    pumpkin: '蜡烛|南瓜|幽灵|墓碑|长眼睛的灌木|坩埚|魔杖|破栅栏|枯树|南瓜马车|巨型南瓜|大坩埚|黑猫|女巫小屋|鬼屋|南瓜店|女巫塔|钟楼|女巫城堡',
+  },
+}
+const BOOK_LINES = {
+  en: {
+    city: 'No fires today.|Traffic: rerouted.|Bye-bye!|Contents: unknown.|Crunchy salad.|Return to sender.|Lights out.|A sit-down meal.|Extra fiber.|Parked. Forever.|Shade: gone.|Closed for lunch.|Next stop: tummy.|Cozy snack.|Home sweet hole.|Everything must go.|Office hours over.|Touched the sky.|Happily ever gulp.',
+    toy: 'Colored outside the lines.|Some assembly required.|At ease, soldier.|Rolled a six!|Boing... gone.|Squeak!|Dizzy now.|Click-clack-gulp.|One more ring.|Vroom into the void.|Beach closed.|Surprise!|Choo-choo-chomp.|Bite-sized.|The dolls moved out.|Do-re-mi-gulp.|Tower: toppled.|3, 2, 1... down.|Hug accepted.',
+    mushroom: 'Nutty!|Don’t eat that. Oops.|Gnome more.|Stumped.|Fern-tastic.|Slow food.|Loves me... gone.|Moss on the menu.|Round and round.|Lucky bug!|Big fungus energy.|Purple tastes funny.|No butterfly today.|Spore-y little home.|Fun guy’s house.|Shopping trip.|Hollow. Now empty.|Timber!|Royal spores.',
+    sea: 'Hear the sea?|Star of the show.|Just keep sinking.|X marks the hole.|Reef snack.|Spiky! Worth it.|Slippery salad.|Anchors away.|Kelp yourself.|Dive! Dive!|It waved hello.|Clammed up.|Slow and swallowed.|Shell we?|Pop!|Sunk again.|Light swallowed.|Coral climb.|Under the sea, under the hole.',
+    dino: 'Good boy snack.|Hatching inside.|Flight cancelled.|Rock bottom.|Prehistoric salad.|Fern-ished.|Hot snack.|Log off.|Palm reading: gulp.|Stone age traffic.|Older than dinos.|The roof was straw.|Three horns, no chance.|Rock solid. Not enough.|Tree went too.|Egg-cellent!|Long neck, short visit.|Tiny arms, big fall.|Hot hot hot!',
+    pumpkin: 'Make a wish.|Pie later.|Boo... who?|Rest in hole.|It was watching.|Double, double, gulp.|Magic: gone.|Fence? What fence?|Spooky crunch.|Midnight came early.|Jack-o’-lunch.|Bubble bubble gulp.|Bad luck? Yum.|Witch is out.|Haunted no more.|Closed for Halloween.|Broom parked.|Time’s up, tower.|Spell broken.',
+  },
+  ko: {
+    city: '오늘 불은 없다|길 막힘 해결|안녕히 가세요~|내용물은 비밀|아삭한 샐러드|수취인 불명|소등 완료|앉아서 먹었다|식이섬유 충전|영원히 주차|그늘 증발|점심시간 휴업|다음 정류장: 배 속|아늑한 간식|구멍이 집이다|전부 떨이|퇴근 완료|하늘까지 꿀꺽|그 후로 꿀꺽꿀꺽',
+    toy: '선 밖으로 칠했다|조립은 배 속에서|병정, 쉬어!|6이 나왔다!|띠용... 사라짐|꽥!|어질어질|와르르 꿀꺽|링 하나 추가요|부릉부릉 퐁당|해수욕장 폐장|깜짝이야!|칙칙폭폭 냠|한입 크기|인형들 이사 감|도레미 꿀꺽|탑 쌓기 끝|3, 2, 1... 하강|포옹 접수',
+    mushroom: '고소하다!|먹으면 안 되는데...|노움 실종|그루터기 꿀꺽|고사리 한 줌|슬로푸드|좋아해... 안 해... 꿀꺽|이끼 반찬|빙글빙글 동글|행운 벌레!|버섯 한 판|보라 맛이 이상해|나비는 다음 생에|포자 가득 오두막|버섯 위의 집|장 보러 왔다|속이 빈 탑|쿵! 나무 쓰러짐|왕실 포자',
+    sea: '바다 소리 들려?|오늘의 스타|헤엄쳐 봐야 소용없다|보물은 구멍 속에|산호 간식|따끔! 그래도 냠|미끌미끌 샐러드|닻 내림|다시마 국물|잠항! 잠항!|손 흔들더니 사라짐|입 꾹 다문 조개|느릿느릿 꿀꺽|소라게 이사 중|퐁!|또 가라앉았다|불빛 꿀꺽|산호 등반 끝|바닷속 그 아래로',
+    dino: '멍멍이 간식|부화는 배 속에서|비행 취소|바위 바닥|쥐라기 샐러드|고사리 끝|뜨거운 간식|통나무 로그아웃|야자 한 그루 꿀꺽|석기시대 교통 체증|공룡보다 오래됨|지붕이 짚이었다|뿔 세 개도 소용없다|돌처럼 단단했는데|나무도 같이 감|알 부자 등극|목은 긴데 방문은 짧다|짧은 팔, 긴 추락|뜨거워 뜨거워!',
+    pumpkin: '소원 빌어|파이는 나중에|우우... 누구?|구멍에서 편히 쉬길|날 보고 있었어|보글보글 꿀꺽|마법 증발|울타리? 무슨 울타리?|으스스 바삭|자정이 빨리 왔다|호박 점심|부글부글 꿀꺽|불운? 맛있다|마녀 외출 중|이제 안 무섭다|할로윈 휴업|빗자루 주차|시간 다 됐다|주문 풀렸다',
+  },
+}
+const BOOK_POOL = {
+  es: ['¡Ñam!', '¡Al hoyo!', 'Delicioso.', 'Uno menos.', '¡Ni lo vio venir!', 'Directo a la panza.'],
+  pt: ['Nham!', 'Pro buraco!', 'Delícia.', 'Menos um.', 'Nem viu chegar!', 'Direto pra barriga.'],
+  ru: ['Ням!', 'В дыру!', 'Вкусно.', 'Минус один.', 'Даже не заметил!', 'Прямо в живот.'],
+  tr: ['Hamm!', 'Deliğe!', 'Nefis.', 'Bir eksik.', 'Gelişini görmedi!', 'Doğru mideye.'],
+  de: ['Mampf!', 'Ab ins Loch!', 'Lecker.', 'Einer weniger.', 'Nicht kommen sehen!', 'Direkt in den Bauch.'],
+  fr: ['Miam !', 'Au trou !', 'Délicieux.', 'Un de moins.', 'Rien vu venir !', 'Direct dans le ventre.'],
+  ja: ['もぐもぐ!', '穴の中へ!', 'おいしい。', 'ひとつ減った。', '気づかなかった!', 'おなかへ直行。'],
+  zh: ['嗷呜！', '进洞啦！', '真好吃。', '又少一个。', '它都没看见！', '直接下肚。'],
+}
+const bookGroup = (town) => THEMES[town].kit || 'city'
+const bookText = (table, town, base, code = lang) => { const i = BOOK_BASES.indexOf(base), row = table[code]?.[bookGroup(town)]; return i < 0 || !row ? null : row.split('|')[i] }
+const bookName = (town, base) => bookText(BOOK_NAMES, town, base) ?? bookText(BOOK_NAMES, town, base, 'en') ?? base
+function bookLine(town, base) {
+  const own = bookText(BOOK_LINES, town, base); if (own) return own
+  const pool = BOOK_POOL[lang] || []; return pool.length ? pool[(BOOK_BASES.indexOf(base) + town * 7 + pool.length * 19) % pool.length] : ''
+}
 
 // ---------------------------------------------------------------- save
 const SAVE_KEY = 'gulp_town'
@@ -434,7 +579,7 @@ const audio = {
     this.musicGain = this.ctx.createGain(); this.musicGain.connect(this.master)
     this.sfxGain = this.ctx.createGain(); this.sfxGain.connect(this.master)
     applyVolume()
-    for (const n of ['gulp1', 'gulp2', 'crunch', 'big', 'huge', 'click', 'buy', 'deny', 'levelup', 'end']) this.load(n)
+    for (const n of ['gulp1', 'gulp2', 'crunch', 'big', 'huge', 'click', 'buy', 'deny', 'levelup', 'end', ...new Set(Object.values(LOL_CLIPS).flat())]) this.load(n)
     this.load('menu').then(() => this.music(this.wanted))
     this.load('run').then(() => this.music(this.wanted))
   },
@@ -867,7 +1012,7 @@ const SOLID = new THREE.MeshLambertMaterial({ vertexColors: true })
 // a locked town on the title screen: every thing as a dark shape, the ground dimmed
 const SHADE = new THREE.MeshBasicMaterial({ color: 0x2b2148 })
 const PEOPLE = [0xff5d5d, 0x4a90e2, 0xffc145, 0x34c759, 0xb06cff, 0xff8fb1]
-function layout(theme) {
+function layout(theme, first = false) {
   // Everything that will stand in the town, as plain records. Meshes are sized from this list.
   const list = [], walls = theme.walls, leaf = theme.leaf
   const add = (kind, x, z, rot = rnd(0, 6.28), color = null, s = 1, still = false) => list.push({ kind, x, z, rot, color, s, still })
@@ -907,12 +1052,19 @@ function layout(theme) {
   for (let i = 0; i < 260; i++) add('person', 0, 0, 0, pick(PEOPLE))
   for (let i = 0; i < 90; i++) add('car', 0, 0, 0, pick([0xff4d4d, 0xffd23f, 0x4a90e2, 0xffffff, 0x2ee6a6, 0xff8a3d]))
   for (let i = 0; i < 16; i++) add('bus', 0, 0, 0, pick([0xffc145, 0xff6b6b, 0x4fc3ff]))
+  // 12-18 first big bite (Playgama median run 19 s, the first car went down at ~21.5 s): on the very first run only, a crumb
+  // trail from the start corner (-75, 75) east along the road to three parked cars; one of them laughs at the hole; one of them laughs at the hole (BALANCE.md '첫 판')
+  if (first) {
+    const sx = -PITCH * 2.5, sz = PITCH * 2.5, snack = ['bush', 'crate', 'bench', 'cone', 'bush', 'mail', 'bench']
+    for (let i = 0; i < 22; i++) add(snack[i % snack.length], sx + 0.6 + i * 0.42, sz + (i % 2 ? 1 : -1) * rnd(0.3, 1.5)) // a crumb trail along the road
+    for (const [dx, dz, c] of [[10.2, 1.5, 0xff4d4d], [12.4, -1.5, 0xffd23f], [14.6, 1.5, 0x4a90e2]]) { add('car', sx + dx, sz + dz, 0, c, 1, true); list[list.length - 1].fb = true }
+  }
   // the model is picked from the position, not Math.random, so &classic and the new look share one layout
   for (const r of list) { r.base = r.kind; const v = VARIANTS[r.kind]; if (!CLASSIC && !theme.kit && v) r.kind = v[Math.abs(Math.round(r.x * 7 + r.z * 13 + list.length)) % v.length] }
   return list
 }
 
-function buildWorld(index, dim = false) {
+function buildWorld(index, dim = false, first = false) {
   clearWorld(); landClear()
   const theme = THEMES[index]
   scene.background = new THREE.Color(theme.sky)
@@ -926,7 +1078,7 @@ function buildWorld(index, dim = false) {
   if (sunLight) { world.catcher = new THREE.Mesh(new THREE.PlaneGeometry(span, span).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: 0x2a1d5c, opacity: 0.32, depthWrite: false })); world.catcher.position.y = 0.03; world.catcher.receiveShadow = true; world.catcher.renderOrder = -1; scene.add(world.catcher) }
   if (theme.fx === 'sea') seaFx()
   const kinds = buildKinds(theme); world.kinds = kinds
-  const records = layout(theme), counts = {}
+  const records = layout(theme, first), counts = {}
   for (const r of records) counts[r.kind] = (counts[r.kind] || 0) + 1
   for (const name in counts) {
     const geometry = kinds[name].geometry || merge(kinds[name].parts)
@@ -961,7 +1113,7 @@ function buildWorld(index, dim = false) {
       world.movers.push(item); placeMover(item)
     } else {
       item.sid = staticShadows++
-      const key = hashKey(item.x, item.z)
+      const key = hashKey(item.x, item.z); item.hk = key
       if (!world.hash.has(key)) world.hash.set(key, [])
       world.hash.get(key).push(item)
       place(item)
@@ -1025,12 +1177,34 @@ function renderDex() {
   dex.innerHTML = `<span>${t('dex')} ${got}/${list.length}</span><div>${list.map((x) => `<img src="${seen.includes(x.base) ? x.img : x.shade}" alt="">`).join('')}</div>`
   dex.classList.remove('hide'); $('townCard').classList.toggle('full', got === list.length)
 }
-// a kind swallowed for the first time: its picture pops up under the score bar (no words, a short sound)
+// a kind swallowed for the first time: NEW + its picture, name and one short line pop under the score bar (12-18), one at a time
+let dexPopEl = null, dexPopTimer = 0
 function dexPop(base) {
-  const icon = icons[save.town]?.find((x) => x.base === base); if (!icon) return
-  const img = document.createElement('img'); img.src = icon.img; img.className = 'dexPop'; img.style.setProperty('--dx', `${Math.round(rnd(-40, 40))}px`)
-  $('hud').appendChild(img); setTimeout(() => img.remove(), 650)
+  const town = save.town, icon = icons[town]?.find((x) => x.base === base); if (!icon) return
+  dexPopEl?.remove(); clearTimeout(dexPopTimer)
+  const el = document.createElement('div'); el.className = 'dexPop'; el.lang = lang
+  el.innerHTML = `<img src="${icon.img}" alt=""><span><em>NEW</em><b></b><small></small></span>`
+  el.querySelector('b').textContent = bookName(town, base); el.querySelector('small').textContent = bookLine(town, base)
+  $('hud').appendChild(el); dexPopEl = el
+  // under the top bars, clear of the helper button on the right (a phone has little room beside it)
+  let top = 0; for (const e of $('hud').querySelectorAll('.eaten, #obj, #goalHud')) if (e.offsetParent) top = Math.max(top, e.getBoundingClientRect().bottom)
+  const help = $('helpRing'), right = help.offsetParent ? help.getBoundingClientRect().left : innerWidth
+  el.style.top = `${Math.round(top + 10)}px`; el.style.maxWidth = `${Math.round(Math.min(360, right - 20))}px`
+  dexPopTimer = setTimeout(() => { el.remove(); if (dexPopEl === el) dexPopEl = null }, 1900)
   audio.play('buy', 0.4, 1.35)
+}
+// the town card's 'n/19' line opens the book: 19 slots smallest to largest, swallowed ones in colour with their names
+function openBook() {
+  const town = save.town, list = isLocked(town) ? null : makeIcons(town); if (!list) return
+  const seen = save.seen[town], got = list.filter((x) => seen.includes(x.base)).length
+  $('bookTitle').textContent = TOWN_NAMES[lang][town]; $('bookCount').textContent = `${t('dex')} ${got}/${list.length}`; $('bookClose').textContent = t('close')
+  const grid = $('bookGrid'); grid.innerHTML = ''; grid.lang = lang
+  for (const x of list) {
+    const on = seen.includes(x.base), cell = document.createElement('figure'); cell.className = on ? 'on' : ''
+    cell.innerHTML = `<img src="${on ? x.img : x.shade}" alt=""><figcaption></figcaption>`
+    cell.querySelector('figcaption').textContent = on ? bookName(town, x.base) : '?'; grid.appendChild(cell)
+  }
+  show('book')
 }
 
 function place(item, tilt = 0, tiltX = 0, tiltZ = 0) {
@@ -1203,20 +1377,20 @@ function dustRing(x, z, r) { const d = dusts[dustAt]; dustAt = (dustAt + 1) % du
 function updateDust(dt) { for (const d of dusts) { if (!d.m.visible) continue; d.age += dt; const p = d.age / 0.55; if (p >= 1) { d.m.visible = false; continue } d.m.scale.setScalar(d.r * (0.8 + p * 1.6)); d.m.material.opacity = 0.75 * (1 - p) * (1 - p) } }
 
 // ---------------------------------------------------------------- run
-const game = { fx: [], sur: [], dropAt: [], dropN: 0, dropGot: 0, mag: false, surGold: 0, surN: 0, surPlaced: 0, ate: [], mod: { pull: 1, speed: 1, combo: 1, grow: 1, frenzy: 0 }, cards: [], cardAt: [], count: 0, frenzyCount: 0, state: 'load', time: 90, total: 90, score: 0, eaten: 0, combo: 0, comboTime: 0, frenzy: false, finished: false, seenHint: false, gold: 0, sizeShown: 1, shake: 0, punch: 0, freeze: 0, startR: 1, firstAction: false, doubled: false, more: false, moreLeft: 0, nextTown: false, lastEat: 90, helped: false, helpOffers: 0, helpOffer: 0, helpCool: 0 }
+const game = { rule: -1, ruleClock: 0, ruleLeft: 0, rulePull: 1, ruleRace: 1, ruleGain: 1, fx: [], sur: [], dropAt: [], dropN: 0, dropGot: 0, mag: false, surGold: 0, surN: 0, surPlaced: 0, ate: [], mod: { pull: 1, speed: 1, combo: 1, grow: 1, frenzy: 0 }, cards: [], cardAt: [], count: 0, frenzyCount: 0, state: 'load', time: 90, total: 90, score: 0, eaten: 0, combo: 0, comboTime: 0, frenzy: false, finished: false, seenHint: false, gold: 0, sizeShown: 1, shake: 0, punch: 0, freeze: 0, startR: 1, firstAction: false, doubled: false, more: false, moreLeft: 0, nextTown: false, lastEat: 90, helped: false, helpOffers: 0, helpOffer: 0, helpCool: 0 }
 const input = { x: 0, z: 0, active: false, id: null, ox: 0, oy: 0, mouse: false, keys: new Set() }
 const baseSpeed = () => 7.5 + save.up.speed * 0.6
-const pullRange = () => (0.3 + save.up.magnet * 0.14) * game.mod.pull * (game.mag ? DROP.magnetRange : 1)
+const pullRange = () => (0.3 + save.up.magnet * 0.14) * game.mod.pull * game.rulePull * (game.mag ? DROP.magnetRange : 1)
 const startRadius = () => 1 + save.up.start * 0.28
 
 function resetRun() {
-  buildWorld(save.town)
+  buildWorld(save.town, false, save.runs === 0 && !RENDER) // first run: the crumb trail + parked cars (layout)
   hole.x = -PITCH * 2.5; hole.z = PITCH * 2.5; hole.vx = hole.vz = 0
   game.startR = startRadius(); hole.r = hole.shown = game.startR
   // 11-22 user "1,2 둘 다 해": the very first run is short (39% left mid-run, never saw the result screen, upgrades or unlocks)
   game.total = game.time = (save.runs === 0 && !RENDER && !BOT && !Q.has('run') ? FIRST_RUN : RUN) + save.up.time * 3
-  Object.assign(game, { score: 0, eaten: 0, combo: 0, comboTime: 0, frenzy: false, finished: false, gold: 0, sizeShown: 1, shake: 0, firstAction: false, doubled: false, more: false, nextTown: false, lastEat: game.total, helped: false, helpOffers: 0, helpOffer: 0, helpCool: 8, taunts: 0, revenge: 0 })
-  talkOff()
+  Object.assign(game, { score: 0, eaten: 0, combo: 0, comboTime: 0, frenzy: false, finished: false, gold: 0, sizeShown: 1, shake: 0, firstAction: false, doubled: false, more: false, nextTown: false, lastEat: game.total, helped: false, helpOffers: 0, helpOffer: 0, helpCool: 8, taunts: 0, revenge: 0, lol: { n: 0, b: 0, at: -99, last: '', log: [] } })
+  talkOff(); if (save.runs === 0) quip.cool = 1.2 // first run: a parked car mocks the hole before the crumbs make it big enough
   game.mod = { pull: 1, speed: 1, combo: 1, grow: 1, frenzy: 0 }; game.cards = []; game.cardAt = [...CARD_AT]; game.clock = 0; game.count = 0; game.frenzyCount = 0
   game.ate = []; shot.view = false
   game.holeKind = Q.has('hole') ? clamp(+Q.get('hole') || 0, 0, 3) : (game.trial ?? save.hole ?? 0); game.trial = null; hole.ang = 0; game.tailClock = 0; trail.forEach((h) => { h.life = 0 })
@@ -1229,7 +1403,7 @@ const size = () => Math.max(1, sizeOf(hole.r, game.startR)) // a short shrink mu
 
 function startRun() {
   audio.unlock(); audio.play('click')
-  resetRun()
+  resetRun(); ruleStart()
   show('hud'); hide_('title'); hide_('result'); hide_('pause'); hide_('panel')
   game.state = 'run'; game.played = 0
   audio.music('run')
@@ -1419,13 +1593,15 @@ function swallow(item, by = hole) {
   }
   { const base = item.base || item.kind, seen = save.seen[save.town]; if (!seen.includes(base)) { seen.push(base); dexPop(base) } }
   objEat(item); if (item.sur) surHit(item)
-  if (item.taunted) { game.revenge++; talkSay(item, pick(TALK[lang].last), 1.6, true); quip.cool = Math.max(quip.cool, 2.5) }
+  if (item.taunted) { game.revenge++; talkSay(item, pick(TALK[lang].last), 1.6, true); quip.cool = Math.max(quip.cool, 2.5); react(item.fb ? 'wow' : 'lol') } // it laughed at the hole: now the crowd laughs at it
+  else if (item.r >= 6 || item.fb) react('wow') // first-run parked car: the first big bite gets the crowd too
   if (BOT && Q.has('cnt') && game.clock < game.total * 0.35) { const b = baseOf(item); game.cnt = game.cnt || {}; game.cnt[b] = (game.cnt[b] || 0) + 1 } // bot's first 35% of a run ~ a person's whole run (goal counts)
   game.comboTime = 1.4 * game.mod.combo; game.combo++; game.lastEat = game.time; if (by === helper) helper.eaten++
   game.count++; if (game.frenzy) game.frenzyCount++
   const mult = 1 + Math.min(game.combo, 60) / 12
-  const gain = item.pts * mult * (game.frenzy ? 2 : 1)
+  const gain = item.pts * mult * (game.frenzy ? 2 : 1) * game.ruleGain
   game.score += gain; game.eaten += item.pts
+  if (game.rule === 4 && game.combo % 10 === 0) { game.score += gain * 2; floatText(`COMBO ${game.combo}`, item.x, item.z, true); audio.play('buy', 0.6) } // neon: every 10 COMBO pays that bite twice more
   { const kind = world.kinds[item.kind]; game.ate.push({ kind: item.kind, color: kind.tint && item.color !== null ? item.color : null, gain, r: item.r }) } // poured out again at the end (spit-shot)
   hole.r = Math.sqrt(hole.r * hole.r + item.mass * GROW * game.mod.grow)
   hole.chomp = Math.min(1, hole.chomp + 0.25 + item.r * 0.1)
@@ -1441,6 +1617,76 @@ function swallow(item, by = hole) {
   } else if (item.r >= 1.4) { audio.play('crunch', 0.7, rnd(0.9, 1.2)); burst(item.x, item.z, 5, 0.6, debris) }
   else if (Math.random() < 0.35) burst(item.x, item.z, 1, 0.35, debris)
   else audio.play(Math.random() < 0.5 ? 'gulp1' : 'gulp2', 0.55, clamp(0.85 + game.combo * 0.012, 0.85, 1.6))
+}
+// ---------------------------------------------------------------- town ground rules (12-18, TODO '판 전용 장치' Donut County)
+// One rule a town (index = town), a few lines each on existing systems; off on the player's very first run. BALANCE.md '마을 땅 규칙'.
+const RULES = [
+  { every: 9, len: 2.5, color: 0xff8a3d }, // 0 Maple: leaf gust, small things near the hole swirl around it and inward
+  { every: 12, len: 3, color: 0x6fd3ff }, // 1 Beach: high tide, small things near the hole wash toward the town's middle
+  {}, // 2 Snow: ice, the hole keeps gliding (steer grip)
+  { speed: 0.88, pull: 1.5 }, // 3 Candy: sticky, slower hole, stronger suction
+  { combo: 1.25 }, // 4 Neon: longer COMBO window, every 10th COMBO bite pays x3 (swallow)
+  { every: 8, len: 2.5, color: 0xffc145, race: 3 }, // 5 Toy room: wind-up, cars and people run x3
+  { every: 11, len: 3, color: 0x9be15d, pull: 2 }, // 6 Mushroom: spore puff, suction x2
+  {}, // 7 Undersea: current, small things near the hole drift east in waves
+  { every: 9, len: 0.3 }, // 8 Dino: stomp, small things near the hole jump a third of the way in
+  { every: 20, len: 5, color: 0xffe14d, gain: 2 }, // 9 Pumpkin: full moon, points x2
+]
+function ruleStart() {
+  const el = $('rule'); el.classList.remove('on')
+  game.rule = Q.get('rule') === 'off' || ((save.runs === 0 || RENDER) && !Q.has('rule')) ? -1 : save.town % RULES.length // &rule: on even in a first run (check pictures)
+  game.ruleClock = game.ruleLeft = 0; game.rulePull = game.ruleRace = game.ruleGain = 1
+  if (game.rule < 0) return
+  const r = RULES[game.rule]
+  if (!r.every) { if (r.speed) game.mod.speed *= r.speed; if (r.pull) game.mod.pull *= r.pull; if (r.combo) game.mod.combo *= r.combo }
+  const [name, line] = (RULE_TEXT[lang] || RULE_TEXT.en)[game.rule]
+  el.querySelector('b').textContent = name; el.querySelector('span').textContent = line; void el.offsetWidth; el.classList.add('on')
+}
+// move a static thing a little and keep the hash bucket right (eat() pulls skip this: they end in the hole)
+function nudge(item, dx, dz) {
+  item.x = clamp(item.x + dx, -WORLD, WORLD); item.z = clamp(item.z + dz, -WORLD, WORLD)
+  const key = hashKey(item.x, item.z), old = item.hk
+  if (key !== old) {
+    const b = world.hash.get(old), i = b ? b.indexOf(item) : -1
+    if (i >= 0) { b.splice(i, 1); if (!world.hash.has(key)) world.hash.set(key, []); world.hash.get(key).push(item); item.hk = key }
+  }
+  place(item)
+}
+// small static things the hole can already eat, within rad of the hole: fn(item, dx, dz, d) with (dx, dz) toward the hole
+function nearSmall(rad, fn) {
+  const from = Math.floor(-rad / CELL), to = Math.ceil(rad / CELL), bite = Math.min(3, biteR() * 0.98), seen = new Set()
+  for (let a = from; a <= to; a++) for (let b = from; b <= to; b++) {
+    const bucket = world.hash.get(hashKey(hole.x + a * CELL, hole.z + b * CELL))
+    if (!bucket || seen.has(bucket)) continue
+    seen.add(bucket)
+    for (const item of bucket.slice()) {
+      if (!item.alive || item.r >= bite || item.kind === 'castle' || item.hk === undefined) continue
+      const dx = hole.x - item.x, dz = hole.z - item.z, d = Math.hypot(dx, dz)
+      if (d > 0.5 && d < rad) fn(item, dx, dz, d)
+    }
+  }
+  for (const name in world.meshes) world.meshes[name].instanceMatrix.needsUpdate = true
+  world.shadow.instanceMatrix.needsUpdate = true
+}
+function ruleTick(dt) {
+  const k = game.rule
+  if (k < 0) return
+  const r = RULES[k], rad = hole.r * 3 + 10
+  if (r.every && (game.ruleClock += dt) >= r.every) {
+    game.ruleClock = 0; game.ruleLeft = r.len
+    game.rulePull = r.pull || 1; game.ruleRace = r.race || 1; game.ruleGain = r.gain || 1
+    if (r.color) burst(hole.x, hole.z, 22, 0.8, r.color)
+    if (k === 9) banner((RULE_TEXT[lang] || RULE_TEXT.en)[9][0])
+    if (k === 8) {
+      game.shake = Math.max(game.shake, 0.6); audio.play('big', 0.8, 0.7); dustRing(hole.x, hole.z, hole.r * 2.5)
+      nearSmall(hole.r * 2.5 + 6, (it, dx, dz, d) => { const s = Math.min(d * 0.35, 3) / d; nudge(it, dx * s, dz * s) })
+    }
+  }
+  if (game.ruleLeft > 0 && (game.ruleLeft -= dt) <= 0) game.rulePull = game.ruleRace = game.ruleGain = 1
+  const on = game.ruleLeft > 0
+  if (k === 0 && on) nearSmall(rad, (it, dx, dz, d) => nudge(it, (-dz * 3 + dx * 1.2) / d * dt, (dx * 3 + dz * 1.2) / d * dt))
+  if (k === 1 && on) nearSmall(rad, (it) => { const c = Math.hypot(it.x, it.z); if (c > 2) nudge(it, -it.x / c * 2.5 * dt, -it.z / c * 2.5 * dt) })
+  if (k === 7) { const w = 1.6 * (0.5 + 0.5 * Math.sin(game.clock * 0.9)); if (w > 0.2) nearSmall(rad, (it) => nudge(it, w * dt, 0)) }
 }
 const GROW = 0.42
 // one run: 60 s ended most visits at the first result (Playgama 30 days: half left between 1 and 2 min, 11-08), so 90 s
@@ -1475,6 +1721,17 @@ function quipAt(x, y, z, text) {
   quip.el.style.left = `${clamp(fall.vector.x * 0.5 + 0.5, 0.2, 0.8) * 100}%`; quip.el.style.top = `${clamp(-fall.vector.y * 0.5 + 0.5, 0.22, 0.85) * 100}%`
   clearTimeout(quip.timer); quip.timer = setTimeout(() => quip.el.classList.remove('on'), 1900)
 }
+function react(kind, big = false) {
+  const r = game.lol; if (!r) return false
+  if (big ? r.b >= LOL.big || game.clock - r.at < 3 : r.n >= LOL.max || game.clock - r.at < LOL.gap) return false
+  const pool = LOL_CLIPS[kind].filter((c) => c !== r.last), clip = pool[Math.floor(Math.random() * pool.length)]
+  if (big) r.b++; else r.n++
+  r.at = game.clock; r.last = clip; r.log.push({ k: kind, c: clip, t: Math.round(game.clock), big })
+  audio.play(clip, LOL.vol)
+  let e = $('lol'); if (!e) { e = document.createElement('div'); e.id = 'lol'; e.appendChild(document.createElement('b')); document.body.appendChild(e) }
+  e.firstChild.textContent = t(kind); e.className = ''; void e.offsetWidth; e.className = 'on ' + kind
+  return true
+}
 function talkOff() { quip.item = null; quip.cool = 3; if (quip.el) quip.el.classList.remove('on') }
 function talkTick(dt) {
   quip.cool -= dt; quip.scan -= dt; quip.scare -= dt
@@ -1484,8 +1741,8 @@ function talkTick(dt) {
     // the nearest big thing the hole cannot eat yet laughs once per run when the hole comes close
     let best = null, bd = 9
     for (const it of world.items) {
-      if (!it.alive || it.mover || it.taunted || it.r < 2.5 || it.r < hole.r * 1.25) continue
-      const d = Math.hypot(it.x - hole.x, it.z - hole.z) - it.r - hole.r
+      if (!it.alive || it.mover || it.taunted || (it.fb ? it.r < hole.r * 0.98 : it.r < 2.5 || it.r < hole.r * 1.25)) continue
+      const d = Math.hypot(it.x - hole.x, it.z - hole.z) - it.r - hole.r - (it.fb ? 6 : 0) // a first-run parked car speaks first
       if (d < bd) { bd = d; best = it }
     }
     if (best) { best.taunted = true; game.taunts++; talkSay(best, pick(TALK[lang].taunt), 2.4, false); quip.cool = 7 }
@@ -1906,7 +2163,7 @@ function landFallTick(dt) {
 }
 function landFallStart() {
   land.fall = 0; banner(t('collapse')); audio.play('huge', 1, 0.7); audio.play('levelup', 0.8)
-  quipAt(land.x, land.h * 0.75, land.z, pick(TALK[lang].last))
+  quipAt(land.x, land.h * 0.75, land.z, pick(TALK[lang].last)); setTimeout(() => react('wow', true), 450)
   for (let i = 0; i < 3; i++) dustRing(land.x, land.z, land.r * (1.1 + i * 0.4))
   burst(land.x, land.z, 60, 2.4, 0xd8cbb8)
   $('shotHpText').textContent = t('collapse'); $('shot').classList.add('fell')
@@ -1934,7 +2191,7 @@ function steer(dt) {
   if (len > 0.02 && !game.firstAction) { game.firstAction = true; game.seenHint = true; setTimeout(() => setHint(''), 900) }
   const speed = (baseSpeed() + Math.sqrt(hole.r) * 2.2) * (game.frenzy ? 1.3 : 1) * game.mod.speed
   // slide hole: slower to turn, and with no finger it keeps gliding (same top speed)
-  const grip = holeKind() === 3 ? (len > 0.02 ? 7 : 0.8) : 12
+  const grip = holeKind() === 3 || game.rule === 2 ? (len > 0.02 ? (game.rule === 2 ? 5 : 7) : 0.8) : 12 // town rule 2 'ice': slides like the slide hole, turns even slower
   hole.vx = lerp(hole.vx, dx * speed, clamp(dt * grip, 0, 1)); hole.vz = lerp(hole.vz, dz * speed, clamp(dt * grip, 0, 1))
   const edge = WORLD + 6
   hole.x = clamp(hole.x + hole.vx * dt, -edge, edge); hole.z = clamp(hole.z + hole.vz * dt, -edge, edge)
@@ -1971,7 +2228,7 @@ function eat(item, dt, h = hole) {
   if (d < R - item.r * 0.15 && item.r < R * 0.98) { swallow(item, h); return }
   if (item.r < R * 0.98 && d < R * (1 + pullRange())) {
     if (item.axis === undefined) {
-      const pull = dt * (2 + save.up.magnet * 0.9) * (1 + (R - item.r) / R) * game.mod.pull * (game.mag ? DROP.magnetPull : 1)
+      const pull = dt * (2 + save.up.magnet * 0.9) * (1 + (R - item.r) / R) * game.mod.pull * game.rulePull * (game.mag ? DROP.magnetPull : 1)
       item.x += dx / d * pull; item.z += dz / d * pull
       // the part hanging over the hole tips it in, with a nervous shiver
       const over = clamp((R - (d - item.r)) / (2 * item.r), 0, 1)
@@ -1997,7 +2254,7 @@ function updateWorld(dt) {
       if (!item.scared && quip.scare <= 0) { quip.scare = 0.35; floatText('!', item.x, item.z) }
       item.dir = away; item.scared = 1
     } else if (item.scared) item.scared = Math.max(0, item.scared - dt)
-    item.along += item.dir * item.speed * (item.scared ? 2 : 1) * dt
+    item.along += item.dir * item.speed * (item.scared ? 2 : 1) * game.ruleRace * dt
     if (item.along > WORLD + 4) item.along = -WORLD - 4
     if (item.along < -WORLD - 4) item.along = WORLD + 4
     placeMover(item)
@@ -2076,7 +2333,7 @@ function tick(dt) {
   if (game.waitTouch) { if (!input.active && !input.keys.size) dt = 0; else game.waitTouch = false }
   game.time -= dt; game.clock += dt // clock = seconds played this run (the +15 s ad resets time, not this)
   if (!game.frenzy && game.time <= 10 + game.mod.frenzy) { game.frenzy = true; banner(t('frenzy')); audio.play('levelup'); audio.music('run', 1.14); burst(hole.x, hole.z, 40, 1.4) }
-  steer(dt)
+  steer(dt); ruleTick(dt)
   holeTick(dt)
   helperTick(dt)
   fxTick(dt); surTick(); dropTick(dt)
@@ -2539,6 +2796,8 @@ $('rankClose').addEventListener('click', () => { audio.play('click'); hide_('ran
 $('moreNo').addEventListener('click', () => { audio.play('click'); moreDone(false) })
 // from the result: a town that just opened and was never played is the one the title shows
 $('homeBtn').addEventListener('click', () => { stopCount(); audio.play('click'); if (game.nextTown) { game.nextTown = false; save.town++; writeSave() } goHome() })
+$('townDex').addEventListener('click', () => { audio.unlock(); audio.play('click'); openBook() })
+$('bookClose').addEventListener('click', () => { audio.play('click'); hide_('book') })
 $('newsClose').addEventListener('click', () => { audio.unlock(); audio.play('click'); hide_('news'); save.ver = UPDATE; writeSave() })
 $('upBtn').addEventListener('click', () => openPanel('up'))
 $('skinBtn').addEventListener('click', () => openPanel('skin'))
@@ -2701,7 +2960,7 @@ if (RENDER) window.__render = {
     for (let i = 0; i < frames && game.state === 'run'; i++) { renderClock += 1 / 60; tick(1 / 60); updateFallers(1 / 60); updateSparks(1 / 60); updateView(1 / 60, renderClock * 1000) }
     if (this.view) this.view(camera, hole)
     if (draw) renderer.render(scene, camera)
-    return { time: game.time, r: hole.r, state: game.state, taunts: game.taunts, revenge: game.revenge, castle: world.items.find((x) => x.kind === 'castle')?.alive, clock: renderClock }
+    return { time: game.time, r: hole.r, state: game.state, taunts: game.taunts, revenge: game.revenge, lol: game.lol?.log, castle: world.items.find((x) => x.kind === 'castle')?.alive, clock: renderClock }
   },
   // twin(spread, flip): recording only, holds the twin holes apart (spread > 1) and picks which one pulls last
   twin(spread, flip = false) { twinSpread = spread; twinFlip = flip },
@@ -2725,6 +2984,6 @@ if (RENDER) window.__render = {
 // 첫 입력 검사(gamedev-kit/web/play_check): 판 중 구멍 위치, 그 밖에는 null
 window.__playType = 'move'
 window.__play = () => game.state === 'run' ? [Math.round(hole.x * 10), Math.round(hole.z * 10)] : null
-if (BOT || RENDER || Q.has('debug')) window.__gt = { quip, quality, pauseRun, attendOpen, attGold, trophyPop, renderer, shot, land, landHp, isFallen, twins, trail, HOLES, renderLobby, ranks, offerCards, rollGoals, goalsAfterRun, openPanel, countdown, size, game, hole, world, save, THEMES, startRun, sync, audio, platform, helper, offerHelp, helperStart, camera, objPick, objDone, surHit, sizeFx, dropSpawn, extra: () => ({ obj: game.obj && { ...game.obj }, sur: game.sur.filter((it) => it.sur).length, marks: game.sur.filter((it) => it.sur && it.mark.visible).length, fx: game.fx.length, drops: drops.filter((d) => d.state).length }), icons, NEWS, TOWN_NAMES, get lang() { return lang }, get size() { return size() } }
+if (BOT || RENDER || Q.has('debug')) window.__gt = { quip, react, swallow, quality, pauseRun, attendOpen, attGold, trophyPop, renderer, shot, land, landHp, isFallen, twins, trail, HOLES, renderLobby, ranks, offerCards, rollGoals, goalsAfterRun, openPanel, countdown, size, game, hole, world, save, THEMES, startRun, sync, audio, platform, helper, offerHelp, helperStart, camera, objPick, objDone, surHit, sizeFx, dropSpawn, extra: () => ({ obj: game.obj && { ...game.obj }, sur: game.sur.filter((it) => it.sur).length, marks: game.sur.filter((it) => it.sur && it.mark.visible).length, fx: game.fx.length, drops: drops.filter((d) => d.state).length }), icons, NEWS, TOWN_NAMES, get lang() { return lang }, get size() { return size() } }
 window.addEventListener('error', (e) => console.error('page error', e.message))
 boot()
