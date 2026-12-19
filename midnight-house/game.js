@@ -1,6 +1,7 @@
 // 자정 하숙집: the game itself. First person: no body, only a hand with a flashlight.
 // Flow: title -> story -> walk (move, look, aim at a thing) -> hold = listen / tap = search -> nothing | item | note | death -> card -> walk again at the area entrance ... -> end
-import { THREE, kit, M, R, setGore, makeFace, makeFigure, makeHand, makeTorch, surfaceTex, wallPiece, softTex } from './models.js'
+import { THREE, kit, M, R, setGore, makeFace, makeFigure, makeHand, makeTorch, surfaceTex, wallPiece, softTex, makeLeft } from './models.js'
+import { makeOutro } from './outro.js'
 import { ROOMS } from './rooms.js'
 import { DEATHS } from './deaths.js'
 import { TEXT, LANGUAGES } from './text.js'
@@ -15,7 +16,7 @@ import { makeCat, CAT_ICON } from './cat.js'
 const $ = (id) => document.getElementById(id)
 const PI = Math.PI, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x) }, lerp = (a, b, k) => a + (b - a) * k
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
-const EYE = 1.55, BULB = 7.0, BEAM = 46, SPEED = 1.9, REACH = 2.1, JR = 46
+const EYE = 1.55, DIM = 0.12, BEAM = 46, SPEED = 1.9, REACH = 2.1, JR = 46
 
 // ---- save: death book + settings + what you carry, what you opened, where you are
 const KEY = 'midnight_house_v2'
@@ -30,7 +31,7 @@ function merge(s) { const b = blank(); return { ...b, ...s, set: { ...b.set, ...
 const save = load()
 // every save goes to this device and, inside a portal, to the portal too (portal.js); on start the newer of the two wins
 function store() { save.savedAt = Date.now(); const t = JSON.stringify(save); try { localStorage.setItem(KEY, t) } catch (e) { /* private mode */ } if (P) P.saveSet(KEY, t) }
-const BUILD = '2026-12-11'
+const BUILD = '2026-12-20'
 const P = makePortal({ build: BUILD, hold: (v) => adHold(v), audio: () => liveAudio(), portalPause: () => { if ((S.mode === 'walk' || S.mode === 'search' || S.mode === 'hide') && !S.paused) openPanel() } })
 const urlLang = /[?&]lang=(\w+)/.exec(location.search); if (urlLang && TEXT[urlLang[1]]) save.set.lang = urlLang[1]
 const T = (k, v) => { let s = (TEXT[save.set.lang] || TEXT.en)[k] ?? TEXT.en[k] ?? k; if (v) for (const n in v) s = s.replace('{' + n + '}', v[n]); return s }
@@ -45,10 +46,11 @@ const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias
 const post = makePost(renderer)
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x010101); scene.fog = new THREE.Fog(0x010101, 2.5, 16)
 const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 60); camera.rotation.order = 'YXZ'; scene.add(camera)
-const amb = new THREE.AmbientLight(0x8a8468, 0.34); scene.add(amb)
-const bulbLight = new THREE.PointLight(0xd8a868, BULB, 12, 1.5); scene.add(bulbLight)
+const amb = new THREE.AmbientLight(0x8a8468, DIM); scene.add(amb)
 const spot = new THREE.SpotLight(0xf0e2b8, BEAM, 15, 0.46, 0.6, 1.4); camera.add(spot, spot.target)
 const hand = makeHand(), handBase = new THREE.Vector3(); camera.add(hand)
+const left = makeLeft(), LH = { kind: null, t: 0 }; camera.add(left)
+const outro = makeOutro(); scene.add(outro.g)
 const face = makeFace(); face.visible = false; face.position.set(0, -0.05, -0.62); camera.add(face)
 const figure = makeFigure(); figure.visible = false; scene.add(figure)
 const house = buildHouse(); scene.add(house.group)
@@ -63,7 +65,7 @@ function layout() {
   const at = {}; for (const k in SPOTS) { const a = SPOTS[k], r = rnd(), pick = save.seed ? a[Math.floor(r * a.length)] : a.find((o) => o.home); for (const o of a) { o.kind = o === pick ? 'item' : 'empty'; o.item = o === pick ? k : undefined } at[k] = pick.id }
   return at
 }
-const gran = makeGrandma(house, AREAS, audio, SPEED, { say, caught, heard }); scene.add(gran.g, gran.lamp); camera.add(gran.face)
+const gran = makeGrandma(house, AREAS, audio, SPEED, { say, caught, heard }); scene.add(gran.g, gran.lamp); camera.add(gran.face); house.light.mark(gran.g); house.light.mark(hand, -2); house.light.mark(left, -2)
 const GP = { x: 0, z: 0, yaw: 0, torch: true, hidden: false }
 const cat = makeCat(audio); scene.add(cat.g)
 const catCtx = { x: 0, z: 0, yaw: 0, show: false, hear: GRAN.hear, gran, floorY: (x, z) => house.floorY(x, z), collide: (x, z) => house.collide(x, z), areaAt: (x, z) => house.areaAt(x, z) }
@@ -202,7 +204,7 @@ function syncHouse() {
     if (o.down) o.down.visible = !!save.done[o.id]
   }
   for (const o of house.things) if (o.kind === 'lock' && o.col) o.col.off = !!o.done
-  const f = !!save.done.fusebox, st = house.byId.stairs; house.byId.fusebox.lamp.visible = f; st.col.off = f && !!save.done.stairLock; st.signG.visible = !f; house.stairLight.intensity = f ? 3.2 : 0
+  const f = !!save.done.fusebox, st = house.byId.stairs; house.byId.fusebox.lamp.visible = f; st.col.off = f && !!save.done.stairLock; st.signG.visible = !f; house.light.fuse = f
 }
 // floors (groups of areas): the first step onto a new floor in a run is a stop the game already makes (new place, new note) = room for an interstitial
 const FLOOR = { r102: 'f1', corr: 'f1', entry: 'f1', kitchen: 'f1', bath: 'f1', stair: 'f1', f2corr: 'f2', laundry: 'f2', granny: 'f2', attic: 'attic', boiler: 'cellar', yard: 'yard' }
@@ -210,8 +212,8 @@ function floorStep(a) {
   const f = FLOOR[a]; if (!f || save.floors[f] || !save.started || S.mode !== 'walk') return
   save.floors[f] = 1; P.track('floor_reached', { floor: f, secs: Math.round(save.secs), deaths: save.deaths }); if (f !== 'f1') P.interstitial('floor')
 }
-function setArea(a, keep) { if (!a) return; S.area = a; if (!keep) { save.area = a; floorStep(a) } const A = AREAS[a], b = A.bulb; bulbLight.position.set(b[0], A.by ?? (A.y || 0) + (A.hh || 2.7) - 0.55, b[1]); audio.mood(Math.min(1, Object.keys(AREAS).indexOf(a) / 9))
-  const out = !!A.open, sky = out ? 0x1a2430 : 0x010101; S.out = out; S.sil = false; scene.fog.color.setHex(sky); scene.background.setHex(sky); scene.fog.near = out ? 3 : 2.5; scene.fog.far = out ? 24 : 16; moon.intensity = out ? MOON : 0; moonFill.intensity = out ? 1.8 : 0; amb.intensity = out ? 1.6 : 0.34; amb.color.setHex(out ? 0x6f86ac : 0x8a8468); rainSound(out); ui()
+function setArea(a, keep) { if (!a) return; S.area = a; if (!keep) { save.area = a; floorStep(a) } const A = AREAS[a]; audio.mood(Math.min(1, Object.keys(AREAS).indexOf(a) / 9))
+  const out = !!A.open, sky = out ? 0x1a2430 : 0x010101; S.out = out; S.sil = false; scene.fog.color.setHex(sky); scene.background.setHex(sky); scene.fog.near = out ? 3 : 2.5; scene.fog.far = out ? 24 : 20; moon.intensity = out ? MOON : 0; moonFill.intensity = out ? 1.8 : 0; amb.intensity = out ? 1.6 : DIM; amb.color.setHex(out ? 0x6f86ac : 0x8a8468); rainSound(out); ui()
 }
 const later = (sec, fn) => S.timers.push({ at: S.t + sec, fn })
 let toastTimer = 0
@@ -245,11 +247,22 @@ function actUp() { if (S.hide) { if (S.hide.hold) { S.hide.hold = false; ui() } 
 function startListen(o) { S.listen = true; save.heard = 1; audio.listen(trapNow(o) ? DEATHS[o.death - 1].sign : null); audio.duck(2.5, 0.05); audio.heart(1.6); ui() }
 function stopListen() { if (!S.listen) return; S.listen = false; audio.listen(null); audio.heart(0); ui() }
 function torchToggle() { if (S.mode !== 'walk' && S.mode !== 'search') return; S.torch = !S.torch; spot.visible = S.torch; hand.userData.lens.visible = S.torch; audio.clue = S.torch ? 1 : 0.3; audio.play('click'); ui() }
+// the left hand comes up to what you open: key = there is something to put in, knob = a handle or a lid. While you hide it lies over your mouth.
+function reach(kind) { LH.kind = kind; LH.t = 0 }
+function leftTick(dt) {
+  const u = left.userData, hid = S.mode === 'hide' && S.hide, sh = Math.max(0.4, handBase.x / 0.28)
+  if (hid) { LH.kind = null; LH.m = (LH.m || 0) + ((S.hide.hold ? 1 : S.hide.near ? 0.75 : 0.35) - (LH.m || 0)) * Math.min(1, dt * 6); left.visible = true; u.fist.visible = false; u.mouth.visible = true; const hh = 0.36 * Math.tan(camera.fov * PI / 360), bed = S.hide.o.hide === 'h', gap = bed ? 0.1 : hh * camera.aspect * (camera.aspect < 1 ? 0.42 : 0.24), k = clamp(gap / 0.1, 0.5, 1.15); u.mouth.scale.setScalar(k); left.position.set(0.02 * k, -hh * (bed ? 0.62 : 0.95) + LH.m * hh * (bed ? 0.42 : 0.52) + Math.sin(S.t * 1.5) * 0.003, -0.36); left.rotation.set(0, 0, 0.14 + (S.hide.hold ? Math.sin(S.t * 31) * 0.006 : 0)); return }
+  LH.m = 0; if (!LH.kind || (S.mode !== 'walk' && S.mode !== 'search')) { left.visible = false; LH.kind = null; return }
+  LH.t += dt; const t = LH.t, k = t < 0.2 ? t / 0.2 : t < 0.75 ? 1 : 1 - (t - 0.75) / 0.25; if (t >= 1) { LH.kind = null; left.visible = false; return }
+  const e = k * k * (3 - 2 * k), tw = clamp((t - 0.28) / 0.25, 0, 1); left.visible = true; u.fist.visible = true; u.mouth.visible = false; u.key.visible = LH.kind === 'key'
+  left.position.set((-0.22 + e * 0.13) * sh, -0.34 + e * 0.23, -0.34 - e * 0.12); left.rotation.set(0.1, -0.1, (LH.kind === 'key' ? -1.3 : -0.5) * tw)
+}
 function search(o) {
   if (S.mode !== 'walk' || !o || !usable(o)) return
   save.used = 1
   if (o.kind === 'hide') { enterHide(o); return }
   if (o.kind === 'climb') { climb(o); return }
+  if (o.kind === 'door' || o.kind === 'gate' || o.kind === 'lock' || o.kind === 'fuse') reach(o.kind === 'door' ? (!o.done && save.inv[o.key] ? 'key' : 'knob') : needOf(o).every((k) => save.inv[k]) && o.kind !== 'fuse' ? 'key' : 'knob'); else if (o.kind !== 'note' && o.kind !== 'secret' && S.torch) reach('knob')
   if (o.kind === 'gate') { // the key lifts the bar: the leaves swing and the night is over
     if (needOf(o).every((k) => save.inv[k])) { o.open = 1; audio.play('rattle'); audio.play('creakSlow'); S.mode = 'search'; S.op = null; S.shake = Math.max(S.shake, 0.15); later(1.7, ending) } else { audio.play('rattle'); S.shake = Math.max(S.shake, 0.12); toast(T('locked', { item: missing(o) })) }
     ui(); return
@@ -276,6 +289,7 @@ function search(o) {
 // the attic ladder: the ring pulls it down once, after that it takes you up and the hatch takes you down. The cellar door and the steps out to the yard work the same way.
 function climb(o) {
   if (o.need && !save.done[o.id]) {
+    reach(needOf(o).every((k) => save.inv[k]) ? 'key' : 'knob')
     if (needOf(o).every((k) => save.inv[k])) { save.done[o.id] = 1; S.stuck = 0; for (const k of needOf(o)) delete save.inv[k]; syncHouse(); audio.play('creakSlow'); gran.noise(o.x, o.z); toast(T(o.openMsg || 'ladderDown')) } else { audio.play('rattle'); toast(T(o.lockMsg || 'needHook', { item: missing(o) })) }
     store(); ui(); return
   }
@@ -386,7 +400,7 @@ function startDeath(d, o) {
 function buildStage(d) {
   const a = kit(), m = stageMat(S.room), fl = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), m.f); fl.rotation.x = -PI / 2; fl.position.z = 0.5; a.g.add(fl, wallPiece(m.w, -5, 5, 0, 3.4, -2))
   if (!ROOMS[S.room].open) { const c = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), M.dark); c.rotation.x = PI / 2; c.position.set(0, 3.4, 0.5); a.g.add(c) }
-  const tick = d.after(a); stageLight.intensity = 2.0 * (d.dim ?? 1); stage.add(a.g); stage.visible = true; scene.add(camera); house.group.visible = false; hand.visible = false; spot.visible = false; bulbLight.visible = false
+  const tick = d.after(a); stageLight.intensity = 2.0 * (d.dim ?? 1); stage.add(a.g); stage.visible = true; scene.add(camera); house.group.visible = false; hand.visible = false; spot.visible = false; if (!S.out) amb.intensity = 0.34
   return { g: a.g, tick }
 }
 function afterCam(d, t) {
@@ -426,7 +440,7 @@ function showCard() {
 }
 function clearDeath() {
   const z = S.dz; if (z && z.sg) { stage.remove(z.sg); disposeGroup(z.sg) } if (z && z.kg) { rig.remove(z.kg); disposeGroup(z.kg) }
-  S.dz = null; scene.add(camera); stage.visible = false; house.group.visible = true; hand.visible = true; bulbLight.visible = true; lens.kind = null; $('deathCard').classList.add('hide'); $('black').style.background = '#000'
+  S.dz = null; scene.add(camera); stage.visible = false; house.group.visible = true; hand.visible = true; if (!S.out) amb.intensity = DIM; lens.kind = null; $('deathCard').classList.add('hide'); $('black').style.background = '#000'
 }
 // the area entrance (start, a new run); after a death retry() puts you back where you died (12-11 사용자 "광고를 보든 안보든 그래야되는거 아냐?")
 function respawn() {
@@ -451,13 +465,17 @@ const CONT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 A9
 const HINT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2 H16 L20 6 V22 H5 Z M15 3 V7 H19" fill-rule="evenodd"/><path class="eye" d="M10 9.5 Q10 7.5 12.5 7.5 Q15 7.5 15 9.5 Q15 11 13.2 11.6 Q12.6 11.9 12.6 13 H11.4 Q11.4 11.2 12.6 10.7 Q13.6 10.3 13.6 9.6 Q13.6 8.8 12.5 8.8 Q11.4 8.8 11.4 9.8 Z M11.3 14.2 H12.7 V15.6 H11.3 Z"/></svg>'
 // a rewarded button: icon + short word + AD tag; shown only when an ad can come (portal.js canReward), so itch and web-play never see one
 function adButton(id, icon, key, show) { const b = $(id); b.classList.toggle('hide', !show); if (!show) return; const txt = T(key); if (b.dataset.t !== txt) { b.innerHTML = icon + '<span></span><b>AD</b>'; b.querySelector('span').textContent = txt; b.dataset.t = txt; b.setAttribute('aria-label', txt) } b.disabled = P.adPending }
+// only the clock stays. The name of the place, the goal and the controls come up when they change and go again; the goal and the controls also come back now and then while you are stuck.
+const HUD = { room: ['.roomBox', 3.5], goal: ['#goal', 7], hint: ['#hint', 9] }, hud = { room: { sig: '', t: 0 }, goal: { sig: '', t: 0 }, hint: { sig: '', t: 0 } }
+function hudSeen() { const sig = { room: $('roomName').textContent, goal: $('goalLine').textContent + $('scraps').textContent, hint: $('hint').classList.contains('hide') ? '' : $('hint').textContent }; for (const k in hud) if (sig[k] !== hud[k].sig) { hud[k].sig = sig[k]; hud[k].t = S.t + HUD[k][1] } }
+function hudTick() { if (S.stuck > 40 && S.stuck % 45 < 0.1) { hud.goal.t = hud.hint.t = S.t + 6 } for (const k in hud) { const away = S.t > hud[k].t; if (away !== hud[k].away) { hud[k].away = away; document.querySelector(HUD[k][0]).classList.toggle('away', away) } } }
 function ui() {
   const m = S.mode, hid = m === 'hide' && !!S.hide, walk = m === 'walk' || m === 'search', o = walk ? S.aim : null, can = m === 'walk' && o && usable(o)
   $('hud').classList.toggle('hide', m === 'title' || m === 'story' || m === 'end' || m === 'death' || m === 'card' || m === 'caught'); $('walkUi').classList.toggle('hide', !walk && !hid)
   $('ret').classList.toggle('on', !!o); const aim = $('aim'); aim.classList.toggle('hide', !o); if (o) aim.textContent = T(o.n) + (usable(o) ? '' : ' · ' + T('checked'))
   const b = $('actBtn'); b.classList.toggle('hide', !can && !hid); b.classList.toggle('ear', S.listen); b.classList.toggle('breath', hid && S.hide.near); b.classList.toggle('hold', hid && S.hide.hold); if (hid) b.textContent = T(S.hide.near ? 'holdBreath' : 'actOut'); else if (can) b.textContent = T(S.listen ? 'listening' : actLabel(o))
   const hint = $('hint'), showHint = walk && !save.heard; hint.classList.toggle('hide', !showHint); if (showHint) hint.textContent = T(save.used ? 'hintEar' : S.touch ? 'hintTouch' : 'hintPc')
-  $('roomName').textContent = T('a_' + S.area); goalUi()
+  $('roomName').textContent = T('a_' + S.area); goalUi(); hudSeen()
   const can2 = P.canReward(), card = m === 'card'
   adButton('adCont', CONT_ICON, 'adCont', false) // 12-11: everyone comes back where they died, no ad for it
   adButton('adCatCard', CAT_ICON, 'adCat', card && can2 && !cat.on && (save.adeaths && save.adeaths[S.area]) >= 1)
@@ -502,16 +520,18 @@ function start() {
   gran.begin(save.secs < GRAN.first ? GRAN.first - save.secs : R(4, 8))
   S.area = AREAS[save.area] ? save.area : 'r102'; syncHouse(); respawn(); S.sc = { t: 0, next: 8, step: 1 }; S.blackA = 1; S.blackT = 0; S.blackV = 0.8; audio.play('slam')
 }
-function home() { closeScreens(); hideNote(); exitHide(true); clearDeath(); gran.off(); cat.g.visible = false; audio.chase(false); S.mode = 'title'; audio.heart(0); audio.listen(null); spot.visible = true; setArea('corr', true); $('end').classList.add('hide'); $('title').classList.remove('hide'); S.blackT = 0; applyText(); P.message('gameplay_stopped'); P.showBanner(true) }
+function home() { outroOff(); closeScreens(); hideNote(); exitHide(true); clearDeath(); gran.off(); cat.g.visible = false; audio.chase(false); S.mode = 'title'; audio.heart(0); audio.listen(null); spot.visible = true; setArea('corr', true); $('end').classList.add('hide'); $('title').classList.remove('hide'); S.blackT = 0; applyText(); P.message('gameplay_stopped'); P.showBanner(true) }
 function ending() {
   S.mode = 'end'; const time = clockText(); P.track('progression_completed', { secs: Math.round(save.secs), deaths: save.deaths }); P.message('gameplay_stopped'); save.started = 0; store(); audio.heart(0); audio.listen(null); audio.box(false); audio.mood(0); audio.play('dawn'); rainSound(false); if (document.pointerLockElement) document.exitPointerLock()
-  $('black').style.background = 'linear-gradient(#15140f,#5a3a26 70%,#a8875a)'; S.blackA = S.blackT = 1
+  // outside: the house behind you, dawn, her window
+  S.endT = 0; S.roll = S.lean = S.bob = 0; gran.off(); house.group.visible = hand.visible = spot.visible = false; outro.g.visible = true; moonFill.intensity = 0; moon.color.setHex(0xffb088); moon.intensity = 3.2; amb.color.setHex(0x9a90c8); amb.intensity = 3.0; scene.fog.color.setHex(0x4a3450); scene.background.setHex(0x0a1230); scene.fog.near = 14; scene.fog.far = 70; S.blackA = 1; S.blackT = 0; S.blackV = 0.6
   $('endSub').textContent = T('endSub', { time }); $('endDeaths').textContent = save.deaths;
   const esc = (l) => l.replace('{time}', time).replace(/[&<>]/g, (c) => '&#' + c.charCodeAt(0) + ';'), all = secretsGot() === secrets().length
   $('endStory').innerHTML = ST().ending.map(esc).join('<br>') + (all ? '<span class="trueEnd">' + ST().trueEnd.map(esc).join('<br>') + '</span>' : ''); $('note').classList.add('hide'); if (all) P.track('true_ending', { secs: Math.round(save.secs) })
   $('end').classList.remove('hide'); ui()
 }
-function newRun() { save.seed = newSeed(); save.started = 0; save.floors = {}; save.adeaths = {}; cat.stop(); glowOff(); S.stuck = 0; save.deaths = 0; save.secs = 0; save.inv = {}; save.done = {}; save.marks = {}; save.area = 'r102'; delete save.used; delete save.heard; store() }
+function outroOff() { if (!outro.g.visible) return; outro.g.visible = false; house.group.visible = hand.visible = true; moon.color.setHex(0x9ab4dc) }
+function newRun() { outroOff(); save.seed = newSeed(); save.started = 0; save.floors = {}; save.adeaths = {}; cat.stop(); glowOff(); S.stuck = 0; save.deaths = 0; save.secs = 0; save.inv = {}; save.done = {}; save.marks = {}; save.area = 'r102'; delete save.used; delete save.heard; store() }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
 function openPanel() {
   pause(); audio.play('click'); const body = $('panelBody'); body.textContent = ''
@@ -589,16 +609,16 @@ let last = performance.now(), clockShown = ''
 function lights(dt) {
   house.tick(S.t)
   for (const o of doors) { const tg = o.open * 1.45 * o.swing; let r = o.piv.rotation.y + (tg - o.piv.rotation.y) * Math.min(1, dt * 4); if (o.shake > 0) { o.shake -= dt; r = tg + Math.sin(S.t * 70) * 0.03 * Math.max(0, o.shake) } o.piv.rotation.y = r }
-  S.flick = Math.max(0, S.flick - dt); const lit = S.flick > 0 ? (Math.random() < 0.55 ? 0.04 : 1) : 1 + Math.sin(S.t * 13) * 0.03 - (Math.sin(S.t * 2.3) + Math.sin(S.t * 5.1) > 1.75 ? 0.7 : 0)
-  const A = AREAS[S.area]; if (A.swing) bulbLight.position.x = A.bulb[0] + Math.sin(Math.sin(S.t * 1.3) * 0.4) * 0.63
-  bulbLight.intensity = S.out ? 0 : BULB * lit; spot.intensity = BEAM * (S.flick > 0 && Math.random() < 0.3 ? 0.2 : 1)
+  S.flick = Math.max(0, S.flick - dt); house.light.tick(S.t, S.flick > 0)
+  const c = camera.position; house.light.probe(0, c.x, c.y - 0.3, c.z); house.light.probe(1, gran.x, house.floorY(gran.x, gran.z) + 1.2, gran.z, gran.g.visible ? 1 : 0); house.light.hands(S.torch)
+  spot.intensity = BEAM * (S.flick > 0 && Math.random() < 0.3 ? 0.2 : 1)
 }
 let sampleT = 0, sampleF = 0
 function playTick(dt) { P.playSec += dt; S.stuck += dt; if ((S.stuck >= 180) !== !!S.stuckUi) { S.stuckUi = S.stuck >= 180; ui() } glowTick(dt); sampleT += dt; sampleF++; if (sampleT >= 30) { P.track('performance_sample', { fps: Math.round(sampleF / sampleT), area: S.area, secs: Math.round(save.secs) }); sampleT = sampleF = 0 } }
 function update(dt) {
   const m = S.mode; S.t += dt
   for (let i = S.timers.length - 1; i >= 0; i--) if (S.t >= S.timers[i].at) S.timers.splice(i, 1)[0].fn()
-  if (house.group.visible) lights(dt)
+  if (house.group.visible) lights(dt); else house.light.probe(0, 0, 0, 0, 0)
   rain.visible = !!S.out && house.group.visible; if (rain.visible) rain.position.set(camera.position.x, -(S.t * 9 % 6), camera.position.z)
   // the last look back: once you hold the gate key and are past the middle of the yard, she stands in the back door. She never steps out.
   const bd = house.byId.backdoor; if (S.out && m === 'walk' && !S.sil && save.inv.gateKey && S.pos.z > 34.6) { S.sil = true; audio.play('creakSlow', 1.2); say('gBack'); S.wob = Math.max(S.wob, 0.5) } bd.sil.visible = !!(S.out && S.sil)
@@ -616,6 +636,9 @@ function update(dt) {
     camera.rotation.set(S.pitch + br * 0.6 + (Math.random() - 0.5) * 0.1 * sh, S.yaw + (Math.random() - 0.5) * 0.1 * sh, S.roll + (S.listen ? L * 0.24 : 0))
     hand.position.set(handBase.x + Math.sin(S.t * 0.75) * 0.004, handBase.y + Math.sin(S.t * 1.5) * 0.008 - S.bob * 0.6 + L * 0.03, handBase.z); hand.rotation.z = Math.sin(S.t * 0.9) * 0.025
   }
+  if (m === 'end') { S.endT += dt; outro.tick(S.endT, camera) }
+  leftTick(dt)
+  hudTick()
   const dv = S.blackT - S.blackA; S.blackA += clamp(dv, -dt * S.blackV, dt * S.blackV)
   $('black').style.opacity = Math.max(S.blackA, S.listen ? S.lean * 0.3 : 0, S.hide ? S.hide.air * 0.14 : 0).toFixed(3)
   const fw = S.mode === 'walk' || S.mode === 'search' || S.mode === 'hide' ? gran.fear : 0; S.fear = (S.fear || 0) + (fw - (S.fear || 0)) * Math.min(1, dt * 3); $('fear').style.opacity = (S.fear * (0.78 + 0.22 * Math.sin(S.t * 9))).toFixed(3); $('flash').style.opacity = S.flash.toFixed(3)
@@ -633,7 +656,7 @@ function frame(now) {
 // ---- go
 setGore(save.set.gore); audio.vol.music = save.set.music; audio.vol.sfx = save.set.sfx
 setTouch((window.matchMedia && window.matchMedia('(pointer:coarse)').matches) || navigator.maxTouchPoints > 0)
-resize(); syncHouse(); setArea('corr', true); S.mode = 'title'; $('title').classList.remove('hide'); applyText(); requestAnimationFrame(frame)
+resize(); syncHouse(); setArea('corr', true); S.mode = 'title'; $('title').classList.remove('hide'); applyText(); $('loading').classList.add('hide'); requestAnimationFrame(frame)
 // an open ad holds the world: no clock, no landlady, no input, no sound (PLAYBOOK 925)
 function adHold(v) { S.ad = v; if (v) { for (const k in K) K[k] = false; J.x = J.y = 0; TP.move = TP.look = null; joyAt(); S.hold = null; stopListen(); if (document.pointerLockElement) document.exitPointerLock() } else last = performance.now(); ui() }
 P.init().then(async () => {

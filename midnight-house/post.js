@@ -21,8 +21,8 @@ void main() {
   c.r = texture2D(tD, uv + vec2(ca, 0.0)).r; c.g = texture2D(tD, uv).g; c.b = texture2D(tD, uv - vec2(ca, 0.0)).b;
   c = pow(max(c, 0.0), vec3(1.0 / 2.2));
   float l = dot(c, vec3(0.3, 0.59, 0.11));
-  c = mix(vec3(l), c, 0.68) * vec3(1.06, 1.0, 0.8);          // faded, yellowed
-  c = max(c - 0.04, 0.0) * 1.1;                               // shadows fall to black
+  c = mix(vec3(l), c, 0.9) * vec3(1.04, 1.0, 0.9);           // a little faded and yellowed; the colour of each room's lamp has to survive
+  c = max(c - 0.022, 0.0) * 1.08;                             // shadows fall to black
   c.g += 0.018 * smoothstep(0.0, 0.25, l) * (1.0 - l);        // a little green in the mid tones
   vec2 q = vUv - 0.5; float v = dot(q, q);
   c *= 1.0 - v * 1.7; c.r += red * v * 0.9;

@@ -4,16 +4,16 @@ import { THREE, kit, R, softTex, waveTex, frostTex } from './models.js'
 const PI = Math.PI
 // wall: [pattern, base, line]  floor: [pattern, base, line]  door: slab colour  deaths: the two deaths that wake up on this look  open: outdoors (no ceiling on the stage)
 export const ROOMS = [
-  { key: 'r1', wall: ['stripe', '#6e6652', '#4f4839'], floor: ['plank', '#4b3625', '#2a1c12'], door: '#5d3f29', deaths: [1, 2], bulb: 1 },
-  { key: 'r2', wall: ['stripe', '#5f6a5c', '#465044'], floor: ['plank', '#514030', '#2c2016'], door: '#4a4f3a', deaths: [3, 4], bulb: 1 },
-  { key: 'r3', wall: ['tile', '#7a7a6a', '#55554a'], floor: ['tile', '#5a5548', '#3a362e'], door: '#6b5a3a', deaths: [5, 6], bulb: 1 },
-  { key: 'r4', wall: ['tile', '#6d8a8a', '#4a6464'], floor: ['tile', '#73807c', '#4c5855'], door: '#7a7f78', deaths: [7, 8], bulb: 1 },
-  { key: 'r5', wall: ['plank', '#5a4a3a', '#33281e'], floor: ['plank', '#3f2f22', '#221810'], door: '#4a3324', deaths: [9, 10], bulb: 1 },
-  { key: 'r6', wall: ['tile', '#84847a', '#5c5c54'], floor: ['tile', '#4f5354', '#33373a'], door: '#58606a', deaths: [11, 12], bulb: 1 },
-  { key: 'r7', wall: ['stripe', '#6a4a52', '#4a3238'], floor: ['plank', '#46301f', '#24170e'], door: '#5a2f2a', deaths: [13, 14], bulb: 1 },
-  { key: 'r8', wall: ['plank', '#4c4034', '#2a221a'], floor: ['plank', '#3a2e24', '#1e1610'], door: '#3e3028', deaths: [15, 16], bulb: 1 },
-  { key: 'r9', wall: ['brick', '#4a4440', '#2c2826'], floor: ['dirt', '#3a3836', '#2a2826'], door: '#4a3a34', deaths: [17, 18], bulb: 1 },
-  { key: 'r10', wall: ['brick', '#5a4e44', '#33302c'], floor: ['dirt', '#3c342a', '#2a241c'], door: '#3a4a52', deaths: [19, 20], bulb: 0, open: 1 },
+  { key: 'r1', wall: ['wains', '#8d8478', '#1c120a'], floor: ['terrazzo', '#6c645a', '#3c3a44'], door: '#5d3f29', deaths: [1, 2], bulb: 1 },
+  { key: 'r2', wall: ['flower', '#98a088', '#3c6272'], floor: ['jangpan', '#9a7c40', '#54380f'], door: '#4a4f3a', deaths: [3, 4], bulb: 1 },
+  { key: 'r3', wall: ['ktile', '#98906c', '#4e584c'], floor: ['lino', '#8a8a70', '#3c4a38'], door: '#6b5a3a', deaths: [5, 6], bulb: 1 },
+  { key: 'r4', wall: ['btile', '#8aa4a4', '#3c5050'], floor: ['btile', '#74868a', '#34464a'], door: '#7a7f78', deaths: [7, 8], bulb: 1 },
+  { key: 'r5', wall: ['wains', '#a08c64', '#1c120a'], floor: ['wood', '#6a4a2c', '#22140a'], door: '#4a3324', deaths: [9, 10], bulb: 1 },
+  { key: 'r6', wall: ['cement', '#8a8c84', '#4c5050'], floor: ['cement', '#6a6e6c', '#34383a'], door: '#58606a', deaths: [11, 12], bulb: 1 },
+  { key: 'r7', wall: ['flower', '#b98a84', '#93343e'], floor: ['jangpan', '#a67e3a', '#5a3a12'], door: '#5a2f2a', deaths: [13, 14], bulb: 1 },
+  { key: 'r8', wall: ['planks', '#6c5a48', '#20160e'], floor: ['wood', '#54422f', '#1c120a'], door: '#3e3028', deaths: [15, 16], bulb: 1 },
+  { key: 'r9', wall: ['block', '#6e5c50', '#241c18'], floor: ['cement', '#4c4844', '#24201e'], door: '#4a3a34', deaths: [17, 18], bulb: 1 },
+  { key: 'r10', wall: ['block', '#6e665c', '#2c2a26'], floor: ['dirt', '#4c4436', '#2a241c'], door: '#3a4a52', deaths: [19, 20], bulb: 0, open: 1 },
 ]
 const texCache = new Map()
 const T = (key, make) => { let t = texCache.get(key); if (!t) { t = make(); texCache.set(key, t) } return t }

@@ -1,7 +1,7 @@
 // 자정 하숙집: the landlady. One state machine (DESIGN.md '할머니 상태 기계'):
 //   up (upstairs, footsteps only) -> patrol -> check (went to a noise) -> suspect -> chase -> search -> catch
 // She sees with one 2D ray against the house boxes, hears noise(x, z, radius), and walks a graph of points made from the area rectangles and doorways.
-import { THREE, kit, R } from './models.js'
+import { THREE, kit, R, glowTex } from './models.js'
 const PI = Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), pick = (a) => a[Math.floor(Math.random() * a.length)]
 // every number of the table in one place. chaseK = times the player's walking speed.
 // first: she comes down 41 s in (footsteps above from 35 s); away: seconds in her room after the upstairs round (footsteps only); retreat: seconds in her room after a chase she lost
@@ -29,57 +29,65 @@ function segBox(ax, az, bx, bz, b, inf) {
   return true
 }
 
-// ---- the body: tall, thin, bent forward, long dark clothes, the face a black hole under grey hair
+// ---- the body: a back bent almost level, white hair pulled into a knot with a brass pin, flowered baggy trousers, white rubber shoes, one hand on her back, a huge brass spoon in the other, two points of light for eyes
+const EYE = new THREE.SpriteMaterial({ map: glowTex, color: 0xffd870, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
 function buildBody() {
-  const g = new THREE.Group(), a = kit(), CL = 0x4a4652, CL2 = 0x5e5660, SK = 0x8d846f, HAIR = 0x5e5b53, BR = 0x7d6a34; g.add(a.g)
-  a.C(0.12, 0.26, 1.14, CL, 0, 0.6, 0, null, 6); a.C(0.265, 0.285, 0.07, CL2, 0, 0.045, 0, null, 6)
-  for (const [x, l] of [[-0.12, 0.7], [0.03, 0.9], [0.15, 0.6]]) a.B(0.018, l, 0.02, CL2, x, 0.08 + l / 2, 0.2 - l * 0.085, [-0.12, 0, 0])
-  const feet = [-1, 1].map((s) => a.B(0.085, 0.05, 0.25, SK, s * 0.09, 0.025, 0.12))
-  const torso = a.G(0, 1.12, 0, [0.55, 0, 0])
-  torso.C(0.16, 0.12, 0.74, CL2, 0, 0.36, 0, null, 6); torso.B(0.46, 0.09, 0.19, CL, 0, 0.69, 0); torso.B(0.3, 0.3, 0.2, CL, 0, 0.52, -0.1, [0.5, 0, 0])
-  torso.B(0.5, 0.2, 0.05, CL, 0, 0.6, 0.09, [0.2, 0, 0]); torso.B(0.07, 0.5, 0.03, CL, -0.1, 0.36, 0.13, [0, 0, 0.1]); torso.B(0.07, 0.42, 0.03, CL, 0.09, 0.4, 0.13, [0, 0, -0.12])
-  const head = torso.G(0, 0.76, 0.05, [-0.2, 0, 0])
-  head.C(0.045, 0.05, 0.14, SK, 0, 0.02, 0, null, 5); head.B(0.17, 0.24, 0.17, '#020202', 0, 0.17, 0.04)
-  head.B(0.24, 0.16, 0.26, HAIR, 0, 0.3, -0.01); head.B(0.25, 0.32, 0.12, HAIR, 0, 0.17, -0.1); head.K(0.06, 0.11, HAIR, 0, 0.36, -0.14, [-1.9, 0, 0])
-  for (const [x, l, z] of [[-0.11, 0.44, 0.06], [0.11, 0.52, 0.05], [-0.06, 0.3, 0.135], [0.07, 0.36, 0.135], [0, 0.2, 0.14]]) head.B(0.035, l, 0.02, HAIR, x, 0.32 - l / 2, z, [0, 0, x])
+  const g = new THREE.Group(), a = kit(), VEST = 0x8a4658, VEST2 = 0xb86a78, SW = 0x8c8676, PANT = 0x4a3a6c, DOT = 0xb88aa0, SK = 0x7c6a54, HAIR = 0xb4b0a4, BR = 0xc89c40; g.add(a.g); a.g.scale.setScalar(1.16)
+  const legs = [-1, 1].map((s) => {
+    const l = a.G(s * 0.115, 0.8, -0.06); l.C(0.12, 0.165, 0.36, PANT, 0, -0.16, 0, null, 7); l.C(0.165, 0.07, 0.34, PANT, 0, -0.5, 0.015, null, 7); l.C(0.075, 0.075, 0.035, VEST, 0, -0.67, 0.015, null, 7)
+    for (let i = 0; i < 7; i++) { const an = i * 2.4, y = -0.08 - i * 0.075; l.B(0.045, 0.045, 0.012, DOT, Math.sin(an) * 0.148, y, Math.cos(an) * 0.148, [0, an, PI / 4]) }
+    l.B(0.085, 0.06, 0.24, 0xe4e0d4, 0, -0.765, 0.06); l.B(0.07, 0.03, 0.07, 0xe4e0d4, 0, -0.745, 0.18, [0.4, 0, 0]); return l.g
+  })
+  const torso = a.G(0, 0.78, -0.06, [0.98, 0, 0])
+  torso.C(0.17, 0.18, 0.3, PANT, 0, 0.02, 0, null, 7); torso.C(0.2, 0.17, 0.42, VEST, 0, 0.32, 0, null, 7); torso.S(0.21, VEST, 0, 0.5, -0.07, [1.05, 1, 0.85]) // the hump
+  for (let i = 0; i < 4; i++) torso.C(0.206, 0.2, 0.014, VEST2, 0, 0.17 + i * 0.1, 0, null, 7); torso.B(0.016, 0.42, 0.02, BR, 0, 0.33, 0.185); torso.C(0.1, 0.16, 0.08, SW, 0, 0.66, 0.0, null, 7)
+  const head = torso.G(0, 0.7, 0.06, [-0.85, 0, 0])
+  head.C(0.045, 0.055, 0.14, SK, 0, 0.0, 0, null, 5); head.B(0.15, 0.15, 0.16, SK, 0, 0.17, 0.04); head.B(0.105, 0.12, 0.13, SK, 0, 0.05, 0.05); head.B(0.07, 0.05, 0.11, SK, 0, -0.03, 0.062); head.K(0.02, 0.07, SK, 0, 0.14, 0.14, [0.35, 0, 0], 4)
+  for (const s of [-1, 1]) { head.B(0.06, 0.066, 0.02, '#050203', s * 0.04, 0.152, 0.115, [0, 0, s * 0.25]); head.S(0.0105, '#fff0b0', s * 0.038, 0.15, 0.129); head.add(new THREE.Sprite(EYE), s * 0.038, 0.15, 0.15, null, 0.2); head.B(0.012, 0.11, 0.012, '#1a100a', s * 0.048, 0.055, 0.113, [0, 0, s * -0.12]) } head.B(0.05, 0.062, 0.02, '#050203', 0, 0.022, 0.112); for (const x of [-0.013, 0.012]) head.B(0.009, 0.02, 0.008, 0xc0a868, x, 0.045, 0.121)
+  head.S(0.108, HAIR, 0, 0.235, 0.0, [1, 0.8, 1.15]); head.B(0.2, 0.15, 0.09, HAIR, 0, 0.17, -0.07); head.S(0.072, HAIR, 0, 0.2, -0.165, [1, 0.95, 0.9]); head.C(0.009, 0.009, 0.3, BR, 0, 0.2, -0.17, [0, 0, PI / 2 + 0.12], 5); head.S(0.02, BR, 0.15, 0.216, -0.17)
+  for (const [x, l, z] of [[-0.085, 0.3, 0.1], [0.088, 0.36, 0.1], [-0.06, 0.2, 0.128], [0.03, 0.15, 0.132], [0.1, 0.24, 0.04], [-0.1, 0.27, 0.03]]) head.B(0.009, l, 0.009, 0x6e6a5e, x, 0.27 - l / 2, z, [0, 0, x * 0.8]) // strands that came loose
   const arms = [-1, 1].map((s) => {
-    const sh = torso.G(s * 0.24, 0.66, 0, [-0.55, 0, 0]); sh.C(0.035, 0.03, 0.56, CL, 0, -0.28, 0, null, 5)
-    const el = sh.G(0, -0.56, 0, [-0.5, 0, 0]); el.C(0.028, 0.022, 0.5, CL2, 0, -0.25, 0, null, 5); el.B(0.06, 0.1, 0.03, SK, 0, -0.54, 0)
-    for (let i = 0; i < 4; i++) el.B(0.011, 0.14, 0.011, SK, -0.024 + i * 0.016, -0.65, 0.01, [0.12 * i - 0.1, 0, 0])
+    const sh = torso.G(s * 0.23, 0.58, 0, [-0.55, 0, 0]); sh.C(0.06, 0.05, 0.32, SW, 0, -0.14, 0, null, 6)
+    const el = sh.G(0, -0.3, 0, [-0.5, 0, 0]); el.C(0.05, 0.036, 0.28, SW, 0, -0.13, 0, null, 6); el.B(0.06, 0.09, 0.035, SK, 0, -0.31, 0)
+    for (let i = 0; i < 4; i++) el.B(0.012, 0.1, 0.013, SK, -0.024 + i * 0.016, -0.39, 0.01, [0.12 * i - 0.1, 0, 0])
     return { sh: sh.g, el: el.g, k: el, s }
   })
-  arms[0].k.C(0.095, 0.05, 0.075, BR, 0, -0.63, 0.08, null, 7); arms[1].k.B(0.014, 0.3, 0.008, BR, 0, -0.7, 0.05, [0.6, 0, 0]); arms[1].k.S(0.022, BR, 0, -0.83, 0.14, [1, 0.4, 1.4])
+  { const sp = arms[1].k.G(0, -0.33, 0.02, [-1.15, 0, 0]); sp.C(0.011, 0.015, 0.56, BR, 0, 0.16, 0, null, 5); sp.S(0.078, BR, 0, 0.49, 0, [1, 1.25, 0.35]); sp.S(0.058, 0x5a3414, 0, 0.49, 0.016, [1, 1.25, 0.3]) }
   return {
     g,
     // t = clock, ph = metres walked, mode = state name, hy = head turn
     pose(t, ph, mode, hy) {
       const q = ph * 4.2, s = Math.sin(q), chase = mode === 'chase' || mode === 'catch', sus = mode === 'suspect'
-      a.g.position.y = Math.abs(s) * 0.025; a.g.rotation.z = s * 0.06 + Math.sin(t * 0.7) * 0.015
-      feet[0].position.z = 0.12 + s * 0.15; feet[1].position.z = 0.1 - Math.max(-0.3, s) * 0.1; feet[1].rotation.y = -0.35
-      torso.g.rotation.x = (chase ? 0.72 : 0.55) + Math.sin(q * 2) * 0.03 + Math.sin(t * 1.1) * 0.015
-      head.g.rotation.set((chase ? -0.6 : -0.2) + Math.sin(t * 0.8) * 0.03, hy, Math.sin(t * 0.5) * 0.07 + (sus ? 0.38 : 0))
-      for (const m of arms) { m.sh.rotation.x = -0.55 + (chase ? -1.2 + Math.sin(t * 9 + m.s) * 0.05 : s * 0.12 * m.s); m.el.rotation.x = chase ? -0.25 : -0.5; m.sh.rotation.z = chase ? m.s * 0.12 : 0 }
+      a.g.position.y = Math.abs(s) * 0.025; a.g.rotation.z = s * 0.07 + Math.sin(t * 0.7) * 0.015
+      legs[0].rotation.x = -s * 0.38; legs[1].rotation.x = s * 0.3
+      const bend = chase ? 0.62 : sus ? 0.8 : 0.98; torso.g.rotation.x = bend + Math.sin(q * 2) * 0.03 + Math.sin(t * 1.1) * 0.015 // she straightens when she runs
+      head.g.rotation.set(-bend + 0.12 + Math.sin(t * 0.8) * 0.03, hy, Math.sin(t * 0.5) * 0.07 + (sus ? 0.38 : 0))
+      for (const m of arms) { const back = m.s < 0 && !chase; m.sh.rotation.x = chase ? -bend - 1.35 + Math.sin(t * 9 + m.s) * 0.06 : back ? -0.42 : -bend - 0.3 + s * 0.14; m.el.rotation.x = chase ? -0.2 : back ? 0.5 : -0.35; m.el.rotation.z = back ? 0.95 : 0; m.sh.rotation.z = chase ? m.s * 0.14 : 0 }
     },
   }
 }
 // ---- the face: shown once, when she has you. Long, hollow, uneven; lit from below by its own small light.
 function buildFace() {
-  const a = kit(), SK = 0xb9b095, SK2 = 0x8a8168, SH = 0x3a342b, HAIR = 0x77746a, K = '#000000', TOOTH = 0xb0a474
+  const a = kit(), SK = 0xb9b095, SK2 = 0x8a8168, SH = 0x3a2a20, HAIR = 0xe6e2d6, K = '#000000', TOOTH = 0xd0bc7c
   a.B(3.2, 3.2, 0.1, K, 0, 0, -0.34); a.B(0.6, 0.86, 0.3, 0x121114, 0, 0.1, -0.2)
   const sk = a.C(0.17, 0.085, 0.54, SK, 0, 0, 0, null, 6); sk.scale.z = 0.6
   a.B(0.27, 0.13, 0.1, SK, 0, 0.27, 0.01, [-0.35, 0, 0]); a.B(0.3, 0.03, 0.06, SK2, 0, 0.118, 0.092, [0.5, 0, 0.05])
   // sockets: one wider than the other, pin pupils that do not match
   a.B(0.08, 0.06, 0.05, K, -0.078, 0.07, 0.078, [0, -0.5, 0.12]); a.B(0.066, 0.044, 0.05, K, 0.08, 0.064, 0.078, [0, 0.5, -0.18])
-  a.S(0.0065, '#f2ead0', -0.07, 0.066, 0.107); a.S(0.005, '#f2ead0', 0.088, 0.058, 0.105)
+  // eyeballs, yellowed and veined, the pupils not quite level
+  for (const [x, y, r, p] of [[-0.074, 0.068, 0.023, 0.0075], [0.079, 0.063, 0.02, 0.0055]]) { a.S(r, 0xf4ecc8, x, y, 0.102); a.S(r * 0.42, '#6a4a14', x * 0.96, y - 0.002, 0.102 + r * 0.8, [1, 1, 0.5]); a.S(p, K, x * 0.96, y - 0.002, 0.102 + r * 1.0, [1, 1, 0.5]); for (let i = 0; i < 4; i++) a.B(0.002, 0.012, 0.002, '#8a1a10', x + (i - 1.5) * 0.009, y + (i % 2 ? 0.01 : -0.01), 0.102 + r * 0.84, [0, 0, i * 1.1]); a.B(0.062, 0.016, 0.03, SK2, x, y + 0.027, 0.098, [0.4, 0, x * 3]); a.B(0.05, 0.012, 0.02, SK2, x, y - 0.026, 0.094, [-0.3, 0, -x * 2]) }
+  // wrinkles: crow's feet, bags, folds round the mouth, pleats in the upper lip
+  for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) { a.B(0.036, 0.004, 0.006, SH, s * 0.118, 0.082 - i * 0.016, 0.066, [0, s * 0.9, s * (0.35 - i * 0.35)]); a.B(0.006, 0.07 - i * 0.012, 0.006, SH, s * (0.1 + i * 0.012), -0.06 - i * 0.02, 0.074 - i * 0.008, [0, 0, s * 0.2]) } a.B(0.05, 0.004, 0.006, SH, s * 0.076, 0.026, 0.1, [0, 0, s * 0.15]) }
+  for (let i = 0; i < 8; i++) a.B(0.0035, 0.028, 0.006, SH, -0.05 + i * 0.0143, -0.118, 0.1, [0, 0, (i - 3.5) * -0.06])
   a.K(0.024, 0.15, SK2, 0, 0, 0.115, [0.3, 0, 0], 4); a.B(0.026, 0.01, 0.02, K, 0, -0.072, 0.118)
   for (const s of [-1, 1]) { a.B(0.008, 0.15, 0.01, SH, s * 0.085, -0.07, 0.083, [0, 0, s * 0.3]); a.B(0.007, 0.09, 0.01, SH, s * 0.055, -0.1, 0.098, [0, 0, s * 0.5]); a.B(0.05, 0.006, 0.01, SH, s * 0.08, 0.025, 0.09, [0, 0, s * -0.25]) }
   for (let i = 0; i < 4; i++) a.B(0.19 - i * 0.03, 0.005, 0.01, SH, R(-0.01, 0.01), 0.165 + i * 0.026, 0.092 - i * 0.012, [0, 0, R(-0.05, 0.05)])
   // mouth: too wide; the hole grows downward and the lower teeth go with it
   const hole = a.B(0.17, 0.03, 0.04, K, 0, -0.15, 0.078), low = a.G(0, -0.165, 0.098)
-  for (let i = 0; i < 9; i++) { if (i === 2 || i === 6) continue; a.B(0.011, R(0.012, 0.022), 0.008, TOOTH, -0.068 + i * 0.017, -0.143, 0.1, [0, 0, R(-0.15, 0.15)]) }
-  for (let i = 0; i < 7; i++) { if (i === 4) continue; low.B(0.01, R(0.01, 0.018), 0.008, TOOTH, -0.054 + i * 0.018, 0.006, 0, [0, 0, R(-0.2, 0.2)]) }
+  for (let i = 0; i < 9; i++) { if (i === 2 || i === 6) continue; a.B(0.011, R(0.018, 0.036), 0.01, TOOTH, -0.068 + i * 0.017, -0.143, 0.1, [0, 0, R(-0.15, 0.15)]) }
+  for (let i = 0; i < 7; i++) { if (i === 4) continue; low.B(0.01, R(0.014, 0.028), 0.01, TOOTH, -0.054 + i * 0.018, 0.006, 0, [0, 0, R(-0.2, 0.2)]) }
   const jaw = a.B(0.14, 0.06, 0.06, SK, 0, -0.235, 0.04, [0.25, 0, 0])
-  for (const [x, l, z, r] of [[-0.185, 0.75, 0.05, 0.05], [-0.14, 0.5, 0.09, -0.04], [0.175, 0.8, 0.06, -0.04], [0.13, 0.42, 0.1, 0.07], [-0.03, 0.27, 0.125, 0.12], [0.225, 0.6, 0, 0], [-0.235, 0.66, 0, 0]]) a.B(0.022, l, 0.012, HAIR, x, 0.36 - l / 2, z, [0, 0, r])
+  for (const [x, l, z, r] of [[-0.185, 0.75, 0.05, 0.05], [-0.14, 0.5, 0.09, -0.04], [0.175, 0.8, 0.06, -0.04], [0.13, 0.42, 0.1, 0.07], [-0.03, 0.27, 0.125, 0.12], [0.225, 0.6, 0, 0], [-0.235, 0.66, 0, 0]]) for (const q of [-0.008, 0.006]) a.B(0.008, l * (q > 0 ? 0.86 : 1), 0.008, HAIR, x + q, 0.36 - l * (q > 0 ? 0.43 : 0.5), z + q, [0, 0, r + q * 4])
   a.B(0.4, 0.1, 0.24, HAIR, 0, 0.335, -0.03, [-0.2, 0, 0]); a.C(0.045, 0.06, 0.3, SK2, 0, -0.42, -0.05, null, 5); a.B(0.9, 0.5, 0.3, 0x1c1a20, 0, -0.8, -0.12)
   const light = new THREE.PointLight(0xe0c898, 1.5, 2.4, 1.6); light.position.set(0.08, -0.3, 0.45); a.g.add(light)
   // k = 0..1 how far the mouth is open

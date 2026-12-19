@@ -4,7 +4,7 @@ export { THREE }
 const PI = Math.PI, PI2 = PI * 2
 export const R = (a, b) => a + Math.random() * (b - a)
 // every surface carries the same stain map (clean flat colour is banned) and every colour is pulled toward faded brown
-const grimeMap = tex(64, 64, (x, w, h) => {
+export const grimeMap = tex(64, 64, (x, w, h) => {
   x.fillStyle = '#b9b4a6'; x.fillRect(0, 0, w, h)
   for (let i = 0; i < 380; i++) { const v = Math.floor(R(70, 215)); x.fillStyle = `rgba(${v},${v - 4},${v - 16},${R(0.15, 0.5)})`; x.fillRect(Math.floor(R(0, w)), Math.floor(R(0, h)), Math.ceil(R(0.5, 3)), Math.ceil(R(0.5, 3))) }
   grime(x, w, h, 16, 'rgba(22,16,6,', 4, 20)
@@ -17,10 +17,11 @@ const tone = (c) => { const k = new THREE.Color(c), h = {}; k.getHSL(h); k.setHS
 const L = (color, o = {}) => new THREE.MeshLambertMaterial({ color: tone(color), map: grimeMap, flatShading: true, ...o })
 // named materials. blood / flesh change with the gore setting (strong = red, weak = dark ink).
 export const M = {
-  skin: L(0xb89a82), sleeve: L(0x16181c), white: L(0xcfc9b8), black: L(0x0c0c10),
+  skin: L(0xd8ab88, { map: null }), sleeve: L(0x2a3040, { map: null }), cuff: L(0x465068, { map: null }), nail: L(0xf0d0b8, { map: null }), near: L(0xe8a070, { map: null }), near2: L(0x7a4426, { map: null }), nail2: L(0xffd8b8, { map: null }), near3: L(0x2a3040, { map: null }), knuckle: L(0xb88668, { map: null }), white: L(0xcfc9b8), black: L(0x0c0c10),
   blood: L(0x4a0505, { emissive: 0x0c0000 }), flesh: L(0x7a1c14, { emissive: 0x100200 }), char: L(0x15120f), metal: L(0x8e9296), wood: L(0x5a3a22), dark: L(0x2a1c12),
   ice: L(0xbfe6ff, { transparent: true, opacity: 0.5, emissive: 0x16303a }), void: new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide }),
 }
+for (const n of ['near', 'near2', 'near3', 'nail2']) M[n].color.multiplyScalar(0.15) // the hand on your mouth lies right at the hiding light
 export function setGore(strong) {
   M.blood.color.set(strong ? 0x420404 : 0x0d0d14); M.blood.emissive.set(strong ? 0x0c0000 : 0x000000)
   M.flesh.color.set(strong ? 0x5e140e : 0x16161d); M.flesh.emissive.set(strong ? 0x100200 : 0x000000)
@@ -95,6 +96,56 @@ function wear(x, w, h) {
   x.strokeStyle = 'rgba(8,6,2,.45)'; x.lineWidth = 1; for (let i = 0; i < 10; i++) { const px = R(0, w), py = R(0, h); x.beginPath(); x.moveTo(px, py); x.lineTo(px + R(-40, 40), py + R(-40, 40)); x.stroke() }
   x.fillStyle = 'rgba(10,8,4,.18)'; x.fillRect(0, 0, w, h)
 }
+// ---- what a Korean boarding house is made of. A wall texture is 2 m wide and exactly one wall high, so the bottom band of the paper sits on the floor.
+function blossom(x, px, py, r, c, heart, rot) { x.fillStyle = c; for (let i = 0; i < 5; i++) { const a = rot + i / 5 * PI2; x.beginPath(); x.ellipse(px + Math.cos(a) * r * 0.62, py + Math.sin(a) * r * 0.62, r * 0.52, r * 0.4, a, 0, PI2); x.fill() } x.fillStyle = heart; x.beginPath(); x.arc(px, py, r * 0.28, 0, PI2); x.fill() }
+function paperWall(x, w, h, line) {
+  x.globalAlpha = 0.16; x.fillStyle = '#ffffff'; for (let i = 0; i < 16; i++) x.fillRect(i * 16, 0, 5, h)
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) { // big faded roses in a staggered grid, small ones and leaves between
+    const px = i * 64 + (j % 2) * 32 + 16, py = j * 48 + 20, r = 12
+    for (const ox of px > w - 20 ? [px, px - w] : [px]) {
+      x.globalAlpha = 0.6; x.fillStyle = '#3c4a2a'; for (const a of [0.5, 2.5, 4.2]) { x.beginPath(); x.ellipse(ox + Math.cos(a) * r * 1.35, py + Math.sin(a) * r * 1.2, r * 0.6, r * 0.24, a, 0, PI2); x.fill() }
+      x.globalAlpha = 0.85; blossom(x, ox, py, r, line, '#d9b26a', j + i); x.globalAlpha = 0.5; blossom(x, ox, py, r * 0.62, '#f0c8c0', line, j * 2 + i)
+    }
+    x.globalAlpha = 0.6; blossom(x, (px + 32) % w, py + 4, 4, line, '#d9b26a', i)
+  }
+  x.globalAlpha = 0.3; x.fillStyle = '#1a0c08'; x.fillRect(127, 0, 1, h); x.fillRect(0, 0, 1, h) // seams of the paper rolls
+  const b = h * 0.9; x.globalAlpha = 1; x.fillStyle = '#4a3320'; x.fillRect(0, b, w, h - b); x.fillStyle = '#8a6c3c'; x.fillRect(0, b, w, 3); x.globalAlpha = 0.5; for (let i = 0; i < 16; i++) { x.strokeStyle = '#8a6c3c'; x.lineWidth = 1.5; x.strokeRect(i * 16 + 3, b + 8, 10, 10) }
+}
+function jangpan(x, w, h, line) { // oiled yellow floor paper in overlapping sheets, scorched where the heat comes up
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { x.globalAlpha = 0.12 + ((i + j) % 2) * 0.1; x.fillStyle = (i + j) % 2 ? '#ffe9a0' : '#3a2408'; x.fillRect(i * 128, j * 128, 128, 128) }
+  x.globalAlpha = 0.75; x.fillStyle = line; for (const v of [0, 128]) { x.fillRect(v, 0, 3, h); x.fillRect(0, v, w, 3) } x.globalAlpha = 0.25; x.fillStyle = '#fff0b8'; for (const v of [3, 131]) { x.fillRect(v, 0, 3, h); x.fillRect(0, v, w, 3) }
+  for (let i = 0; i < 90; i++) { x.globalAlpha = R(0.05, 0.2); x.fillStyle = Math.random() < 0.5 ? '#ffe9a0' : line; x.fillRect(R(0, w), R(0, h), R(6, 40), 1) }
+  for (const [px, py, r] of [[70, 80, 40], [190, 200, 28]]) { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(40,18,4,.75)'); g.addColorStop(0.6, 'rgba(60,30,6,.4)'); g.addColorStop(1, 'rgba(60,30,6,0)'); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2) }
+}
+// a water stain: pale inside, a brown rim where it dried, runs below it. mould gathers low
+function damp(x, w, h, n, mould = 170) {
+  x.globalAlpha = 1; for (let i = 0; i < n; i++) { const px = R(30, w - 30), py = R(0, h * 0.35), r = R(16, 34); for (const [k, c] of [[1, 'rgba(58,34,12,.34)'], [0.86, 'rgba(120,92,52,.2)'], [0.6, 'rgba(58,34,12,.16)']]) { x.fillStyle = c; x.beginPath(); for (let a = 0; a < 12; a++) { const an = a / 12 * PI2, rr = r * k * (0.85 + 0.3 * Math.abs(Math.sin(a * 2.3 + i))); x.lineTo(px + Math.cos(an) * rr, py + Math.sin(an) * rr * 0.8) } x.closePath(); x.fill() }
+    for (let j = 0; j < 4; j++) { const l = R(30, 110), rx = px + R(-r, r) * 0.7, g = x.createLinearGradient(0, py, 0, py + l); g.addColorStop(0, 'rgba(50,28,8,.45)'); g.addColorStop(1, 'rgba(50,28,8,0)'); x.fillStyle = g; x.fillRect(rx, py, R(1, 4), l) } }
+  for (let i = 0; i < mould; i++) { const k = Math.pow(Math.random(), 2); x.fillStyle = `rgba(16,24,12,${R(0.15, 0.5)})`; const r = R(1, 4); x.fillRect(R(0, w), h * 0.9 - k * 70, r, r) }
+}
+function peel(x, w, h, n) { // paper torn down in a strip: grey plaster, a dark edge, the curl hanging from it
+  x.globalAlpha = 1; for (let i = 0; i < n; i++) { const px = R(20, w - 50), py = R(h * 0.1, h * 0.55), pw = R(14, 30), ph = R(30, 70); x.fillStyle = '#8a8272'; x.strokeStyle = 'rgba(20,10,4,.7)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + pw, py + R(-4, 4)); x.lineTo(px + pw * 0.9, py + ph * 0.5); x.lineTo(px + pw * 0.6, py + ph); x.lineTo(px + pw * 0.1, py + ph * 0.7); x.closePath(); x.fill(); x.stroke(); x.fillStyle = 'rgba(214,196,170,.9)'; x.beginPath(); x.moveTo(px + pw * 0.1, py + ph * 0.7); x.lineTo(px + pw * 0.6, py + ph); x.lineTo(px + pw * 0.35, py + ph * 1.35); x.closePath(); x.fill() }
+}
+function crack(x, px, py, len, an) { x.strokeStyle = 'rgba(12,8,4,.75)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px, py); for (let i = 0; i < 9; i++) { an += R(-0.6, 0.6); px += Math.cos(an) * len / 9; py += Math.sin(an) * len / 9; x.lineTo(px, py); if (i === 4) { const b = an + R(0.6, 1.1); x.lineTo(px + Math.cos(b) * len * 0.2, py + Math.sin(b) * len * 0.2); x.moveTo(px, py) } } x.stroke() }
+function boards(x, x0, y0, w, h, n, line, upright) { // planks with grain and knots
+  const s = (upright ? w : h) / n; for (let i = 0; i < n; i++) { const a = i * s, box = upright ? [x0 + a, y0, s, h] : [x0, y0 + a, w, s]; x.globalAlpha = R(0.02, 0.2); x.fillStyle = i % 2 ? '#000' : '#ffdca0'; x.fillRect(...box); x.globalAlpha = 0.28; x.strokeStyle = line; x.lineWidth = 1
+    for (let k = 1; k < 5; k++) { const o = a + s * k / 5, f = R(0, 6); x.beginPath(); for (let t = 0; t <= 16; t++) { const u = t / 16, q = o + Math.sin(u * 7 + f) * 1.6; if (upright) x.lineTo(x0 + q, y0 + u * h); else x.lineTo(x0 + u * w, y0 + q) } x.stroke() }
+    x.globalAlpha = 0.5; x.beginPath(); if (upright) x.ellipse(x0 + a + s / 2, y0 + R(0.1, 0.9) * h, 2, 4, 0, 0, PI2); else x.ellipse(x0 + R(0.1, 0.9) * w, y0 + a + s / 2, 4, 2, 0, 0, PI2); x.stroke(); x.globalAlpha = 0.85; x.fillStyle = line; if (upright) x.fillRect(x0 + a, y0, 2, h); else { x.fillRect(x0, y0 + a, w, 2); x.fillRect(x0 + (i * 97) % w, y0 + a, 2, s) } } x.globalAlpha = 1
+}
+const squares = (x, x0, y0, w, h, n, line, white) => { const s = w / n; for (let j = 0; j * s < h - 1; j++) for (let i = 0; i < n; i++) { const r = Math.random(); x.globalAlpha = r < 0.04 ? 0.8 : R(0.02, 0.16); x.fillStyle = r < 0.04 ? '#4a443a' : Math.random() < 0.5 ? '#000' : white; x.fillRect(x0 + i * s, y0 + j * s, s, s); x.globalAlpha = 0.3; x.fillStyle = '#fff'; x.fillRect(x0 + i * s + 2, y0 + j * s + 2, s - 5, 1) } x.globalAlpha = 0.9; x.fillStyle = line; for (let i = 0; i <= n; i++) x.fillRect(x0 + i * s - 1, y0, 2, h); for (let j = 0; j * s <= h; j++) x.fillRect(x0, y0 + j * s - 1, w, 2); x.globalAlpha = 1 }
+const WALLS = {
+  // plaster above, dark boards below with a rail: corridors and the entrance
+  wains(x, w, h, line) { grime(x, w, h, 14); damp(x, w, h * 0.6, 2, 0); for (let i = 0; i < 3; i++) crack(x, R(0, w), R(0, h * 0.2), R(50, 110), R(0.6, 2.4)); const y = h * 0.6; x.fillStyle = '#4a3018'; x.fillRect(0, y, w, h - y); boards(x, 0, y, w, h - y, 10, '#1a0e06', true); x.fillStyle = '#6a4826'; x.fillRect(0, y - 5, w, 7); x.fillStyle = line; x.fillRect(0, y + 2, w, 2); x.fillStyle = '#2a180c'; x.fillRect(0, h - 10, w, 10) },
+  wood(x, w, h, line) { boards(x, 0, 0, w, h, 8, line); grime(x, w, h, 12) },
+  planks(x, w, h, line) { boards(x, 0, 0, w, h, 9, line, true); grime(x, w, h, 20); damp(x, w, h, 1) },
+  // greasy plaster above, white tiles below: kitchen
+  ktile(x, w, h, line) { grime(x, w, h, 16); damp(x, w, h * 0.45, 3, 0); const y = h * 0.44; x.fillStyle = '#a8aa98'; x.fillRect(0, y, w, h - y); squares(x, 0, y, w, h - y, 8, line, '#fff'); x.fillStyle = '#4c6a52'; x.fillRect(0, y - 6, w, 8); grime(x, w, h, 8, 'rgba(40,26,4,'); crack(x, R(40, 200), y + 30, 70, 1) },
+  btile(x, w, h, line) { squares(x, 0, 0, w, h, 10, line, '#e8ffff'); damp(x, w, h, 3); for (let i = 0; i < 3; i++) crack(x, R(0, w), R(0, h), 60, R(0, 6)) },
+  lino(x, w, h, line) { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) if ((i + j) % 2) { x.globalAlpha = 0.6; x.fillStyle = line; x.fillRect(i * 32, j * 32, 32, 32) } x.globalAlpha = 1; grime(x, w, h, 26) },
+  terrazzo(x, w, h, line) { for (let i = 0; i < 900; i++) { x.globalAlpha = R(0.2, 0.6); x.fillStyle = ['#d8ccb8', line, '#8a4a3a', '#2a2a2a'][i % 4]; x.fillRect(R(0, w), R(0, h), R(1, 5), R(1, 4)) } x.globalAlpha = 0.8; x.fillStyle = '#8a7a4a'; for (const v of [0, 128]) { x.fillRect(v, 0, 2, h); x.fillRect(0, v, w, 2) } x.globalAlpha = 1; grime(x, w, h, 16) },
+  cement(x, w, h, line) { for (let i = 0; i < 500; i++) { x.globalAlpha = R(0.05, 0.25); x.fillStyle = Math.random() < 0.5 ? line : '#d8d8c8'; x.fillRect(R(0, w), R(0, h), R(1, 7), R(1, 3)) } x.globalAlpha = 1; grime(x, w, h, 22); damp(x, w, h, 3); for (let i = 0; i < 4; i++) crack(x, R(0, w), R(0, h * 0.5), R(60, 140), R(0.5, 2.6)) },
+  block(x, w, h, line) { for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { const px = i * 64 + (j % 2) * 32, py = j * 32; x.globalAlpha = R(0.03, 0.22); x.fillStyle = Math.random() < 0.5 ? '#000' : '#ffd0a0'; x.fillRect(px, py, 64, 32); x.globalAlpha = 0.9; x.fillStyle = line; x.fillRect(px, py, 3, 32); x.globalAlpha = 0.25; x.fillStyle = '#fff'; x.fillRect(px + 4, py + 4, 56, 1) } x.globalAlpha = 0.9; x.fillStyle = line; for (let j = 0; j < 8; j++) x.fillRect(0, j * 32, w, 3); x.globalAlpha = 1; grime(x, w, h, 30); damp(x, w, h, 2) },
+}
 export function surfaceTex(kind, base, line, rx = 1, ry = 1) {
   return tex(256, 256, (x, w, h) => {
     x.fillStyle = base; x.fillRect(0, 0, w, h); x.strokeStyle = line; x.fillStyle = line; x.lineWidth = 2
@@ -103,7 +154,13 @@ export function surfaceTex(kind, base, line, rx = 1, ry = 1) {
     if (kind === 'brick') for (let j = 0; j < 8; j++) { x.fillRect(0, j * 32, w, 3); for (let i = 0; i < 4; i++) x.fillRect(i * 64 + (j % 2) * 32, j * 32, 3, 32) }
     if (kind === 'plank') for (let i = 0; i < 6; i++) { x.fillRect(0, i * 43, w, 2); x.globalAlpha = 0.35; for (let k = 0; k < 5; k++) x.fillRect(R(0, w), i * 43 + R(4, 38), R(20, 70), 1); x.globalAlpha = 1; x.fillRect((i * 97) % w, i * 43, 2, 43) }
     if (kind === 'dirt') { x.globalAlpha = 0.5; for (let i = 0; i < 300; i++) x.fillRect(R(0, w), R(0, h), R(1, 4), R(1, 3)) }
-    x.globalAlpha = 1; grime(x, w, h, 40); wear(x, w, h)
+    if (kind === 'flower') paperWall(x, w, h, line)
+    if (WALLS[kind]) { WALLS[kind](x, w, h, line, base); x.globalAlpha = 1; return }
+    if (kind === 'jangpan') jangpan(x, w, h, line)
+    x.globalAlpha = 1
+    if (kind === 'flower') { grime(x, w, h, 14); damp(x, w, h, 3); peel(x, w, h, 2); return }
+    if (kind === 'jangpan') { grime(x, w, h, 10); return }
+    grime(x, w, h, 40); wear(x, w, h)
   }, rx, ry)
 }
 export function doorTex(base, label) {
@@ -118,6 +175,8 @@ export function doorTex(base, label) {
   })
 }
 export const softTex = tex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64) })
+// a lamp's halo: falls off fast so it never shows a rim after the video look lifts the dark tones
+export const glowTex = tex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 10; i++) { const r = i / 10; g.addColorStop(r, `rgba(255,255,255,${(Math.pow(1 - r, 3.2) * 0.9).toFixed(4)})`) } x.fillStyle = g; x.fillRect(0, 0, 64, 64) })
 export const waveTex = tex(64, 64, (x) => { x.strokeStyle = '#fff'; x.lineWidth = 5; x.lineCap = 'round'; for (const ox of [18, 34, 50]) { x.beginPath(); x.moveTo(ox, 58); x.bezierCurveTo(ox - 12, 44, ox + 12, 30, ox, 16); x.bezierCurveTo(ox - 6, 10, ox + 4, 8, ox, 4); x.stroke() } })
 export const frostTex = tex(128, 256, (x, w, h) => {
   x.strokeStyle = 'rgba(215,240,255,.85)'; x.lineWidth = 1.4
@@ -149,3 +208,16 @@ export function makeHand() {
 }
 // the same flashlight lying on the floor after it is dropped (axis along z, lens at -z)
 export function makeTorch() { const a = kit(); torchParts(a); return a.g }
+// ---- the left hand: pushes a key in, takes a handle, and covers your own mouth while you hide
+export function makeLeft() {
+  const root = new THREE.Group(), a = kit(root), fist = a.G(0, 0, 0), m = a.G(0, 0, 0), SK = 'skin'
+  fist.B(0.07, 0.066, 0.075, SK, 0, 0, 0.02, [0, 0, 0.1]); for (let i = 0; i < 4; i++) { fist.B(0.024, 0.02, 0.05, SK, 0.032, 0.026 - i * 0.02, -0.03, [0, 0.5, 0]); fist.B(0.044, 0.019, 0.02, SK, 0.012, 0.026 - i * 0.02, -0.052) } fist.B(0.022, 0.022, 0.07, SK, -0.012, 0.042, -0.03, [0.15, -0.25, 0])
+  for (let i = 0; i < 4; i++) fist.B(0.018, 0.017, 0.012, 'knuckle', 0.036, 0.027 - i * 0.02, -0.004)
+  const fa = fist.G(-0.01, -0.02, 0.05, [0.95, 0, -0.45]); fa.B(0.05, 0.16, 0.044, SK, 0, -0.07, 0); fa.B(0.088, 0.03, 0.08, 'cuff', 0, -0.135, 0); fa.B(0.08, 0.4, 0.074, 'sleeve', 0, -0.34, 0)
+  const key = fist.G(0.004, 0.034, -0.075); key.C(0.007, 0.007, 0.13, '#c89a3c', 0, 0, -0.05, [PI / 2, 0, 0], 5); key.B(0.006, 0.034, 0.013, '#c89a3c', 0, 0.018, -0.105); key.B(0.006, 0.024, 0.012, '#a87c2c', 0, 0.014, -0.082); key.T(0.026, 0.007, '#c89a3c', 0, 0.024, 0.04, [0, PI / 2, 0])
+  // over the mouth: seen through the gap you hide behind, so the whole hand has to fit in it (game.js leftTick scales it to the gap)
+  m.B(0.13, 0.126, 0.012, 'near3', 0.01, -0.002, -0.012); [0.098, 0.112, 0.104, 0.082].forEach((l, i) => { const y = 0.047 - i * 0.032, z = 0.006 - Math.abs(i - 1) * 0.004; m.B(l, 0.027, 0.03, 'near', -0.045 + l / 2, y, z); m.B(0.014, 0.02, 0.026, 'near', -0.045 + l + 0.006, y, z); m.B(0.016, 0.015, 0.006, 'nail2', -0.045 + l - 0.002, y + 0.002, z + 0.016); for (const k of [0.36, 0.68]) m.B(0.004, 0.02, 0.006, 'near2', -0.045 + l * k, y, z + 0.0145) })
+  m.B(0.062, 0.128, 0.034, 'near', -0.074, -0.004, 0.004); for (let i = 0; i < 4; i++) m.B(0.013, 0.015, 0.008, 'near2', -0.05, 0.046 - i * 0.031, 0.02)
+  m.B(0.028, 0.085, 0.03, 'near', -0.058, 0.088, 0.008, [0, 0, -0.5]); m.B(0.014, 0.018, 0.006, 'nail2', -0.04, 0.12, 0.024, [0, 0, -0.5]); m.B(0.075, 0.2, 0.05, 'near3', -0.128, -0.1, 0, [0, 0, -0.6])
+  root.userData = { fist: fist.g, key: key.g, mouth: m.g }; root.visible = false; return root
+}

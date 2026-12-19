@@ -11,6 +11,8 @@
 <link rel="modulepreload" href="models.js">
 <link rel="modulepreload" href="rooms.js">
 <link rel="modulepreload" href="post.js">
+<link rel="modulepreload" href="light.js">
+<link rel="modulepreload" href="outro.js">
 <link rel="modulepreload" href="house.js">
 <link rel="modulepreload" href="grandma.js">
 <link rel="modulepreload" href="story.js">
@@ -21,6 +23,13 @@
 <link rel="modulepreload" href="cat.js">
 </head>
 <body>
+<!-- seen before anything else has arrived: its look is written here, not in style.css -->
+<div id="loading" style="position:fixed;inset:0;z-index:99;background:#070605;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#d8ceb4;font-family:serif">
+<style>#loading.hide{display:none!important}@keyframes ldSwing{0%,100%{transform:rotate(7deg)}50%{transform:rotate(-7deg)}}@keyframes ldBulb{0%,61%,66%,100%{opacity:1}63%{opacity:.25}}</style>
+<svg width="120" height="170" viewBox="0 0 120 170" aria-hidden="true" style="transform-origin:60px 0;animation:ldSwing 3.2s ease-in-out infinite"><path d="M60 0V96" stroke="#3a3128" stroke-width="3"/><g style="animation:ldBulb 3.7s linear infinite"><circle cx="60" cy="122" r="46" fill="#ffb040" opacity=".13"/><circle cx="60" cy="122" r="28" fill="#ffb040" opacity=".22"/><circle cx="60" cy="122" r="11" fill="#ffe2a0"/></g><path d="M34 116L48 96H72L86 116Z" fill="#7c6648"/></svg>
+<b id="ldName" style="font-size:26px;letter-spacing:3px;margin-top:14px;text-align:center"></b>
+<script>document.getElementById('ldName').textContent = /^ko/i.test(navigator.language || '') ? '자정 하숙집' : 'Midnight Boarding House'</script>
+</div>
 <canvas id="view"></canvas>
 <canvas id="lens"></canvas>
 <div id="vignette"></div>

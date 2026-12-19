@@ -2,9 +2,10 @@
 // The second floor stands east of the first one in plan (never above it), 3 m up: walls and sight stay 2D, floorY gives the height. The attic, the boiler room and the yard are places apart, reached by kind climb only.
 // x = east, z = south, 1 unit = 1 m. Every area is a rectangle with its own inner wall shell; doorways are cut where two shells meet.
 // Things to search are in THINGS: kind empty | item | note | trap (death id) | fuse | stairs. Doors are things too (kind door).
-import { THREE, kit, R, surfaceTex, doorTex, softTex } from './models.js'
+import { THREE, kit, R, surfaceTex, doorTex, softTex, matOf, grimeMap } from './models.js'
 import { ROOMS, addSign } from './rooms.js'
 import { DEATHS } from './deaths.js'
+import { makeLight } from './light.js'
 const PI = Math.PI, Y2 = 3, HH = 2.7, DH = 2.1, T = 0.1, PAPER = 0xc9bd98
 // tex = which v1 room gives wall / floor pattern, spawn = where you come back after a death [x, z, yaw], bulb = ceiling light
 export const AREAS = {
@@ -14,7 +15,7 @@ export const AREAS = {
   kitchen: { tex: 2, rects: [[-3, 2, 3, 6.5]], spawn: [1.5, 2.8, PI], bulb: [0.2, 4.2] },
   bath: { tex: 3, rects: [[-0.5, -3.6, 3.5, 0]], spawn: [0.5, -0.8, 0], bulb: [1.5, -1.8] },
   // y = floor height, top = ceiling height (stairwell), by = lamp height, alone = she never comes here
-  stair: { tex: 4, top: Y2 + HH, by: 4.7, nofloor: 1, nobulb: 1, rects: [[7, 0, 10.9, 2]], spawn: [7.7, 1, -PI / 2], bulb: [9, 1] },
+  stair: { tex: 7, top: Y2 + HH, by: 4.7, nofloor: 1, nobulb: 1, rects: [[7, 0, 10.9, 2]], spawn: [7.7, 1, -PI / 2], bulb: [9, 1] },
   f2corr: { tex: 4, y: Y2, rects: [[10.9, 0, 19, 2]], spawn: [11.8, 1, -PI / 2], bulb: [15, 1] },
   laundry: { tex: 5, y: Y2, rects: [[11.6, -4, 15.6, 0]], spawn: [12.6, -0.8, 0], bulb: [13.6, -1.6] },
   granny: { tex: 6, y: Y2, rects: [[13.5, 2, 18.5, 6.5]], spawn: [16, 2.8, PI], bulb: [16, 4.3] },
@@ -43,6 +44,17 @@ const padlock = (a, x, y, z, ry = 0) => { const p = a.G(x, y, z, [0, ry, 0]); p.
 // a torn bit of the ledger's first page lying on the floor (the ten hidden scraps)
 const scrap = (a) => { a.B(0.17, 0.004, 0.12, PAPER, 0, 0.004, 0, [0, 0.4, 0]); a.B(0.08, 0.004, 0.07, 0xb8ac88, 0.11, 0.005, 0.06, [0, -0.5, 0]); for (let i = 0; i < 3; i++) a.B(0.12 - i * 0.02, 0.002, 0.008, 0x2a2218, -0.01, 0.007, -0.03 + i * 0.025, [0, 0.4, 0]); a.B(0.03, 0.002, 0.03, 0x5a1a14, -0.05, 0.007, 0.04) }
 const JAR = 0x54382c
+// mother-of-pearl on black lacquer: a border, plum twigs and two cranes, w = half width, y0..y1 = height, z = the front
+const SHELL = ['#5f8f86', '#8a6a8c', '#8c9678', '#5c789a'] // shines by itself a little, the way shell picks up any light in a dark room
+const shell = (a, w, y0, y1, z) => {
+  for (const y of [y0, y1]) for (let i = 0; i < 14; i++) a.B(w / 9, 0.014, 0.004, SHELL[i % 4], -w + (i + 0.5) * w / 7, y, z)
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) a.B(0.012, 0.012, 0.004, SHELL[(i + 1) % 4], s * w, y0 + (i + 0.5) * (y1 - y0) / 6, z)
+    const cx = s * w * 0.5, cy = (y0 + y1) / 2 + s * 0.06 // a crane: body, neck, wings, legs
+    a.B(0.12, 0.035, 0.004, SHELL[0], cx, cy, z, [0, 0, s * 0.3]); a.B(0.014, 0.12, 0.004, SHELL[2], cx + s * 0.07, cy + 0.07, z, [0, 0, s * -0.5]); a.B(0.035, 0.01, 0.004, 0xd87060, cx + s * 0.11, cy + 0.125, z); a.B(0.16, 0.022, 0.004, SHELL[3], cx - s * 0.04, cy + 0.055, z + 0.001, [0, 0, s * -0.7]); a.B(0.12, 0.018, 0.004, SHELL[1], cx - s * 0.075, cy + 0.03, z + 0.001, [0, 0, s * -0.35]); for (const q of [0, 0.025]) a.B(0.006, 0.12, 0.004, SHELL[2], cx - s * (0.04 + q), cy - 0.075, z, [0, 0, s * -0.3])
+    for (let i = 0; i < 5; i++) { const fx = s * (w * 0.16 + (i % 3) * 0.07), fy = y0 + 0.12 + i * (y1 - y0 - 0.2) / 5; for (const r of [0, 1.05, 2.1]) a.B(0.04, 0.011, 0.004, SHELL[(i + 2) % 4], fx, fy, z + 0.001, [0, 0, r]) }
+  }
+}
 const jar = (a, x, y, z, r, h) => { a.C(r * 0.62, r * 0.55, h * 0.22, JAR, x, y + h * 0.11, z, null, 8); a.C(r, r * 0.62, h * 0.4, JAR, x, y + h * 0.42, z, null, 8); a.C(r * 0.6, r, h * 0.3, JAR, x, y + h * 0.77, z, null, 8); a.C(r * 0.7, r * 0.72, h * 0.06, 0x1c1410, x, y + h * 0.95, z, null, 8); a.C(r * 0.12, r * 0.5, h * 0.08, 0x1c1410, x, y + h * 1.02, z, null, 8); a.B(r * 0.14, h * 0.26, 0.012, 0x93a6c0, x + r * 0.33, y + h * 0.6, z + r * 0.9, [0, 0.35, 0]) }
 // local space of a thing: origin on the floor (or at y for wall things), front = +z. w h d = size of the box you aim at and bump into.
 // spot: 'key' = this thing can hold that key; the game picks one spot per key for each run (kind item), the others are empty. Traps never have a spot.
@@ -146,9 +158,9 @@ const THINGS = [
   { id: 'cake', area: 'granny', kind: 'trap', death: 14, x: 17.95, z: 3.1, ry: -PI / 2, w: 0.6, h: 0.62, d: 0.5,
     build(a) { a.B(0.6, 0.03, 0.46, 0x3a1e16, 0, 0.3, 0); legs(a, 0.56, 0.29, 0.42, 0x2a140e); a.B(0.44, 0.13, 0.32, 0x1c1410, 0, 0.38, 0); a.B(0.44, 0.13, 0.32, 0x241812, 0, 0.515, 0, [0, 0.05, 0]); a.B(0.46, 0.02, 0.34, 0x7a2a3a, 0, 0.59, 0, [0, 0.05, 0]); a.B(0.12, 0.08, 0.12, 0x7a2a3a, 0, 0.63, 0, [0, 0.8, 0]); for (const s of [-1, 1]) a.B(0.14, 0.02, 0.06, 0x8a3444, s * 0.09, 0.66, 0, [0, 0, s * 0.5]) } },
   { id: 'chest', area: 'granny', kind: 'item', item: 'hook', spot: 'hook', x: 13.92, z: 3.5, ry: PI / 2, w: 1.2, h: 1.0, d: 0.5,
-    build(a, o) { a.B(1.2, 0.95, 0.5, 0x1e1410, 0, 0.52, 0); a.B(1.24, 0.04, 0.54, 0x2a1c14, 0, 1.0, 0); for (const s of [-1, 1]) a.B(0.05, 0.06, 0.05, 0x1e1410, s * 0.55, 0.03, 0.2); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const d = a.B(0.54, 0.26, 0.03, 0x2c1e16, s * 0.29, 0.22 + i * 0.3, 0.25); a.C(0.025, 0.025, 0.02, 0x7d6a34, s * 0.29, 0.22 + i * 0.3, 0.27, [PI / 2, 0, 0], 6); a.B(0.1, 0.04, 0.008, 0x8a9a92, s * 0.29 - 0.15, 0.3 + i * 0.3, 0.268, [0, 0, 0.5]); if (i === 2 && s > 0) { o.move = d; o.by = [0, 0, 0.2] } } a.C(0.09, 0.12, 0.22, 0x8a8672, -0.3, 1.13, 0, null, 7); a.B(0.3, 0.22, 0.02, 0x2a1e14, 0.25, 1.13, -0.1, [-0.2, 0, 0]) } },
+    build(a, o) { a.B(1.2, 0.95, 0.5, 0x3a2620, 0, 0.52, 0); a.B(1.24, 0.04, 0.54, 0x4a3026, 0, 1.0, 0); for (const s of [-1, 1]) a.B(0.05, 0.06, 0.05, 0x1e1410, s * 0.55, 0.03, 0.2); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const d = a.B(0.54, 0.26, 0.03, 0x4e342a, s * 0.29, 0.22 + i * 0.3, 0.25); a.C(0.025, 0.025, 0.02, 0x7d6a34, s * 0.29, 0.22 + i * 0.3, 0.27, [PI / 2, 0, 0], 6); a.B(0.1, 0.04, 0.008, 0x8a9a92, s * 0.29 - 0.15, 0.3 + i * 0.3, 0.268, [0, 0, 0.5]); if (i === 2 && s > 0) { o.move = d; o.by = [0, 0, 0.2] } } shell(a, 0.53, 0.06, 0.94, 0.272); a.C(0.09, 0.12, 0.22, 0x8a8672, -0.3, 1.13, 0, null, 7); a.B(0.3, 0.22, 0.02, 0x2a1e14, 0.25, 1.13, -0.1, [-0.2, 0, 0]) } },
   { id: 'bedding', area: 'granny', kind: 'empty', spot: 'hook', x: 17.9, z: 5.3, ry: -PI / 2, w: 1.9, h: 0.4, d: 0.9,
-    build(a) { a.B(1.9, 0.1, 0.9, 0x7a735e, 0, 0.05, 0); a.B(1.3, 0.1, 0.92, 0x6a2a34, 0.28, 0.15, 0, [0, 0, 0.02]); a.B(0.5, 0.16, 0.5, 0x6a2a34, 0.2, 0.24, 0.05, [0, 0.3, 0]); a.B(0.4, 0.1, 0.3, 0x8a8370, -0.7, 0.15, 0); for (let i = 0; i < 5; i++) a.B(0.02, 0.012, 0.92, 0x8a6a34, -0.3 + i * 0.3, 0.205, 0) } },
+    build(a) { a.B(1.9, 0.1, 0.9, 0x7a735e, 0, 0.05, 0); a.B(1.3, 0.1, 0.92, 0xa02438, 0.28, 0.15, 0, [0, 0, 0.02]); a.B(0.5, 0.16, 0.5, 0xa02438, 0.2, 0.24, 0.05, [0, 0.3, 0]); a.B(0.24, 0.112, 0.94, 0x2c7a54, -0.3, 0.152, 0); a.B(0.1, 0.114, 0.95, 0xd8ccb0, -0.14, 0.153, 0); a.B(0.28, 0.14, 0.56, 0xd8ccb0, -0.74, 0.17, 0); for (const s of [-1, 1]) { a.B(0.2, 0.1, 0.01, 0xa02438, -0.74, 0.17, s * 0.284); a.B(0.07, 0.07, 0.012, 0xd8a840, -0.74, 0.17, s * 0.286, [0, 0, PI / 4]) } for (let i = 0; i < 4; i++) a.B(0.02, 0.012, 0.92, 0xd8a840, 0.05 + i * 0.25, 0.208, 0) } },
   { id: 'screen', area: 'granny', kind: 'hide', hide: 'c', eye: 1.3, x: 14.35, z: 6.1, ry: PI, w: 1.5, h: 1.7, d: 0.5,
     build(a) { for (let i = 0; i < 4; i++) { const s = i % 2 ? 1 : -1; a.B(0.4, 1.7, 0.03, 0x2a1c14, -0.57 + i * 0.38, 0.85, 0.08 * s, [0, s * 0.35, 0]); a.B(0.32, 1.1, 0.012, 0x5a5440, -0.57 + i * 0.38, 0.95, 0.08 * s + 0.02, [0, s * 0.35, 0]); a.C(0.004, 0.004, 0.8, 0x2a2a22, -0.57 + i * 0.38, 0.95, 0.08 * s + 0.035, [0, 0, 0.2 * s], 4); a.S(0.03, 0x4a1c1c, -0.5 + i * 0.36, 1.3, 0.08 * s + 0.03) } } },
   { id: 'portrait', area: 'granny', kind: 'empty', spot: 'atticKey', msg: 'portraitMsg', x: 13.63, y: 1.7, z: 5.0, ry: PI / 2, w: 0.6, h: 0.75, d: 0.1, solid: false,
@@ -236,12 +248,61 @@ const DECOR = [
     for (const x of [31, 32.8, 34.6, 36.2]) { a.C(0.1, 0.1, 0.06, 0x2a2c2c, x, 1.98, 9.2, [0, 0, PI / 2], 6); a.B(0.03, 0.2, 0.03, 0x2a2c2c, x + 0.3, 2.06, 9.35) }
     for (let i = 0; i < 30; i++) a.C(0.075, 0.075, 0.14, 0x101010, 30.25 + (i % 3) * 0.16, 0.07 + Math.floor(i / 9) * 0.14, 10.9 + (Math.floor(i / 3) % 3) * 0.16 + (i % 2) * 0.01, null, 7)
     for (const [x, z, r] of [[34.6, 9.6, 0.5], [32.2, 10.9, 0.35], [36.1, 12.1, 0.4]]) a.D(r, '#06080a', x, 0.012, z)
-    const piv = a.G(33.5, 2.15, 10.5); piv.C(0.006, 0.006, 0.6, 0x151515, 0, -0.3, 0, null, 4); piv.K(0.13, 0.1, 0x2a2c2c, 0, -0.56, 0, null, 7); piv.S(0.05, '#d8b878', 0, -0.63, 0)
+    const piv = a.G(33.5, 2.15, 10.5); piv.C(0.006, 0.006, 0.6, 0x151515, 0, -0.3, 0, null, 4); piv.K(0.13, 0.1, 0x2a2c2c, 0, -0.56, 0, null, 7); piv.S(0.05, 0x4a4436, 0, -0.63, 0)
     const puffs = []; for (const [x, y, z] of [[31.7, 1.3, 8.45], [34.6, 1.95, 9.5], [36.6, 0.5, 9.7]]) for (let i = 0; i < 4; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0x9a9a8c, transparent: true, depthWrite: false })); sp.userData = { x, y, z, p: i / 4, dn: y > 1.8 }; a.g.add(sp); puffs.push(sp) }
     return (t) => {
       piv.g.rotation.z = Math.sin(t * 1.3) * 0.4
       for (const sp of puffs) { const u = sp.userData, p = (t * 0.45 + u.p) % 1; sp.position.set(u.x + Math.sin(t + u.p * 9) * 0.08 * p, u.y + (u.dn ? -0.6 : 0.8) * p, u.z + 0.15 * p); sp.scale.setScalar(0.18 + p * 0.7); sp.material.opacity = 0.3 * (1 - p) }
     } }, cols: [[30.1, 10.8, 30.7, 11.5]] },
+  { build(a) { // 102호: a school uniform on a nail, a film poster, a row of books, a ramen pot and a cassette player
+    const u = a.G(-1.63, 1.5, -1.5, [0, -PI / 2, 0]); u.B(0.4, 0.5, 0.06, 0x20242e, 0, -0.1, 0); for (const s of [-1, 1]) u.B(0.11, 0.48, 0.06, 0x20242e, s * 0.24, -0.12, 0, [0, 0, s * 0.12]); for (let i = 0; i < 4; i++) u.S(0.012, 0xb08a40, 0, 0.05 - i * 0.1, 0.035); u.B(0.12, 0.05, 0.065, 0xcfc9b8, 0, 0.14, 0.002)
+    const p = a.G(-5.885, 1.6, -2.0, [0, PI / 2, 0]); p.B(0.5, 0.7, 0.006, 0xb89a60, 0, 0, 0); p.B(0.44, 0.4, 0.004, 0x7a2a24, 0, 0.1, 0.004); p.S(0.09, 0xd8c0a0, 0, 0.14, 0.004, [1, 1.2, 0.1]); p.B(0.36, 0.07, 0.004, 0x1c1c22, 0, -0.2, 0.005)
+    for (let i = 0; i < 8; i++) a.B(0.16, 0.2 + (i % 3) * 0.03, 0.03, [0x7a2a24, 0x2c5a4c, 0x3a4a7a, 0x8a6a34][i % 4], -1.72, 0.9 + (i % 3) * 0.015, -2.62 + i * 0.035)
+    a.C(0.12, 0.1, 0.1, 0xb8a050, -2.6, 0.05, -4.05, null, 8); a.B(0.06, 0.02, 0.03, 0xb8a050, -2.46, 0.08, -4.05); a.B(0.34, 0.2, 0.1, 0x4a4c52, -2.15, 0.1, -4.2); for (const s of [-1, 1]) a.C(0.06, 0.06, 0.01, 0x18181c, -2.15 + s * 0.09, 0.1, -4.145, [PI / 2, 0, 0], 9)
+  } },
+  { build(a) { // 1층 · 2층 복도: rubber shoes and slippers by the door, framed family motto, a fire bucket
+    for (const [x, z, c, r] of [[-3.2, 0.3, 0xd8d4c8, 0.1], [-3.06, 0.32, 0xd8d4c8, -0.05], [-1.85, 0.28, 0x7a3a30, 0.2], [-1.7, 0.31, 0x7a3a30, 0.1], [0.0, 0.28, 0x3a5a7a, 0], [0.13, 0.3, 0x3a5a7a, 0.15]]) { a.B(0.09, 0.03, 0.24, c, x, 0.015, z, [0, r, 0]); a.B(0.095, 0.05, 0.09, c, x, 0.045, z + 0.05, [0, r, 0]) }
+    const f = a.G(-0.9, 1.85, 1.89, [0, PI, 0]); f.B(0.9, 0.32, 0.03, 0x2a1a0e, 0, 0, 0); f.B(0.82, 0.24, 0.01, 0xd0c49c, 0, 0, 0.018); for (let i = 0; i < 4; i++) { const x = -0.3 + i * 0.2; f.B(0.12, 0.014, 0.004, 0x18120c, x, 0.05, 0.025); f.B(0.014, 0.16, 0.004, 0x18120c, x + (i % 2) * 0.03, 0, 0.025); f.B(0.09, 0.014, 0.004, 0x18120c, x, -0.05, 0.025, [0, 0, 0.3]) }
+    a.C(0.13, 0.1, 0.24, 0xa02c20, 5.5, 0.12, 1.72, null, 8); a.C(0.11, 0.11, 0.01, 0x8a7a5a, 5.5, 0.235, 1.72, null, 8)
+  } },
+  { build(a) { // 현관: door mat, slippers, a mirror, an umbrella drying, a bare coat rail
+    a.B(0.6, 0.02, 0.9, 0x5a4a30, -8.85, 0.01, 1.0); for (const [x, z, r] of [[-8.2, 0.75, 1.5], [-8.2, 0.92, 1.7], [-8.1, 1.4, 1.4], [-8.14, 1.56, 1.3]]) { a.B(0.1, 0.025, 0.25, 0x2c5a6a, x, 0.013, z, [0, r, 0]); a.B(0.105, 0.04, 0.09, 0x8a3a30, x, 0.04, z, [0, r, 0]) }
+    const m = a.G(-9.385, 1.55, 0.02, [0, PI / 2, 0]); m.B(0.36, 0.6, 0.03, 0x4a3018, 0, 0, 0); m.B(0.3, 0.54, 0.01, 0x8aa0a8, 0, 0, 0.018); m.B(0.006, 0.4, 0.004, 0x1c2024, 0.05, 0, 0.025, [0, 0, 0.5])
+  } },
+  { build(a) { // 부엌: ladles on a rail, garlic strings, a kimchi crock, soju bottles, a briquette stove with a kettle
+    a.B(1.3, 0.02, 0.02, 0x6a6e66, -1.35, 1.75, 2.13); for (let i = 0; i < 5; i++) { const x = -1.85 + i * 0.25; a.B(0.016, 0.26 + (i % 2) * 0.06, 0.012, 0x9a9e96, x, 1.6, 2.14); a.S(0.05, i % 2 ? 0x9a9e96 : 0x7a5a34, x, 1.44 - (i % 2) * 0.05, 2.15, [1, 0.8, 0.5]) }
+    for (const x of [-0.45, -0.28]) for (let i = 0; i < 6; i++) a.S(0.035, 0xd0c4a8, x + (i % 2) * 0.03, 1.8 - i * 0.07, 2.15)
+    jar(a, 1.05, 0, 6.15, 0.2, 0.5); for (let i = 0; i < 4; i++) { const x = 1.5 + i * 0.11; a.C(0.033, 0.035, 0.2, 0x2c6a44, x, 0.1, 6.28, null, 7); a.C(0.013, 0.03, 0.08, 0x2c6a44, x, 0.24, 6.28, null, 6) }
+    a.C(0.17, 0.17, 0.36, 0x6a6258, -2.65, 0.18, 2.85, null, 9); a.C(0.11, 0.11, 0.01, '#8a2a0c', -2.65, 0.365, 2.85, null, 9); a.C(0.09, 0.13, 0.14, 0xb8a050, -2.65, 0.45, 2.85, null, 8); a.C(0.012, 0.02, 0.12, 0xb8a050, -2.5, 0.48, 2.85, [0, 0, -0.8], 5)
+  }, cols: [[-2.84, 2.66, -2.46, 3.04, 0.5]] },
+  { build(a) { // 욕실: a red rubber basin, a blue gourd dipper, wooden-soled slippers, soap and toothbrushes under the lamp
+    a.C(0.3, 0.22, 0.2, 0xa83426, 0.95, 0.1, -3.15, null, 11); a.C(0.27, 0.27, 0.01, '#0a1216', 0.95, 0.19, -3.15, null, 11); a.S(0.1, 0x3a6aa0, 1.0, 0.2, -3.1, [1, 0.5, 1]); a.B(0.03, 0.02, 0.16, 0x3a6aa0, 1.12, 0.22, -3.0, [0, 0.8, 0])
+    for (const x of [1.1, 1.25]) { a.B(0.1, 0.03, 0.25, 0x3a7a5a, x, 0.02, -0.35, [0, x, 0]); a.B(0.11, 0.04, 0.08, 0x3a7a5a, x, 0.05, -0.33, [0, x, 0]) }
+    a.C(0.03, 0.025, 0.09, 0xc07080, -0.2, 0.93, -2.02, null, 7); for (const [c, r] of [[0x3a7ac0, 0.2], [0xd0c040, -0.25]]) a.B(0.008, 0.16, 0.008, c, -0.2 + r * 0.05, 1.0, -2.02, [r, 0, r]); a.B(0.08, 0.025, 0.05, 0x8ab070, -0.12, 0.885, -2.38)
+  } },
+  { build(a) { // 세탁실: soap powder, blue soap bars, an iron on its board, a hose on the wall
+    const y = Y2; a.B(0.2, 0.28, 0.1, 0xc8502c, 12.95, y + 0.14, -3.72); a.B(0.16, 0.08, 0.104, 0xe0d8b0, 12.95, y + 0.17, -3.72); for (let i = 0; i < 3; i++) a.B(0.1, 0.05, 0.06, 0x4a8ab0, 13.15 + i * 0.02, y + 0.025 + i * 0.05, -3.74, [0, i * 0.3, 0])
+    for (const r of [0.17, 0.14, 0.11]) a.T(r, 0.014, 0x2c6a50, 15.48, y + 1.3, -0.5, [0, PI / 2, 0])
+  } },
+  { build(a) { // 다락: a dead television, tied boxes, a paper lantern
+    const y = 6; a.B(0.62, 0.5, 0.45, 0x5a3c22, 30.5, y + 0.25, 2.05, [0, 0.5, 0]); a.B(0.4, 0.34, 0.02, 0x2c3a3c, 30.53, y + 0.27, 1.83, [0, 0.5 + PI, 0]); for (const s of [-1, 1]) a.B(0.008, 0.5, 0.008, 0x9a9e96, 30.5, y + 0.72, 2.05, [0, 0, s * 0.5])
+    for (const [x, z, w, h, r] of [[35.5, -2.05, 0.5, 0.4, 0.1], [35.45, -2.05, 0.42, 0.3, -0.2]]) { const b = y + (w < 0.45 ? 0.4 : 0); a.B(w, h, w * 0.8, 0x8a6c42, x, b + h / 2, z, [0, r, 0]); a.B(w + 0.01, h + 0.01, 0.03, 0xc8b890, x, b + h / 2, z, [0, r, 0]) }
+    a.S(0.17, 0xa84030, 34.2, y + 1.4, -1.9, [1, 1.2, 1]); a.C(0.06, 0.06, 0.03, 0x2a1a0e, 34.2, y + 1.6, -1.9, null, 7); a.C(0.004, 0.004, 0.4, 0x151515, 34.2, y + 1.8, -1.9, null, 4)
+  } },
+  { build(a) { // 보일러실: stacked briquettes with their holes, burnt-out pale ones, tongs, a shovel
+    const bri = (x, y, z, c, hot) => { a.C(0.085, 0.085, 0.14, c, x, y, z, null, 10); for (let i = 0; i < 6; i++) a.C(0.012, 0.012, 0.004, hot ? '#ff7a20' : '#060504', x + Math.cos(i * 1.05) * 0.045, y + 0.071, z + Math.sin(i * 1.05) * 0.045, null, 5) }
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 5 - (j > 2 ? 2 : 0); i++) bri(36.75, 0.07 + j * 0.142, 8.5 + i * 0.18, 0x2c2826); for (const [x, z, y] of [[36.4, 8.45, 0.07], [36.45, 8.65, 0.07], [36.42, 8.55, 0.212]]) bri(x, y, z, 0xb89a7c); bri(35.35, 0.07, 11.35, 0x5a2410, 1)
+    a.C(0.012, 0.012, 1.1, 0x7a5a34, 36.82, 0.6, 9.55, [0, 0, -0.1], 5); a.B(0.03, 0.26, 0.2, 0x5a5e60, 36.76, 0.14, 9.55, [0, 0, -0.1])
+  } },
+  { build(a) { // 할머니 방: a low cabinet under the portrait with the red lamp on it, incense, a wall clock stopped at midnight, yellow charms, a brass chamber pot, a calendar, silk cushions
+    const y = Y2; a.B(0.34, 0.4, 0.96, 0x241610, 13.79, y + 0.22, 4.62); a.B(0.38, 0.03, 1.02, 0x3a241a, 13.79, y + 0.435, 4.62); { const f = a.G(13.97, y, 4.62, [0, PI / 2, 0]); shell(f, 0.42, 0.07, 0.38, 0); for (const s of [-1, 1]) f.C(0.018, 0.018, 0.015, 0xb08a40, s * 0.03, 0.22, 0.004, [PI / 2, 0, 0], 6) }
+    a.C(0.05, 0.035, 0.06, 0xb08a40, 13.8, y + 0.48, 4.98, null, 7); for (const q of [-0.015, 0.012]) { a.C(0.003, 0.003, 0.16, 0x6a3a20, 13.8 + q, y + 0.58, 4.98 + q, [q * 4, 0, q * 6], 4); a.S(0.006, '#ff7a30', 13.8 + q * 1.5, y + 0.66, 4.98 + q * 1.6) }
+    const c = a.G(16.9, y + 1.75, 6.385, [0, PI, 0]); c.B(0.34, 0.78, 0.1, 0x3a2012, 0, 0, 0); c.K(0.26, 0.14, 0x3a2012, 0, 0.45, 0, [0, PI / 4, 0], 4); c.C(0.135, 0.135, 0.02, 0xcabf9c, 0, 0.17, 0.052, [PI / 2, 0, 0], 12); c.B(0.012, 0.1, 0.006, 0x14100c, 0, 0.215, 0.066); c.B(0.016, 0.07, 0.006, 0x14100c, 0.004, 0.2, 0.067); c.B(0.2, 0.3, 0.01, 0x0c0a08, 0, -0.18, 0.052); c.B(0.01, 0.2, 0.006, 0xb08a40, 0.02, -0.14, 0.06, [0, 0, 0.12]); c.C(0.04, 0.04, 0.01, 0xb08a40, 0.034, -0.25, 0.062, [PI / 2, 0, 0], 8)
+    for (const [x, z, r, ry] of [[15.35, 6.385, 0.05, PI], [13.615, 2.62, -0.06, PI / 2]]) { const t = a.G(x, y + 1.95, z, [0, ry, 0]); t.B(0.13, 0.34, 0.004, 0xe0b848, 0, 0, 0, [0, 0, r]); for (let i = 0; i < 5; i++) t.B(0.07 - (i % 2) * 0.03, 0.014, 0.003, 0xc02818, 0, 0.12 - i * 0.055, 0.004, [0, 0, r + (i % 2 ? 0.5 : -0.2)]); t.B(0.012, 0.28, 0.003, 0xc02818, 0.01, -0.01, 0.004, [0, 0, r]) }
+    a.C(0.11, 0.13, 0.16, 0xb08a40, 15.0, y + 0.09, 2.95, null, 9); a.C(0.12, 0.1, 0.04, 0xc89c4c, 15.0, y + 0.19, 2.95, null, 9); a.S(0.022, 0xc89c4c, 15.0, y + 0.23, 2.95)
+    const k = a.G(17.75, y + 1.5, 6.39, [0, PI, 0]); k.B(0.4, 0.56, 0.008, 0xcfc4a4, 0, 0, 0); k.B(0.38, 0.22, 0.004, 0x3a6a72, 0, 0.15, 0.006); k.K(0.11, 0.14, 0x2c4434, -0.05, 0.12, 0.004, null, 3); for (let r = 0; r < 4; r++) for (let i = 0; i < 7; i++) k.B(0.028, 0.022, 0.003, i ? 0x2a2420 : 0xb02820, -0.156 + i * 0.052, -0.02 - r * 0.062, 0.006)
+    for (const [x, z, c2, r] of [[16.5, 5.25, 0x9a2436, 0.2], [15.7, 5.2, 0x2c6a4c, -0.3]]) { a.B(0.5, 0.07, 0.5, c2, x, y + 0.04, z, [0, r, 0]); a.B(0.3, 0.012, 0.3, 0xd0a848, x, y + 0.08, z, [0, r + PI / 4, 0]) }
+  }, cols: [[13.6, 4.12, 13.98, 5.12, 0.45]] },
   { build(a) { // 뒷마당: the back of the house, wall copings, a bare tree, a low platform, stepping stones, puddles, the moon behind the rain
     a.B(12.6, 4.2, 0.3, 0x2c2826, 66, 4.5, 29.86); a.B(13.2, 0.14, 1.3, 0x1c1e20, 66, 3.1, 30.5, [0.2, 0, 0])
     for (const x of [62.9, 69.7]) { a.B(1.1, 1.0, 0.05, 0x241a12, x, 1.6, 30.12); a.B(0.94, 0.84, 0.06, '#04060a', x, 1.6, 30.125); for (let i = 0; i < 4; i++) a.B(0.025, 0.9, 0.025, 0x1c1c1c, x - 0.36 + i * 0.24, 1.6, 30.17) }
@@ -254,28 +315,56 @@ const DECOR = [
   }, cols: [[63.7, 33.8, 64.1, 34.2], [67.3, 31.7, 69.1, 32.9]] },
 ]
 
+// One mesh per room and material instead of a thousand little boxes: the number of draws is what a phone chokes on.
+function mergeStill(g, areaAt) {
+  const bags = new Map(), gone = [], c = new THREE.Vector3(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), fixed = new Set(['blood', 'flesh', 'ice', 'void'].map((n) => matOf(n))); g.updateMatrixWorld(true)
+  const walk = (o) => {
+    if (!o.visible || o.userData.live) return
+    if (o.isMesh) {
+      const m = o.material, prop = m.isMeshLambertMaterial && m.map === grimeMap, flat = m.isMeshBasicMaterial && !m.map && !m.userData.full
+      if (!m.transparent && !fixed.has(m) && m.side === THREE.FrontSide && (prop || flat || m.isMeshLambertMaterial)) {
+        o.geometry.computeBoundingSphere(); c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld)
+        const key = (o.userData.area || areaAt(c.x, c.z) || 'yard') + (prop ? ' prop' : flat ? ' flat' : ' ' + m.uuid); if (!bags.has(key)) bags.set(key, { m, prop, flat, list: [] }); bags.get(key).list.push(o); gone.push(o)
+      }
+    }
+    for (const k of o.children) walk(k)
+  }
+  walk(g)
+  const still = { prop: new THREE.MeshLambertMaterial({ map: grimeMap, flatShading: true, vertexColors: true }), flat: new THREE.MeshBasicMaterial({ vertexColors: true }) }
+  for (const b of bags.values()) {
+    const P = [], N = [], T2 = [], C = [], K = [], I = []
+    for (const o of b.list) {
+      const a = o.geometry.attributes, at = P.length / 3, col = o.material.color, ix = o.geometry.index; nm.getNormalMatrix(o.matrixWorld)
+      for (let i = 0; i < a.position.count; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(o.matrixWorld); P.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); T2.push(a.uv.getX(i), a.uv.getY(i)); C.push(col.r, col.g, col.b); if (a.bake) K.push(a.bake.getX(i), a.bake.getY(i), a.bake.getZ(i), a.bake.getW(i)) }
+      if (ix) for (let i = 0; i < ix.count; i++) I.push(at + ix.getX(i)); else for (let i = 0; i < a.position.count; i++) I.push(at + i)
+    }
+    const geo = new THREE.BufferGeometry(), put = (n, arr, s) => geo.setAttribute(n, new THREE.BufferAttribute(new Float32Array(arr), s)); put('position', P, 3); put('normal', N, 3); put('uv', T2, 2); if (b.prop || b.flat) put('color', C, 3); if (K.length) put('bake', K, 4); geo.setIndex(I)
+    const m = new THREE.Mesh(geo, b.prop ? still.prop : b.flat ? still.flat : b.m); m.matrixAutoUpdate = false; g.add(m)
+  }
+  for (const o of gone) { o.parent.remove(o); o.geometry.dispose() }
+}
+
 export function buildHouse() {
   const g = new THREE.Group(), cols = [], things = [], hits = [], ticks = [], mats = {}
   const lam = (map) => { map.magFilter = THREE.NearestFilter; return new THREE.MeshLambertMaterial({ map }) }
   const areaMat = (i) => mats[i] || (mats[i] = { w: lam(surfaceTex(...ROOMS[i].wall)), f: lam(surfaceTex(...ROOMS[i].floor)) })
   const ceil = lam(surfaceTex('dirt', '#2c281f', '#141109')), HIT = new THREE.MeshBasicMaterial()
-  const flat = (mat, [x0, z0, x1, z1], y, up) => { const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 2, uv.getY(i) * (z1 - z0) / 2); const m = new THREE.Mesh(geo, mat); m.rotation.x = up ? -PI / 2 : PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); g.add(m) }
+  const flat = (mat, [x0, z0, x1, z1], y, up, area) => { const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.ceil((x1 - x0) / 0.35), Math.ceil((z1 - z0) / 0.35)), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 2, uv.getY(i) * (z1 - z0) / 2); const m = new THREE.Mesh(geo, mat); m.rotation.x = up ? -PI / 2 : PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.userData.area = area; g.add(m) }
   for (const id in AREAS) {
     const A = AREAS[id], mat = areaMat(A.tex), yb = A.y || 0, top = A.top ?? yb + (A.hh || HH)
     for (const rect of A.rects) {
-      const [x0, z0, x1, z1] = rect; if (!A.nofloor) flat(mat.f, rect, yb, true); if (!A.open) flat(ceil, rect, top, false)
+      const [x0, z0, x1, z1] = rect; if (!A.nofloor) flat(mat.f, rect, yb, true, id); if (!A.open) flat(ceil, rect, top, false, id)
       for (const [axis, line, a, b, inn] of [['z', z0, x0, x1, 1], ['z', z1, x0, x1, -1], ['x', x0, z0, z1, 1], ['x', x1, z0, z1, -1]]) {
         const gaps = WAYS.filter((w) => w.axis === axis && Math.abs(w.line - line) < 0.01 && w.at > a && w.at < b).sort((p, q) => p.at - q.at), c = line + inn * T / 2, alongX = axis === 'z'
         const piece = (p, q, y0, y1, solid) => {
-          if (q - p < 0.01 || y1 - y0 < 0.01) return; const geo = new THREE.BoxGeometry(alongX ? q - p : T, y1 - y0, alongX ? T : q - p), uv = geo.attributes.uv
-          for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (q - p) / 2 + p / 2, uv.getY(i) * (y1 - y0) / HH + y0 / HH)
-          const m = new THREE.Mesh(geo, mat.w); m.position.set(alongX ? (p + q) / 2 : c, (y0 + y1) / 2, alongX ? c : (p + q) / 2); g.add(m)
+          if (q - p < 0.01 || y1 - y0 < 0.01) return; const n = Math.ceil((q - p) / 0.35), geo = new THREE.BoxGeometry(alongX ? q - p : T, y1 - y0, alongX ? T : q - p, alongX ? n : 1, Math.ceil((y1 - y0) / 0.35), alongX ? 1 : n), uv = geo.attributes.uv
+          for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (q - p) / 2 + p / 2, (uv.getY(i) * (y1 - y0) + y0 - yb) / (A.hh || HH))
+          const m = new THREE.Mesh(geo, mat.w); m.position.set(alongX ? (p + q) / 2 : c, (y0 + y1) / 2, alongX ? c : (p + q) / 2); m.userData.area = id; g.add(m)
           if (solid) cols.push({ b: alongX ? [p, c - T / 2, q, c + T / 2] : [c - T / 2, p, c + T / 2, q] })
         }
         let from = a; for (const w of gaps) { const lo = w.at - w.w / 2, hi = w.at + w.w / 2, wy = w.y || 0; piece(from, lo, yb, top, 1); piece(lo, hi, yb, wy); piece(lo, hi, wy + DH, top); from = hi } piece(from, b, yb, top, 1)
       }
     }
-    if (id !== 'corr' && !A.nobulb) { const k = kit(); k.C(0.006, 0.006, 0.4, 0x151515, 0, 2.5, 0, null, 4); k.S(0.05, '#d8b878', 0, 2.28, 0); k.g.position.set(A.bulb[0], top - HH, A.bulb[1]); g.add(k.g) }
     if (A.beams) { const k = kit(), [x0, z0, x1, z1] = A.rects[0]; for (let x = x0 + 0.5; x < x1; x += 1.25) { k.B(0.12, 0.16, z1 - z0, 0x2a1d12, x, top - 0.08, (z0 + z1) / 2); for (const s of [-1, 1]) k.B(0.1, 0.1, 1.5, 0x2a1d12, x, top - 0.5, (z0 + z1) / 2 + s * ((z1 - z0) / 2 - 0.5), [s * 0.72, 0, 0]) } g.add(k.g) }
   }
   const hitBox = (o, w, h, d, parent, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT); m.visible = false; m.position.y = y; m.userData.o = o; parent.add(m); hits.push(m); return m }
@@ -300,14 +389,17 @@ export function buildHouse() {
     if (d.tick) ticks.push(() => d.tick(o))
     things.push(o)
   }
-  for (const d of DECOR) { const k = kit(), tk = d.build(k); if (tk) ticks.push(tk); g.add(k.g); for (const b of d.cols || []) cols.push({ b }) }
-  const stairLight = new THREE.PointLight(0xd8a868, 0, 9, 1.5); stairLight.position.set(8.6, 4.3, 1); g.add(stairLight)
+  for (const d of DECOR) { const k = kit(), tk = d.build(k); if (tk) { ticks.push(tk); k.g.userData.live = true } g.add(k.g); for (const b of d.cols || []) cols.push(b.length > 4 ? { b: b.slice(0, 4), h: b[4] } : { b }) }
   const where = []; for (const id in AREAS) for (const r of AREAS[id].rects) where.push([r, id])
+  const areaAt = (x, z) => { for (const [r, id] of where) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return id; return null }
+  const light = makeLight(g, AREAS, cols, areaAt); light.bake()
+  // what a thing keeps a handle on (drawer, key, sign, door leaf ...) moves or hides later and stays by itself; all the rest is glued together room by room
+  for (const o of things) for (const n in o) if (n !== 'g') for (const v of Array.isArray(o[n]) ? o[n] : [o[n]]) if (v && v.isObject3D) v.userData.live = true
+  mergeStill(g, areaAt)
   return {
-    group: g, cols, things, hits, stairLight, ways: WAYS, byId: Object.fromEntries(things.map((o) => [o.id, o])),
+    group: g, cols, things, hits, light, areaAt, ways: WAYS, byId: Object.fromEntries(things.map((o) => [o.id, o])),
     tick(t) { for (const f of ticks) f(t) },
-    areaAt(x, z) { for (const [r, id] of where) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return id; return null },
-    floorY(x, z) { const a = this.areaAt(x, z); return a === 'stair' ? Math.max(0, Math.min(1, (x - 7) / 3.9)) * Y2 : a ? AREAS[a].y || 0 : 0 },
+    floorY(x, z) { const a = areaAt(x, z); return a === 'stair' ? Math.max(0, Math.min(1, (x - 7) / 3.9)) * Y2 : a ? AREAS[a].y || 0 : 0 },
     // keep a circle of radius r out of every box
     collide(x, z, r = 0.27) {
       for (let n = 0; n < 2; n++) for (const c of cols) {

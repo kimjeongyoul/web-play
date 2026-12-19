@@ -69,7 +69,7 @@ export const TEXT = {
     o_stairLock: 'Stair chain', o_calendar: 'Calendar', o_washboard: 'Washboard', o_radio: 'Radio', o_coal: 'Coal bin', o_treeHole: 'Hole in the tree', o_scrap: 'Torn paper',
     chainMsg: 'Chain padlock · needs {item}', codeNote: 'Numbers in pencil: {n} · {lock}',
     notesBtn: 'Read notes again', notesTitle: 'Notes found', back: 'Back',
-    goalFind: 'Find the {item}', goalOpen: 'Open the {thing}', goalAt: 'somewhere in the {area}', goalOut: 'Open the gate and get out', i_chain: 'Key chain',
+    goalFind: 'Find the {item}', goalOpen: 'Open the {thing}', goalAt: 'Where: {area}', goalOut: 'Open the gate and get out', i_chain: 'Key chain',
     endTitle: 'ESCAPED', endSub: 'Out at {time} a.m.', endDeaths: 'Deaths', replay: 'Play again',
   },
 }
