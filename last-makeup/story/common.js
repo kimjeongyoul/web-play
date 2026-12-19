@@ -24,6 +24,7 @@ window.STORY = {
     cop: { ko: '형사', en: 'Detective' },
     min: { ko: '도민재', en: 'Do Min-jae' },
     minmom: { ko: '민재 엄마', en: 'Min-jae\'s mother' },
+    hanmom: { ko: '서경 엄마', en: 'Seo-kyung\'s mother' },
   },
   // Yunseo's thoughts while wiping (stay on screen, no tap needed)
   hint: {
