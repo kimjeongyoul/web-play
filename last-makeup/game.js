@@ -5,7 +5,7 @@
 const $ = id => document.getElementById(id);
 const S = window.STORY, U = window.UI;
 
-// The three bodies of the night: one table drives every body (pictures, the five places, the clock).
+// The bodies (night one: three, night two: one so far): one table drives every body (pictures, the five places, the clock).
 // ZONES: the five places on each face, in the 1024 x 1024 face picture (tools/zones_check.py <body> draws them over the wounds).
 const ZONES = {
  "grandma": [
@@ -28,6 +28,13 @@ const ZONES = {
   {"id": "cheek", "x": 365, "y": 512, "rx": 64, "ry": 104},
   {"id": "lip", "x": 512, "y": 621, "rx": 96, "ry": 50},
   {"id": "neck", "x": 518, "y": 819, "rx": 150, "ry": 138}
+ ],
+ "clown": [
+  {"id": "forehead", "x": 512, "y": 292, "rx": 182, "ry": 76},
+  {"id": "eye", "x": 664, "y": 486, "rx": 70, "ry": 108},
+  {"id": "cheek", "x": 372, "y": 520, "rx": 70, "ry": 102},
+  {"id": "lip", "x": 512, "y": 612, "rx": 112, "ry": 50},
+  {"id": "neck", "x": 512, "y": 765, "rx": 150, "ry": 95}
  ]
 };
 // time: minutes after midnight. start = first look at the face, limit = last moment a new place can be opened, due = who looks at the face.
@@ -35,6 +42,8 @@ const BODIES = [
   { id: 'grandma', pics: { base: 'face_base', wound: 'face_wound', eyes: 'face_eyes' }, time: { start: 100, limit: 220, due: 240 }, tutorial: 'cheek', focus: { x: 512, y: 520 } },
   { id: 'bride', pics: { base: 'bride_base', wound: 'bride_wound', eyes: 'bride_eyes' }, time: { start: 290, limit: 410, due: 420 }, focus: { x: 512, y: 520 } },
   { id: 'stage', pics: { base: 'stage_base', wound: 'stage_wound', eyes: 'stage_eyes', cloth: 'stage_cloth' }, time: { start: 440, limit: 560, due: 570 }, focus: { x: 512, y: 520 } },
+  // night two (EXPANSION_04.md): the next night, from 01:20
+  { id: 'clown', pics: { base: 'clown_base', wound: 'clown_wound', eyes: 'clown_eyes' }, time: { start: 80, limit: 200, due: 210 }, focus: { x: 512, y: 520 } },
 ];
 const WIPE_COST = 40;
 const OPEN_AT = 0.62, COVERED_AT = 0.12, SCARE_AT = 0.45, SCARE_FORCE = 0.58, SPREAD_AT = 0.15, LIFT_PX = 520;
@@ -343,12 +352,16 @@ function prevSeen(k) {
   const [b, z] = k.split('.'), done = Object.entries(save.done).filter(([id]) => id !== B.id && (b === 'any' || id === b));
   return done.some(([, r]) => z ? r.seen.includes(z) : r.seen.length > 0);
 }
+// the ending an earlier body got: 'stage.face'
+function ended(k) { const [b, e] = k.split('.'); return !!(save.done[b] && save.done[b].ending === e); }
 async function say(l) {
   if (l.if && !st.opened.has(l.if)) return;
   if (l.ifnot && st.opened.has(l.ifnot)) return;
   if (l.see && !visible(l.see)) return;
   if (l.prev && !prevSeen(l.prev)) return;
   if (l.noprev && prevSeen(l.noprev)) return;
+  if (l.end && !ended(l.end)) return;
+  if (l.noend && ended(l.noend)) return;
   if (l.atLeast && st.opened.size < l.atLeast) return;
   if (l.under && st.opened.size >= l.under) return;
   if ('cloth' in l) { st.cloth = l.cloth ? 1 : 0; st.lift = 0; dirty = true; }
@@ -449,7 +462,7 @@ async function night(i) {
   Z.forEach(z => { if (!st.opened.has(z.id)) clearZone(z, 'clear'); });   // by the book: half-wiped places get powdered again
   await addTime(DUE_MIN - st.min);
   await lines(SB.viewing);
-  st.ending = SB.pick(visible, prevSeen);
+  st.ending = SB.pick(visible, prevSeen, ended);
   await lines(SB.endings[st.ending].lines);
   st.eyes = false;
   save.done[B.id] = { opened: [...st.opened], seen: [...st.opened].filter(visible), ending: st.ending };
