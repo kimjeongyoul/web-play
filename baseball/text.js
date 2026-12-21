@@ -13,6 +13,8 @@ export const TEXT = {
     ak_hr: '{n}번 타자 홈런', ak_rbi: '{n}번 타자 적시타', ak_walkin: '{n}번 타자 밀어내기', ak_dp: '{n}번 타자 병살', ak_side: '삼자 범퇴', ak_none: '무득점',
     hintTap: '지금 탭!', velNow: '구속', niceCatch: '호수비!', season: '시즌 {n}', place: '{n}위', placeNow: '리그 {n}위', wl: '{w}승 {l}패', gamesLeft: '남은 경기 {n}', final: '결승', finalIn: '결승 진출!', finalGo: '결승 시작 · 9이닝', finOut: '결승 {a} {sa}:{sb} {b}', reSeason: '새 시즌', champ: '우승!', finLost: '준우승',
     hand: '투수 손', handR: '우투', handL: '좌투', lefty: '좌', tLefty: '좌완',
+    pform: '투구 폼', pf_over: '오버핸드', pf_three: '스리쿼터', pf_side: '사이드암', pf_sub: '언더핸드', pf_slide: '슬라이드 스텝', pf_tornado: '토네이도',
+    bform: '타격 폼', bf_auto: 'AUTO', bf_open: '오픈 스탠스', bf_closed: '클로즈드 스탠스', bf_crouch: '크라우치', bf_high: '하이 핸즈', bf_kick: '레그킥', bf_tap: '토탭',
     // grip card tips for beginners: which pitches keep the fastball arm
     gt_fb: '검지 · 중지로 실밥 가로질러 · 뒤를 아래로 긁기', gt_si: '직구 팔 그대로 · 실밥 따라 잡기', gt_ct: '직구 팔 그대로 · 손가락 살짝 바깥쪽', gt_ch: '직구 팔 그대로 · 손바닥 깊이, OK 모양',
     gt_fk: '직구 팔 그대로 · 손가락 벌려 끼우기', gt_cv: '팔 속도 그대로 · 손날로 앞을 덮어 누르기', gt_sl: '직구 팔 그대로 · 공 바깥쪽을 스치듯', gt_kn: '손목 고정 · 손끝으로 밀어 회전 없이',
@@ -56,6 +58,8 @@ export const TEXT = {
     ak_hr: 'No.{n} home run', ak_rbi: 'No.{n} RBI hit', ak_walkin: 'No.{n} walks in a run', ak_dp: 'No.{n} double play', ak_side: 'Three up, three down', ak_none: 'No runs',
     hintTap: 'TAP NOW!', velNow: 'Velocity', niceCatch: 'NICE CATCH!', season: 'Season {n}', place: '#{n}', placeNow: 'League rank #{n}', wl: '{w}W {l}L', gamesLeft: '{n} games left', final: 'FINAL', finalIn: 'To the FINAL!', finalGo: 'Play the FINAL · 9 innings', finOut: 'Final {a} {sa}:{sb} {b}', reSeason: 'New season', champ: 'CHAMPIONS!', finLost: 'Runner-up',
     hand: 'Pitching arm', handR: 'Right', handL: 'Left', lefty: 'L', tLefty: 'Lefty',
+    pform: 'Delivery', pf_over: 'Overhand', pf_three: 'Three-quarter', pf_side: 'Sidearm', pf_sub: 'Submarine', pf_slide: 'Slide step', pf_tornado: 'Tornado',
+    bform: 'Stance', bf_auto: 'AUTO', bf_open: 'Open stance', bf_closed: 'Closed stance', bf_crouch: 'Crouch', bf_high: 'High hands', bf_kick: 'Leg kick', bf_tap: 'Toe tap',
     gt_fb: 'Fingers across the seams · pull down the back', gt_si: 'Fastball arm · fingers along the seams', gt_ct: 'Fastball arm · fingers a bit to the outside', gt_ch: 'Fastball arm · deep in the palm, OK sign',
     gt_fk: 'Fastball arm · fingers spread wide', gt_cv: 'Full arm speed · karate-chop over the front', gt_sl: 'Fastball arm · fingers slice the outer side', gt_kn: 'Stiff wrist · fingertips push, no spin',
     br_fb: 'Almost straight · seems to rise', br_si: 'Down · {a}', br_ct: 'A little {g}', br_sl: 'Sweeps {g}', br_cv: 'Big drop, top to bottom', br_ch: 'Down · a bit {a}', br_fk: 'Drops off the table', br_kn: 'Nobody knows where', sideL: 'left', sideR: 'right', vsL: 'vs L', vsR: 'vs R', zSmall: 'Short batter · low, short zone', zTall: 'Tall batter · high, tall zone', zCrouch: 'Crouched batter · low zone', notes: 'Pitching & batting notes', open: 'Open', nZone: 'Strike zone', nMatch: 'Lefty vs righty', nBat: 'Batting', noteClose: 'Tap to close',

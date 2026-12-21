@@ -1,22 +1,22 @@
 // Mochi Baseball: drawing, feel, cameras, the flow of a match, screens, settings, the portal bridge. The rules live in sim.js.
-import { makeVoxelKid } from './voxel.js?v=8e58e40'
-import { numberTextures, THREE, makeKid, wearGear, teamMats, setVariant, setMood, POSE, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=8e58e40'
-import { buildStadium } from './stadium.js?v=8e58e40'
-import { K, ZONE, useZone, zoneScale, platoon, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, locOf, aiPitch, MAGIC, magicOf, magicPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, botGaugeU, extend, fenceR } from './sim.js?v=8e58e40'
-import { TEAMS, LEAGUES, MINE, rivalSide, mySide, myLineup, lineupOf } from './teams.js?v=8e58e40'
+import { makeVoxelKid } from './voxel.js?v=4e188ec'
+import { numberTextures, THREE, makeKid, wearGear, teamMats, setVariant, setMood, POSE, PFORMS, BFORMS, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=4e188ec'
+import { buildStadium } from './stadium.js?v=4e188ec'
+import { K, ZONE, useZone, zoneScale, platoon, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, locOf, aiPitch, MAGIC, magicOf, magicPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, botGaugeU, extend, fenceR } from './sim.js?v=4e188ec'
+import { TEAMS, LEAGUES, MINE, rivalSide, mySide, myLineup, lineupOf } from './teams.js?v=4e188ec'
 import { STATS, PMAX, DRILLS, DRILL_KEYS, TR, fresh, meanF, capOf, medalOf, gainOf, grow, costOf, matchCoins, nextDrill, levelOf, LV, SIDE_STATS, sidesOf, trainedPit, trainedLineup, winKOf, ringOf, eyeOf, kingsTrain, GEAR, GEAR_KEYS, GEAR_LV, gearCost, gearP, gearAdd,
-  bullpenMitt, bullpenSweep, scoreMitt, LT, ltSweep, ltScore, ltNext, spinType, spinSweep, spinMitt, SPIN_GREEN, scoreSpin, tossPitch, scoreToss, bpPitch, bpScore, BP_FLAGS, TRACK_PIT, trackDot, scoreTrack } from './train.js?v=8e58e40'
-import { TEXT, LANGS } from './text.js?v=8e58e40'
-import { autoHalf, AUTO_SKILL } from './auto.js?v=8e58e40'
-import { EV, evKind, evStart, evResult } from './events.js?v=8e58e40'
-import { SEASON, newSeason, recordMine, table, regularDone, myPlace, finalOf, tierSide, tierCoins } from './season.js?v=8e58e40'
-import { audio } from './sound.js?v=8e58e40'
-import { drawGrip, drawThrow, drawBreak, SPIN, SEAM_AXIS } from './grip.js?v=8e58e40'
-import { NOTES } from './notes.js?v=8e58e40'
-import { GOALS, ST0, BOARDS, LOCAL_BOARD } from './goals.js?v=8e58e40'
-import { PERKS, PERK_KEYS, batMod, pitMod, perksOwed, perkDeal, perkClean } from './perks.js?v=8e58e40'
+  bullpenMitt, bullpenSweep, scoreMitt, LT, ltSweep, ltScore, ltNext, spinType, spinSweep, spinMitt, SPIN_GREEN, scoreSpin, tossPitch, scoreToss, bpPitch, bpScore, BP_FLAGS, TRACK_PIT, trackDot, scoreTrack } from './train.js?v=4e188ec'
+import { TEXT, LANGS } from './text.js?v=4e188ec'
+import { autoHalf, AUTO_SKILL } from './auto.js?v=4e188ec'
+import { EV, evKind, evStart, evResult } from './events.js?v=4e188ec'
+import { SEASON, newSeason, recordMine, table, regularDone, myPlace, finalOf, tierSide, tierCoins } from './season.js?v=4e188ec'
+import { audio } from './sound.js?v=4e188ec'
+import { drawGrip, drawThrow, drawBreak, SPIN, SEAM_AXIS } from './grip.js?v=4e188ec'
+import { NOTES } from './notes.js?v=4e188ec'
+import { GOALS, ST0, BOARDS, LOCAL_BOARD } from './goals.js?v=4e188ec'
+import { PERKS, PERK_KEYS, batMod, pitMod, perksOwed, perkDeal, perkClean } from './perks.js?v=4e188ec'
 
-const BUILD = '8e58e40'
+const BUILD = '4e188ec'
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug'), TURBO = Math.max(1, +Q.get('turbo') || 1) // ?turbo=6: the check tool plays six times faster
 // the kids' look: 'round' (live default) or 'voxel'; ?chars=voxel / ?chars=round overrides it (2026-11-29 the user is choosing)
 const CHARS_DEFAULT = 'round', CHARS = Q.get('chars') === 'voxel' || Q.get('chars') === 'round' ? Q.get('chars') : CHARS_DEFAULT
@@ -358,12 +358,16 @@ function setSides() {
   for (const h of heat) h.visible = mine
 }
 const handNow = () => (M && M.half === 1 ? rv.pit.hand : save.hand) === 'L' ? 'L' : 'R'
+// 12-21 each pitcher's delivery (kid.js PFORM), picked from the team so the same pitcher always looks the same; the two named aces get the loudest ones. Only the look: no number changes
+const formOf = (id, i, list) => { let h = 2166136261; for (const ch of String(id) + ':' + i) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return list[(h >>> 0) % list.length] }
+const MG_FORM = ['tornado', 'sub'] // MAGIC order: the twisters' hover ace winds up like a tornado, the magicians' zig ace throws from under the ground
+const rivalPForm = () => { if (!rv || rv.id === 'practice') return 'three'; const g = magicOf(rv.id); return g ? MG_FORM[Object.keys(MAGIC).indexOf(g) % 2] : formOf(rv.id, 'p', ['over', 'three', 'side', 'slide']) }
 function resetField() {
   for (const key in FIELDERS) { const k = defSet.field[key], [x, z] = FIELDERS[key]; k.root.position.set(x, 0, z); k.root.rotation.y = Math.atan2(-x, -z); k.root.visible = true; k.job = key === 'C' ? 'crouch' : key === 'P' ? 'pitch' : 'ready'; k.w = -1; k.mx = k.my = k.pop = 0; setMood(k, 'idle') }
   // from the mound camera the pitcher would fill the screen: he is behind the lens, so he stays hidden while the player pitches
   defSet.field.P.root.visible = M.half === 1; defSet.field.C.root.visible = M.half === 0 // and the catcher would hide the ball from the batter's camera
   // a lefty pitcher is the mirror image of a righty, standing on the other side of the rubber
-  const P = defSet.field.P, L = handNow() === 'L'; P.root.scale.x = L ? -1 : 1; P.root.position.x = L ? 0.14 : -0.14
+  const P = defSet.field.P, L = handNow() === 'L'; P.root.scale.x = L ? -1 : 1; P.root.position.x = L ? 0.14 : -0.14; P.pform = M.half === 1 ? rivalPForm() : save.pform || 'three'
 }
 const autoNow = () => !drill && M && ((game.role === 'pit' && M.half === 1) || (game.role === 'bat' && M.half === 0))
 function beginHalf() {
@@ -392,9 +396,14 @@ function autoRun() {
   else audio.play(mine ? 'intro' : 'charge')
   game.autoDur = r.runs ? 3.2 : 2.2
 }
+// 12-21 each batter's stance (kid.js BFORM), from his team and his place in the order: the same kid always stands the same way. A crouching batter (a smaller zone) shows the crouch.
+// My nine: the stance picked in the settings ('타격 폼'), AUTO = each his own. Only the look: the swing still meets the ball at 0.42
+function batForm(b) { const mine = offSet === mySet; if (mine && save.bform && save.bform !== 'auto') return save.bform; return b.crouch ? 'crouch' : formOf(mine ? 'mine' : rv.id, b.i, ['open', 'closed', 'high', 'kick', 'tap']) }
+// the load as the ball comes: from just after the release to just before the plate, then back if he takes it
+const batLoad = () => game.phase === 'flight' && fl && fl.pitch ? sat((fl.t - fl.pitch.T + 0.5) / 0.32) * (1 - sat((fl.t - fl.pitch.T - 0.12) / 0.25)) : 0
 function batterIn() {
   const b = batterOf(M), k = offSet.bat
-  setVariant(k, b.v, b.no); k.root.visible = true; k.job = 'bat'; k.sw = -1; setMood(k, 'focus'); if (k.bat) k.bat.visible = true // (the training ground shows him without it)
+  setVariant(k, b.v, b.no); k.root.visible = true; k.job = 'bat'; k.sw = -1; k.bform = batForm(b); setMood(k, 'focus'); if (k.bat) k.bat.visible = true // (the training ground shows him without it)
   // a lefty is the mirror picture in the other box; taller kids are a little bigger, a crouch sits lower
   const lefty = b.hand === 'L', sz = (b.cm || 135) / 135
   k.root.position.set(lefty ? 1.12 : -1.12, 0, 0.05); k.root.rotation.y = lefty ? -Math.PI / 2 : Math.PI / 2; k.root.scale.set(lefty ? -sz : sz, sz * (b.crouch ? 0.9 : 1), sz)
@@ -537,7 +546,8 @@ function startWindup() {
   fl = { pitch, t: 0, mine: false, swung: false, done: false, wait }; defSet.field.P.w = 0; if (!drill) setMood(defSet.field.P, game.np[1] >= TIRED_N ? 'tired' : 'focus'); setPhase('windup'); if (save.tutBat < 3) hint('hintBat') }
 function release() {
   setPhase('flight'); audio.play('throw'); ballG.visible = true; game.np[1]++
-  if (fl.pitch.slip) { pitchPos(fl.pitch, 0.04, bp); burst(bp[0], bp[1], bp[2], 16, [0xbfe4ff, 0xffffff], 2.6, 1, 0.045, 0.45, 6); speedTag(fl.pitch) } // a splash off the wet ball
+  { const P = defSet.field.P, h = P.arms[1].userData.hand; fl.rel = null; if (P.root.visible && h) { POSE.pitch(P, 0, 0.7); P.root.updateMatrixWorld(true); h.getWorldPosition(relV); pitchPos(fl.pitch, 0, bp); fl.rel = [relV.x - bp[0], relV.y - bp[1], relV.z - bp[2]] } } // the ball leaves from his hand (a sidearm wide, a submarine low)
+  if (fl.pitch.slip) { pitchPos(fl.pitch, 0.04, bp); relAdd(0.04); burst(bp[0], bp[1], bp[2], 16, [0xbfe4ff, 0xffffff], 2.6, 1, 0.045, 0.45, 6); speedTag(fl.pitch) } // a splash off the wet ball
   if (game.auto) { const e = botSwing(fl.pitch, drill ? (drill.key === 'track' ? 0 : 2) : M.strikes, game.skill, Math.random, drill ? 0 : eyeOf(playP())); fl.autoAt = e === null ? -1 : fl.pitch.T + e }
 }
 function swing() {
@@ -545,12 +555,14 @@ function swing() {
   $('tapFinger').classList.remove('on'); fl.swung = true; fl.e = fl.t - fl.pitch.T; fl.contactAt = fl.t + 0.05; offSet.bat.sw = 0; offSet.bat.swLead = 0.05; audio.play('whoosh'); hint('')
   if (save.tutBat < 3) { save.tutBat++; writeSave() }
 }
-const U_END = 1 + K.MITT_Z / -K.REL_Z, bp = [0, 0, 0]
+const U_END = 1 + K.MITT_Z / -K.REL_Z, bp = [0, 0, 0], relV = new THREE.Vector3()
+// the drawn ball starts at the pitcher's hand and melts into the sim's path by 45 % of the way: the plate, the speed, the break and the timing stay the sim's
+const relAdd = (u) => { if (!fl.rel) return; const x = Math.min(1, u / 0.45), b = 1 - x * x * (3 - 2 * x); for (let i = 0; i < 3; i++) bp[i] += fl.rel[i] * b }
 const AI_LEAD = 0.2 // s from the rival's first move to the bat over the plate
 const tapV = new THREE.Vector3()
 function stepFlight(dt) {
   const p = fl.pitch; fl.t += dt
-  const u = fl.t / p.T; pitchPos(p, Math.min(u, U_END), bp); ball.set(bp[0], bp[1], bp[2])
+  const u = fl.t / p.T; pitchPos(p, Math.min(u, U_END), bp); if (!fl.mine) relAdd(u); ball.set(bp[0], bp[1], bp[2])
   const C = defSet.field.C; C.mx = lerp(C.mx, p.cx, 0.2); C.my = lerp(C.my, p.cy - K.ZY, 0.2)
   // the tail: from behind my own pitcher it would sit between the eye and the ball, so there it is small and just under the ball (the seams stay readable)
   if (p.mg && fl.t < p.T + 0.02) spark(ball.x, ball.y, ball.z, 0, 0, 0, 0.55, 0.05, MAGIC[p.mg].color, 0); if (p.mg === 'hover' && u > p.ma && u < p.ma + p.mh) burst(ball.x, ball.y, ball.z, 4, [MAGIC.hover.color, 0xffffff, 0xd9c4ff], 2.2, 0, 0.06, 0.4, 0) // the 마구 leaves a long coloured trail: its path stays on screen
@@ -958,7 +970,7 @@ function animate(dt, raw) {
       case 'leap': POSE.leap(k, dt, k.w); break
       case 'slide': POSE.slide(k, dt, k.w); break
       case 'throw': POSE.throw(k, dt, k.w); break
-      case 'bat': { if (k.sw >= 0) k.sw += dt; const L = k.swLead || 0.05, s = k.sw < 0 ? -1 : k.sw < L ? (k.sw / L) ** 1.6 * 0.42 : Math.min(1, 0.42 + (k.sw - L) / 0.26 * 0.58); POSE.bat(k, dt, s); break }
+      case 'bat': { if (k.sw >= 0) k.sw += dt; const L = k.swLead || 0.05, s = k.sw < 0 ? -1 : k.sw < L ? (k.sw / L) ** 1.6 * 0.42 : Math.min(1, 0.42 + (k.sw - L) / 0.26 * 0.58); POSE.bat(k, dt, s, k === offSet?.bat ? batLoad() : 0); break }
       case 'pitch': { let w = k.w; if (game.phase === 'flight' && fl && !fl.mine) w = Math.min(1, 0.7 + fl.t / 0.3 * 0.3); else if (game.phase !== 'windup' && game.phase !== 'mywind') w = -1; POSE.pitch(k, dt, w); break }
       case 'crouch': k.pop = Math.max(0, k.pop - dt * 5); POSE.crouch(k, dt, -k.mx, k.my, k.pop); break
       case 'ump': if (k.call > 0) k.call = Math.min(1.2, k.call + dt / 0.9); if (k.call >= 1.2) k.call = 0; POSE.ump(k, dt, Math.min(1, k.call)); break
@@ -1081,6 +1093,7 @@ function kidShots() {
   for (const [role, k] of [['pit', mySet.field.P], ['bat', mySet.bat]]) {
     const p0 = k.root.position.clone(), r0 = k.root.rotation.y, s0 = k.root.scale.clone()
     k.root.visible = true; k.root.position.set(0, 0, 0); k.root.scale.set(1, 1, 1); k.root.rotation.y = role === 'pit' ? 0.25 : 0.55; setMood(k, 'happy'); k.t = 0
+    k.pform = save.pform || 'three'; k.bform = save.bform && save.bform !== 'auto' ? save.bform : 'std'
     if (role === 'pit') POSE.pitch(k, 0, -1); else { if (k.bat) k.bat.visible = true; POSE.bat(k, 0, -1) }
     cam2.position.set(0.15, 0.95, 3.6); cam2.lookAt(0, 0.66, 0); scene.updateMatrixWorld(true)
     renderer.render(scene, cam2); cx.drawImage(renderer.domElement, 0, 0, W, H); shots[role] = cv.toDataURL('image/jpeg', 0.85)
@@ -1534,6 +1547,10 @@ function optRows(host, again) {
   // 12-05 the role can be changed here too (a match already going keeps its role; the next one takes the new one)
   seg(t('myPl'), [['pit', t('roleP')], ['bat', t('roleB')], ['both', t('roleBoth')]], save.role || 'both', (v) => { setRole(v); if ($('title') && !$('title').classList.contains('hide')) renderSel() })
   seg(t('hand'), [['R', t('handR')], ['L', t('handL')]], save.hand === 'L' ? 'L' : 'R', (v) => { save.hand = v; if (aim.type) showGrip(aim.type) })
+  // 12-21 how my pitcher throws and how my nine stand (kid.js PFORM · BFORM): one button, a tap shows the next. Only the look
+  const cyc = (label, list, key, def, pre) => { const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = `<span>${label}</span><div class="seg"><button class="on"></button></div>`; const b = d.querySelector('button'), show = () => { b.textContent = t(pre + (save[key] || def)) }; show(); b.addEventListener('click', () => { audio.unlock(); audio.play('click'); save[key] = list[(list.indexOf(save[key] || def) + 1) % list.length]; writeSave(); show() }); host.appendChild(d) }
+  if (save.role !== 'bat') cyc(t('pform'), PFORMS, 'pform', 'three', 'pf_')
+  if (save.role !== 'pit') cyc(t('bform'), ['auto', ...BFORMS], 'bform', 'auto', 'bf_')
   seg(t('shake'), onoff, save.shake ? 1 : 0, (v) => { save.shake = v === '1' })
   seg(t('vib'), onoff, save.vib ? 1 : 0, (v) => { save.vib = v === '1'; if (save.vib) buzz(40) })
   { const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = `<span>${t('notes')}</span><div class="seg"><button class="on">${t('open')}</button></div>`; d.querySelector('button').addEventListener('click', () => openNote(aim.type || 'fb')); host.appendChild(d) }

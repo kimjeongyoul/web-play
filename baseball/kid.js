@@ -1,8 +1,8 @@
 // Mochi Baseball: the kids. Round chibi players about 2.5 heads tall, toon shading (three light steps) + a dark outline shell + a rim light.
 // A kid faces +z in its own space (its left hand is +x). Everything is built from a few shared shapes; a team only brings colours.
-import * as THREE from './vendor/three.module.min.js?v=8e58e40'
+import * as THREE from './vendor/three.module.min.js?v=4e188ec'
 export { THREE }
-import { seamPoint } from './grip.js?v=8e58e40'
+import { seamPoint } from './grip.js?v=4e188ec'
 const TOON_STEPS = new THREE.DataTexture(new Uint8Array([165, 218, 255]), 3, 1, THREE.RedFormat)
 TOON_STEPS.minFilter = TOON_STEPS.magFilter = THREE.NearestFilter; TOON_STEPS.needsUpdate = true
 const rimLight = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimK = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);\noutgoingLight += vec3(1.0, 0.97, 0.9) * smoothstep(0.62, 0.95, rimK) * 0.28;\n#include <opaque_fragment>') }
@@ -179,12 +179,38 @@ function base(k, dt) {
   k.t += dt
   if (k.mood !== 'happy') { k.blink -= dt; if (k.blink < 0) { k.blinkT = 0.12; k.blink = 1.5 + Math.random() * 3 } if (k.blinkT > 0) k.blinkT -= dt; const s = k.blinkT > 0 ? 0.12 : k.mood === 'wow' ? 1.15 : k.mood === 'tired' ? 0.45 : 1; for (const e of k.face.eyes) e.scale.y = s }
   k.body.position.set(0, 0, 0); k.body.rotation.set(0, 0, 0); k.torso.rotation.set(0, 0, 0); k.torso.position.set(0, 0.38, 0); k.head.rotation.set(0, 0, 0)
-  for (const l of k.legs) { l.rotation.set(0, 0, 0); l.position.y = 0.4 }
+  for (const l of k.legs) { l.rotation.set(0, 0, 0); l.userData.x0 ??= l.position.x; l.position.set(l.userData.x0, 0.4, 0) }
 }
 // point an arm (0 = left, 1 = right) along a direction in the torso's space; reach stretches it a little
 function aim(k, i, x, y, z, reach = 1) { const a = k.arms[i], h = Math.hypot(x, z); a.rotation.y = Math.atan2(x, z); a.rotation.x = -Math.atan2(y, h); a.scale.z = reach }
 const lerp = (a, b, t) => a + (b - a) * t, sat = (x) => Math.max(0, Math.min(1, x)), ease = (x) => { x = sat(x); return x * x * (3 - 2 * x) }
 const UP = new THREE.Vector3(0, 1, 0), dirV = new THREE.Vector3()
+
+// 12-21 the deliveries (FEEDBACK 12-21 "투수 피치 폼 여러가지"): where the throwing hand points at the back (B), at the release (R, w 0.7) and at the finish (E), in the torso's space.
+// yu / ys / yr / ye = the torso's turn at the top of the kick / the stride / the release / the finish, twist = the whole body turned at the kick (the tornado shows his back)
+const PF = (o) => ({ yu: -1.25, ys: -1.25, yr: 0.55, ye: 0.6, twist: 0, lean: 0.55, tilt: -0.1, stride: 0.35, drop: 0.06, hop: 0, kick: 1.25, kz: 0, lead: 0.55, back: 0.6, uy: 0.3, gy: 0.35, quick: false, B: [-0.75, 0.65, -0.75], R: [-0.2, 0.5, 0.8], E: [0.35, -0.75, 0.9], ...o })
+export const PFORM = {
+  over: PF({ kick: 1.75, hop: 0.05, uy: 0.75, gy: 0.7, tilt: -0.32, lean: 0.62, stride: 0.4, B: [-0.35, 0.95, -0.6], R: [-0.05, 0.9, 0.5], E: [0.45, -0.85, 0.7] }),
+  three: PF({}),
+  side: PF({ kick: 1.1, uy: 0.15, tilt: 0.22, lean: 0.32, drop: 0.11, yr: 0.75, ye: 0.9, B: [-0.95, 0.15, -0.55], R: [-0.8, 0.02, 0.62], E: [0.6, -0.3, 0.75] }),
+  sub: PF({ kick: 1.0, uy: 0.1, gy: 0.1, tilt: 0.3, lean: 1.0, drop: 0.2, stride: 0.42, lead: 0.9, back: 0.85, yr: 0.5, B: [-0.5, -0.8, -0.35], R: [-0.32, 0.12, 0.95], E: [0.45, 0.45, 0.75] }),
+  slide: PF({ quick: true, kick: 0.3, yu: -0.85, ys: -0.85, uy: 0.12, gy: 0.15, stride: 0.3, B: [-0.6, 0.55, -0.55], R: [-0.15, 0.5, 0.8] }),
+  tornado: PF({ yu: -1.9, ys: -1.5, twist: -0.85, kick: 1.6, kz: -0.25, hop: 0.05, uy: 0.85, gy: 0.85, tilt: -0.22, lean: 0.6, B: [-0.7, 0.75, -0.7], R: [-0.1, 0.65, 0.72], E: [0.45, -0.8, 0.7] }),
+}
+export const PFORMS = Object.keys(PFORM)
+// 12-21 the stances: hands (h) and the bat's lean (d) in the stance, the chest's turn (yaw), lean, how low (drop: the torso, low: the whole kid on wider feet sp),
+// the front foot back (fz < 0, open) or in (fz > 0, closed), a waggle (wag), a leg kick (kick) or a toe tap (tap) as the ball comes. All of them meet the same bat over the plate at 0.42
+const BF = (o) => ({ h: [-0.36, 0.42, 0.12], d: [-0.7, 0.65, -0.3], yaw: -0.35, lean: 0.12, drop: 0, low: 0, sp: 0.3, fz: 0, bz: 0, wag: 0, kick: 0, tap: 0, look: 0, ...o })
+export const BFORM = {
+  std: BF({}),
+  open: BF({ yaw: -0.05, fz: -0.13, bz: 0.03, sp: 0.26, h: [-0.34, 0.45, 0.1] }),
+  closed: BF({ yaw: -0.62, fz: 0.12, bz: -0.03, h: [-0.4, 0.4, 0.1], d: [-0.75, 0.6, -0.35] }),
+  crouch: BF({ lean: 0.4, drop: 0.02, low: 0.075, sp: 0.62, look: 0.28, h: [-0.38, 0.33, 0.18], d: [-0.82, 0.45, -0.35] }),
+  high: BF({ h: [-0.42, 0.58, 0.16], d: [-0.35, 0.92, -0.2], wag: 0.25, sp: 0.24, lean: 0.06 }),
+  kick: BF({ kick: 0.95, yaw: -0.45 }),
+  tap: BF({ tap: 0.32, sp: 0.24, h: [-0.36, 0.46, 0.12] }),
+}
+export const BFORMS = Object.keys(BFORM).filter((x) => x !== 'std')
 
 export const POSE = {
   idle(k, dt) { base(k, dt); const b = Math.sin(k.t * 2.4) * 0.012; k.torso.position.y += b; aim(k, 0, 0.35, -1, 0.1); aim(k, 1, -0.35, -1, 0.1) },
@@ -206,35 +232,50 @@ export const POSE = {
   reach(k, dt, up = 1) { base(k, dt); aim(k, 0, 0.2, 0.3 + up * 0.7, 0.6, 1.15); aim(k, 1, -0.35, -0.8, 0.2); k.head.rotation.x = -0.3 * up },
   // throw: w 0..1
   throw(k, dt, w) { base(k, dt); const c = ease(w * 1.6), f = ease((w - 0.35) * 2.2); k.torso.rotation.y = lerp(-0.9, 0.5, f); k.torso.rotation.x = f * 0.3; aim(k, 1, lerp(-0.6, -0.1, f), lerp(0.6, -0.2, f), lerp(-0.7, 1, f), 1.1); aim(k, 0, 0.3, lerp(0.1, -0.7, f), lerp(0.8, 0.2, f)); k.legs[0].rotation.x = -0.5 * c * (1 - f) },
-  // batter. s < 0: waiting in the stance (bat wiggle); 0..1: the swing (contact near 0.42)
-  bat(k, dt, s) {
+  // batter. s < 0: waiting in the stance; 0..1: the swing (contact near 0.42). ld 0..1 = the load as the ball comes (game.js batLoad). k.bform picks the stance (BFORM): only the look changes
+  bat(k, dt, s, ld = 0) {
     base(k, dt)
-    const wait = s < 0, w = wait ? 0 : s, c = ease(w / 0.42), f = ease((w - 0.42) / 0.5), wig = wait ? Math.sin(k.t * 5) * 0.06 : 0
-    const yaw = wait ? -0.35 : lerp(lerp(-0.6, 0.75, c), 1.9, f)
-    k.torso.rotation.y = yaw; k.torso.rotation.x = 0.12; k.torso.position.y += wait ? Math.sin(k.t * 2.5) * 0.012 - 0.03 : -0.03
-    k.head.rotation.y = 1.25 - yaw * 0.85; k.head.rotation.x = -0.04
-    k.legs[0].rotation.z = 0.3; k.legs[1].rotation.z = -0.3; k.legs[0].rotation.x = wait ? 0 : -Math.sin(sat(w / 0.3) * Math.PI) * 0.5
+    const F = BFORM[k.bform] || BFORM.std
+    const wait = s < 0, w = wait ? 0 : s, c = ease(w / 0.42), f = ease((w - 0.42) / 0.5), sw = 1 - c
+    const wig = wait ? Math.sin(k.t * 5) * 0.06 : 0, wag = F.wag * sw * (1 - ld * 0.8), wa = k.t * 7
+    const yaw = lerp(lerp(F.yaw - 0.3 * ld, 0.75, c), 1.9, f)
+    k.torso.rotation.y = yaw; k.torso.rotation.x = lerp(F.lean, 0.12, c); k.torso.position.y += (wait ? Math.sin(k.t * 2.5) * 0.012 : 0) - 0.03 - F.drop * sw
+    k.body.position.y = -F.low * lerp(1, 0.6, c); k.body.position.x = -0.05 * ld * sw + 0.04 * c
+    k.head.rotation.y = Math.min(1.8, 1.25 - yaw * 0.85); k.head.rotation.x = -0.04 - F.look * sw
+    // feet: open / closed set the front foot back or in, the load brings it to the line; the kick and the tap lift it as the ball comes, the swing plants it
+    const lift = F.kick * Math.sin(Math.PI / 2 * ld) * sw + F.tap * Math.max(0, Math.sin(k.t * 3.6)) ** 6 * (1 - ld) * sw
+    k.legs[0].position.z = F.fz * (1 - ld * 0.7) * sw; k.legs[1].position.z = F.bz * sw
+    k.legs[0].rotation.z = lerp(F.sp, 0.42, c); k.legs[1].rotation.z = -lerp(F.sp, 0.32, c)
+    k.legs[0].rotation.x = -lift - (F.kick || F.tap ? 0 : Math.sin(sat(w / 0.3) * Math.PI) * 0.5 * (wait ? 0 : 1)) - ld * 0.18 * sw * (F.kick ? 0 : 1)
     // hands: below the back ear -> out over the plate -> past the front shoulder. The big round head (r 0.37 at y 0.74) stays clear of the bat
     // in every frame: the bat starts at the hands and leans away from the head (checked against the head sphere + 0.05 for the cap; the follow-through stays low and wide for the square voxel head)
-    const hx = lerp(lerp(-0.36, 0.0, c), 0.42, f), hy = lerp(lerp(0.42, 0.28, c), 0.3, f), hz = lerp(lerp(0.12, 0.36, c), 0.05, f)
+    const h0 = [F.h[0] - 0.06 * ld, F.h[1] + 0.03 * ld + Math.sin(wa * 0.5) * wag * 0.1, F.h[2] - 0.03 * ld]
+    const hx = lerp(lerp(h0[0], 0.0, c), 0.42, f), hy = lerp(lerp(h0[1], 0.28, c), 0.3, f), hz = lerp(lerp(h0[2], 0.36, c), 0.05, f)
     k.bat.position.set(hx, hy + wig * 0.3, hz)
     // bat: up and back, leaning away from the head -> flat, pointing out -> up and out past the front shoulder
-    dirV.set(lerp(lerp(-0.7 + wig, -0.75, c), 0.75, f), lerp(lerp(0.65, -0.12, c), 0.3, f), lerp(lerp(-0.3, 0.9, c), -0.75, f)).normalize()
+    dirV.set(lerp(lerp(F.d[0] + wig + Math.sin(wa) * wag, -0.75, c), 0.75, f), lerp(lerp(F.d[1] - 0.1 * ld, -0.12, c), 0.3, f), lerp(lerp(F.d[2] + Math.cos(wa) * wag - 0.1 * ld, 0.9, c), -0.75, f)).normalize()
     k.bat.quaternion.setFromUnitVectors(UP, dirV)
     for (let i = 0; i < 2; i++) { const a = k.arms[i], dx = hx - a.position.x + (i ? 0.03 : -0.03), dy = hy - a.position.y, dz = hz - a.position.z, d = Math.hypot(dx, dy, dz); aim(k, i, dx, dy, dz, Math.max(0.6, d / 0.3)) }
   },
-  // pitcher. w < 0: set (ball in the glove); 0..1: windup, stride, release at 0.7, follow through
+  // pitcher. w < 0: set (ball in the glove); 0..1: windup, stride, release at 0.7, follow through. k.pform picks the delivery (PFORM): only the look changes, the release stays at 0.7
   pitch(k, dt, w) {
     base(k, dt)
     if (w < 0) { k.torso.rotation.y = -0.7; k.head.rotation.y = 0.65; aim(k, 0, 0.05, 0.05, 1, 0.75); aim(k, 1, -0.05, 0.02, 1, 0.75); k.torso.position.y += Math.sin(k.t * 2.5) * 0.01; return }
-    const up = ease(w / 0.32), st = ease((w - 0.32) / 0.3), rel = ease((w - 0.58) / 0.14), fol = ease((w - 0.72) / 0.28)
-    k.torso.rotation.y = lerp(lerp(-0.7, -1.25, up), 0.55, rel); k.head.rotation.y = -k.torso.rotation.y * 0.85
-    k.torso.rotation.x = lerp(-0.12 * up, 0.55, ease((w - 0.55) / 0.3)); k.body.position.z = st * 0.35; k.body.position.y = -st * 0.06
-    k.legs[0].rotation.x = -1.25 * up * (1 - st) - st * 0.55 * (1 - fol * 0.5); k.legs[1].rotation.x = st * 0.6 + fol * 0.5
-    // glove arm: tucked -> points home -> tucks; throwing arm: at the chest -> far back and up -> whips over the top -> across the body
-    aim(k, 0, lerp(0.05, 0.3, st), lerp(lerp(0.05, 0.35, up), -0.5, rel), lerp(1, 0.6, rel), 0.85)
-    const bx = lerp(lerp(-0.05, -0.75, st), 0.35, rel), by = lerp(lerp(lerp(0.02, 0.3, up), 0.65, st), -0.75, ease((w - 0.62) / 0.3)), bz = lerp(lerp(1, -0.75, st), 0.9, rel)
-    aim(k, 1, bx, by, bz, 1.12)
+    const F = PFORM[k.pform] || PFORM.three
+    if (F.quick && w < 0.7) w = sat((w - 0.3) / 0.4) * 0.7 // the slide step stays set, then goes all at once
+    const up = ease(w / 0.32), st = ease((w - 0.32) / 0.3), rel = sat((w - 0.56) / 0.14) ** 2, fol = 1 - (1 - sat((w - 0.7) / 0.3)) ** 2, ln = ease((w - 0.5) / 0.3), kick = up * (1 - st)
+    const yaw = lerp(lerp(lerp(-0.7, F.yu, up), F.ys, st), F.yr, rel) + (F.ye - F.yr) * fol
+    // at the kick the whole body stands side-on (legs too), so the lifted leg shows from home plate instead of hiding behind the body
+    k.body.rotation.y = (F.twist - 0.9) * kick
+    k.torso.rotation.y = yaw + 0.9 * kick; k.head.rotation.y = Math.max(-1.3, Math.min(1.3, -(k.torso.rotation.y + k.body.rotation.y) * 0.85))
+    k.torso.rotation.x = lerp(-0.12 * up, F.lean, ln); k.head.rotation.x = -Math.max(0, k.torso.rotation.x - 0.4) * 0.7
+    k.torso.rotation.z = F.tilt * ease((w - 0.45) / 0.25) * (1 - fol * 0.5)
+    k.body.position.z = st * F.stride; k.body.position.y = -st * F.drop + kick * F.hop
+    k.legs[0].rotation.x = -F.kick * kick - st * F.lead * (1 - fol * 0.5); k.legs[0].rotation.z = F.kz * kick; k.legs[1].rotation.x = st * F.back + fol * 0.5
+    // glove arm: tucked -> points home -> tucks; throwing arm: at the chest -> back (B) -> through the release slot (R, at 0.7) -> the finish (E)
+    aim(k, 0, lerp(0.05, 0.3, st), lerp(lerp(0.05, F.gy, up), -0.5, rel), lerp(1, 0.6, rel), 0.85)
+    const P = (i) => lerp(lerp(lerp([-0.05, 0.02, 1][i], [-0.05, F.uy, 1][i], up), F.B[i], st), F.R[i], rel) + (F.E[i] - F.R[i]) * fol
+    aim(k, 1, P(0), P(1), P(2), 1.12)
   },
   // catcher: low, mitt at (mx, my) relative to the middle of the zone, pop = recoil after a catch
   crouch(k, dt, mx = 0, my = 0, pop = 0) {
