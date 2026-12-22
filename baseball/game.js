@@ -1,22 +1,22 @@
 // Mochi Baseball: drawing, feel, cameras, the flow of a match, screens, settings, the portal bridge. The rules live in sim.js.
-import { makeVoxelKid } from './voxel.js?v=4e188ec'
-import { numberTextures, THREE, makeKid, wearGear, teamMats, setVariant, setMood, POSE, PFORMS, BFORMS, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=4e188ec'
-import { buildStadium } from './stadium.js?v=4e188ec'
-import { K, ZONE, useZone, zoneScale, platoon, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, locOf, aiPitch, MAGIC, magicOf, magicPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, botGaugeU, extend, fenceR } from './sim.js?v=4e188ec'
-import { TEAMS, LEAGUES, MINE, rivalSide, mySide, myLineup, lineupOf } from './teams.js?v=4e188ec'
+import { makeVoxelKid } from './voxel.js?v=dd7e3a6'
+import { numberTextures, THREE, makeKid, wearGear, teamMats, setVariant, setMood, POSE, PFORMS, BFORMS, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=dd7e3a6'
+import { buildStadium } from './stadium.js?v=dd7e3a6'
+import { K, ZONE, useZone, zoneScale, platoon, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, locOf, aiPitch, MAGIC, magicOf, magicPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, botGaugeU, extend, fenceR } from './sim.js?v=dd7e3a6'
+import { TEAMS, LEAGUES, MINE, rivalSide, mySide, myLineup, lineupOf } from './teams.js?v=dd7e3a6'
 import { STATS, PMAX, DRILLS, DRILL_KEYS, TR, fresh, meanF, capOf, medalOf, gainOf, grow, costOf, matchCoins, nextDrill, levelOf, LV, SIDE_STATS, sidesOf, trainedPit, trainedLineup, winKOf, ringOf, eyeOf, kingsTrain, GEAR, GEAR_KEYS, GEAR_LV, gearCost, gearP, gearAdd,
-  bullpenMitt, bullpenSweep, scoreMitt, LT, ltSweep, ltScore, ltNext, spinType, spinSweep, spinMitt, SPIN_GREEN, scoreSpin, tossPitch, scoreToss, bpPitch, bpScore, BP_FLAGS, TRACK_PIT, trackDot, scoreTrack } from './train.js?v=4e188ec'
-import { TEXT, LANGS } from './text.js?v=4e188ec'
-import { autoHalf, AUTO_SKILL } from './auto.js?v=4e188ec'
-import { EV, evKind, evStart, evResult } from './events.js?v=4e188ec'
-import { SEASON, newSeason, recordMine, table, regularDone, myPlace, finalOf, tierSide, tierCoins } from './season.js?v=4e188ec'
-import { audio } from './sound.js?v=4e188ec'
-import { drawGrip, drawThrow, drawBreak, SPIN, SEAM_AXIS } from './grip.js?v=4e188ec'
-import { NOTES } from './notes.js?v=4e188ec'
-import { GOALS, ST0, BOARDS, LOCAL_BOARD } from './goals.js?v=4e188ec'
-import { PERKS, PERK_KEYS, batMod, pitMod, perksOwed, perkDeal, perkClean } from './perks.js?v=4e188ec'
+  bullpenMitt, bullpenSweep, scoreMitt, LT, ltSweep, ltScore, ltNext, spinType, spinSweep, spinMitt, SPIN_GREEN, scoreSpin, tossPitch, scoreToss, bpPitch, bpScore, BP_FLAGS, TRACK_PIT, trackDot, scoreTrack } from './train.js?v=dd7e3a6'
+import { TEXT, LANGS } from './text.js?v=dd7e3a6'
+import { autoHalf, AUTO_SKILL } from './auto.js?v=dd7e3a6'
+import { EV, evKind, evStart, evResult } from './events.js?v=dd7e3a6'
+import { SEASON, newSeason, recordMine, table, regularDone, myPlace, finalOf, tierSide, tierCoins } from './season.js?v=dd7e3a6'
+import { audio } from './sound.js?v=dd7e3a6'
+import { drawGrip, drawThrow, drawBreak, SPIN, SEAM_AXIS } from './grip.js?v=dd7e3a6'
+import { NOTES } from './notes.js?v=dd7e3a6'
+import { GOALS, ST0, BOARDS, LOCAL_BOARD } from './goals.js?v=dd7e3a6'
+import { PERKS, PERK_KEYS, batMod, pitMod, perksOwed, perkDeal, perkClean } from './perks.js?v=dd7e3a6'
 
-const BUILD = '4e188ec'
+const BUILD = 'dd7e3a6'
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug'), TURBO = Math.max(1, +Q.get('turbo') || 1) // ?turbo=6: the check tool plays six times faster
 // the kids' look: 'round' (live default) or 'voxel'; ?chars=voxel / ?chars=round overrides it (2026-11-29 the user is choosing)
 const CHARS_DEFAULT = 'round', CHARS = Q.get('chars') === 'voxel' || Q.get('chars') === 'round' ? Q.get('chars') : CHARS_DEFAULT
@@ -622,6 +622,11 @@ function fanFigure() {
   const body = new THREE.Mesh(S, shirt); body.scale.set(0.42, 0.5, 0.36); body.position.y = 0.5
   const head = new THREE.Mesh(S, skin); head.scale.setScalar(0.3); head.position.y = 1.18
   const arms = [-1, 1].map((k) => { const p = new THREE.Group(), a = new THREE.Mesh(S, shirt), h = new THREE.Mesh(S, skin); p.position.set(k * 0.36, 0.8, 0); a.scale.set(0.1, 0.34, 0.1); a.position.y = -0.3; h.scale.setScalar(0.13); h.position.y = -0.64; p.add(a, h); g.add(p); return p })
+  // a face, a cap in the shirt's colour and a brim, like the kids in the stand behind him
+  const dark = new THREE.MeshBasicMaterial({ color: 0x2b2233 }), pink = new THREE.MeshBasicMaterial({ color: 0xff9a9a }), put = (geo, m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); head.add(o) }
+  const cap = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI * 0.5)
+  for (const k of [-1, 1]) { put(S, dark, k * 0.36, 0.02, 0.9, 0.11, 0.17, 0.08); put(S, pink, k * 0.6, -0.26, 0.76, 0.14, 0.08, 0.06) }
+  put(S, dark, 0, -0.34, 0.91, 0.15, 0.12, 0.06); put(cap, shirt, 0, 0.2, -0.03, 1.08, 0.95, 1.08); put(S, shirt, 0, 0.28, 0.98, 0.62, 0.09, 0.5)
   g.add(body, head); g.visible = false; scene.add(g)
   return (fan = { g, head, arms, shirt, y0: 0 })
 }
@@ -1092,7 +1097,7 @@ function kidShots() {
   stadium.setTheme('day', MINE.look)
   for (const [role, k] of [['pit', mySet.field.P], ['bat', mySet.bat]]) {
     const p0 = k.root.position.clone(), r0 = k.root.rotation.y, s0 = k.root.scale.clone()
-    k.root.visible = true; k.root.position.set(0, 0, 0); k.root.scale.set(1, 1, 1); k.root.rotation.y = role === 'pit' ? 0.25 : 0.55; setMood(k, 'happy'); k.t = 0
+    k.root.visible = true; k.root.position.set(0, 0, 0); k.root.scale.set(1, 1, 1); k.root.rotation.y = role === 'pit' ? 0.25 : -0.3; setMood(k, 'happy'); k.t = 0
     k.pform = save.pform || 'three'; k.bform = save.bform && save.bform !== 'auto' ? save.bform : 'std'
     if (role === 'pit') POSE.pitch(k, 0, -1); else { if (k.bat) k.bat.visible = true; POSE.bat(k, 0, -1) }
     cam2.position.set(0.15, 0.95, 3.6); cam2.lookAt(0, 0.66, 0); scene.updateMatrixWorld(true)

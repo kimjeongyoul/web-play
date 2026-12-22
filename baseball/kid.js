@@ -1,21 +1,51 @@
-// Mochi Baseball: the kids. Round chibi players about 2.5 heads tall, toon shading (three light steps) + a dark outline shell + a rim light.
+// Mochi Baseball: the kids. Round chibi players about 2.5 heads tall, soft shading, painted faces and a rim light.
 // A kid faces +z in its own space (its left hand is +x). Everything is built from a few shared shapes; a team only brings colours.
-import * as THREE from './vendor/three.module.min.js?v=4e188ec'
+import * as THREE from './vendor/three.module.min.js?v=dd7e3a6'
 export { THREE }
-import { seamPoint } from './grip.js?v=4e188ec'
-const TOON_STEPS = new THREE.DataTexture(new Uint8Array([165, 218, 255]), 3, 1, THREE.RedFormat)
-TOON_STEPS.minFilter = TOON_STEPS.magFilter = THREE.NearestFilter; TOON_STEPS.needsUpdate = true
-const rimLight = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimK = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);\noutgoingLight += vec3(1.0, 0.97, 0.9) * smoothstep(0.62, 0.95, rimK) * 0.28;\n#include <opaque_fragment>') }
-export const toon = (color) => { const m = new THREE.MeshToonMaterial({ color, gradientMap: TOON_STEPS }); m.onBeforeCompile = rimLight; m.customProgramCacheKey = () => 'toonRim'; return m }
+import { seamPoint } from './grip.js?v=dd7e3a6'
+// 2026-12-22 the look (사용자 "모찌도 퀄리티 높일수 없어?"; the way the IT session refined 단우's face): soft shading, no ink outline, and the
+// surface of each part painted in the shader from its own coordinates: no picture files, no extra draw calls.
+const PAINT = {
+  plain: '',
+  // the head: blush, a small lit nose, the shade of the cap brim, warmer towards the chin
+  face: `vec2 cq = (vec2(abs(vO.x), vO.y) - vec2(0.62, -0.42)) / vec2(0.23, 0.15); float front = smoothstep(0.1, 0.5, vO.z);
+    c = mix(c, c * vec3(1.04, 0.56, 0.56), 0.85 * exp(-dot(cq, cq)) * front);
+    c *= mix(vec3(1.0), vec3(0.84, 0.66, 0.64), smoothstep(0.08, 0.36, vO.y) * 0.7 * front);
+    c *= mix(vec3(1.0), vec3(0.98, 0.86, 0.82), smoothstep(-0.7, -1.0, vO.y));
+    vec2 nq = (vO.xy - vec2(0.0, -0.3)) / vec2(0.075, 0.05); c = mix(c, c * vec3(0.93, 0.66, 0.6), 0.7 * exp(-dot(nq, nq)) * front);
+    vec2 nl = (vO.xy - vec2(-0.012, -0.262)) / vec2(0.03, 0.026); c += 0.16 * exp(-dot(nl, nl)) * front;`,
+  // hair: fine strands and one bright band that breaks up along them
+  hair: `float a = atan(vO.x, vO.z), st = sin(a * 46.0 + sin(vO.y * 5.0) * 1.6) * 0.5 + sin(a * 23.0 + 1.3) * 0.5;
+    c *= 0.9 + 0.11 * st; c *= mix(0.72, 1.06, smoothstep(-0.9, 0.35, vO.y));
+    float bd = (vO.y - 0.12 - 0.07 * st) / 0.13; c += (c * 0.7 + 0.08) * exp(-bd * bd);`,
+  // the cap dome: six panels, a stitched seam between them, darker by the rim
+  cap: `float a6 = atan(vO.x, vO.z) / 6.2831853 * 6.0 + 0.5, sm = abs(fract(a6) - 0.5) * length(vO.xz), hi = smoothstep(0.98, 0.8, vO.y);
+    c *= 1.0 - 0.34 * smoothstep(0.022, 0.006, sm) * hi; c *= 1.0 + 0.12 * smoothstep(0.05, 0.03, abs(sm - 0.055)) * step(0.45, fract(vO.y * 16.0)) * hi;
+    c *= mix(0.72, 1.0, smoothstep(0.0, 0.2, vO.y));`,
+  // cloth: the head's shade on the shoulders, a few soft folds above the belt
+  cloth: `c *= mix(1.0, 0.78, smoothstep(0.1, 0.22, vO.y)); float an = atan(vO.x, vO.z), low = smoothstep(0.04, -0.12, vO.y);
+    c *= 1.0 - 0.13 * low * smoothstep(0.35, 0.95, sin(an * 9.0 + vO.y * 14.0));`,
+}
+const LIFT = { face: 0.62, skin: 0.62, cloth: 0.42, hair: 0.3, cap: 0.3, plain: 0.3 } // how much of its own colour a part keeps in the shade (skin most: a grey shadow makes a face look dirty)
+const softShade = (kind) => (sh) => {
+  sh.vertexShader = 'varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;')
+  sh.fragmentShader = 'varying vec3 vO;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 c = diffuseColor.rgb;\n${PAINT[kind] || ''}\ndiffuseColor.rgb = c; }`)
+    .replace('#include <opaque_fragment>', `vec3 nn = normalize(vNormal); float rimK = 1.0 - max(dot(normalize(vViewPosition), nn), 0.0);
+outgoingLight = mix(outgoingLight, diffuseColor.rgb * mix(vec3(0.86, 0.74, 0.8), vec3(1.06, 1.03, 1.0), smoothstep(-0.7, 0.5, nn.y + nn.z * 0.4)), ${LIFT[kind].toFixed(2)});
+outgoingLight = mix(outgoingLight, outgoingLight * diffuseColor.rgb * 1.15, 0.45 * smoothstep(0.35, 0.85, rimK) * smoothstep(0.5, -0.6, nn.y)); // the edge that turns away goes deeper in its own colour: it parts him from the field without a line
+outgoingLight += vec3(1.0, 0.96, 0.88) * smoothstep(0.55, 1.0, rimK) * smoothstep(0.0, 0.8, nn.y) * 0.22;
+#include <opaque_fragment>`)
+}
+export const soft = (color, kind = 'plain') => { const m = new THREE.MeshLambertMaterial({ color }); m.onBeforeCompile = softShade(kind); m.customProgramCacheKey = () => 'soft-' + kind; return m }
+export const toon = soft
 export const basic = (color, extra) => new THREE.MeshBasicMaterial({ color, ...extra })
 export const lam = (color, extra) => new THREE.MeshLambertMaterial({ color, ...extra })
 export const OUT = basic(0x2b2438, { side: THREE.BackSide })
-export const BALL = new THREE.SphereGeometry(1, 24, 16), BALL_S = new THREE.SphereGeometry(1, 12, 8), CYL = new THREE.CylinderGeometry(1, 1, 1, 14), BOX = new THREE.BoxGeometry(1, 1, 1)
+export const BALL = new THREE.SphereGeometry(1, 24, 16), BALL_S = new THREE.SphereGeometry(1, 16, 11), CYL = new THREE.CylinderGeometry(1, 1, 1, 14), BOX = new THREE.BoxGeometry(1, 1, 1)
 export const LINE = 0.026
-// a mesh with an outline shell of even thickness; hx / hy / hz = its half size along each axis
-export function tp(geo, mat, x, y, z, sx, sy = sx, sz = sx, line = 1, hx = sx, hy = sy, hz = sz) {
+// a mesh at a place and size. (The other numbers were the ink outline's; the poses and the extras still pass them.)
+export function tp(geo, mat, x, y, z, sx, sy = sx, sz = sx) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz)
-  if (line) { const o = new THREE.Mesh(geo, OUT); o.scale.set(1 + LINE * line / hx, 1 + LINE * line / hy, 1 + LINE * line / hz); m.add(o) }
   return m
 }
 const V2 = (x, y) => new THREE.Vector2(x, y)
@@ -29,10 +59,29 @@ const softShadow = (() => { const cv = document.createElement('canvas'); cv.widt
 export const SHADOW_MAT = basic(0x0b2412, { map: softShadow, transparent: true, opacity: 0.8, depthWrite: false })
 export const DISC = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2)
 
-const SKINS = [0xffdcc6, 0xf7cba8, 0xdda878, 0xa9744f].map(toon), HAIRS = [0x7a4a2a, 0x2a2430, 0xf2c14e, 0xe0703a, 0x3b4a8c, 0xc98bd8].map(toon)
+const SKIN_C = [0xffdcc6, 0xf7cba8, 0xdda878, 0xa9744f], SKINS = SKIN_C.map((c) => soft(c, 'skin')), FACES = SKIN_C.map((c) => soft(c, 'face')), HAIRS = [0x7a4a2a, 0x2a2430, 0xf2c14e, 0xe0703a, 0x3b4a8c, 0xc98bd8].map((c) => soft(c, 'hair'))
 const DARK = basic(0x2a1e30), WHITE_B = basic(0xffffff), PINK = basic(0xff8f9a, { transparent: true, opacity: 0.6 }), TONGUE = basic(0xff7a8a)
-const IRISES = [0x5b3f8c, 0x2f7fd0, 0x3f9c5a, 0x9c5a2f].map((c) => basic(c))
-const WOOD = toon(0xe7b46a), LEATHER = toon(0xa5612f), SHOE = toon(0x333a4d), WHITE_T = toon(0xffffff), GEAR = toon(0x39425a)
+// painted eyes: lash line with a flick, an iris that lightens downwards with fine rays, two glints. One picture per eye colour and side.
+const EYE_C = [['#2c1c52', '#6a48b0', '#c3a4f2'], ['#0e2f5e', '#2b7ad0', '#97dcff'], ['#12402a', '#3a9a5c', '#b0ec9c'], ['#46200f', '#a2592a', '#f3bc74']]
+const eyeTex = (c, side) => {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 160; const g = cv.getContext('2d'), ov = (x, y, a, b) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7) }
+  g.fillStyle = '#fffaf6'; ov(64, 86, 45, 58); g.fill()
+  g.save(); ov(64, 86, 45, 58); g.clip()
+  const ir = g.createLinearGradient(0, 32, 0, 146); ir.addColorStop(0, c[0]); ir.addColorStop(0.5, c[1]); ir.addColorStop(1, c[2]); g.fillStyle = ir; ov(64, 90, 39, 53); g.fill()
+  for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283; g.strokeStyle = i % 2 ? 'rgba(255,255,255,.17)' : 'rgba(0,0,0,.13)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(64 + Math.cos(a) * 17, 92 + Math.sin(a) * 22); g.lineTo(64 + Math.cos(a) * 37, 92 + Math.sin(a) * 50); g.stroke() }
+  g.strokeStyle = c[0]; g.lineWidth = 5; ov(64, 90, 38, 52); g.stroke()
+  g.fillStyle = '#160d20'; ov(64, 86, 17, 25); g.fill()
+  const lid = g.createLinearGradient(0, 26, 0, 74); lid.addColorStop(0, 'rgba(24,12,34,.75)'); lid.addColorStop(1, 'rgba(24,12,34,0)'); g.fillStyle = lid; g.fillRect(0, 20, 128, 60)
+  g.restore()
+  g.strokeStyle = '#23162b'; g.lineCap = 'round'; g.lineWidth = 11; g.beginPath(); g.ellipse(64, 86, 45, 57, 0, Math.PI * 1.06, Math.PI * 1.94); g.stroke()
+  g.lineWidth = 8; g.beginPath(); g.moveTo(64 + side * 40, 60); g.lineTo(64 + side * 55, 47); g.stroke()
+  g.strokeStyle = 'rgba(60,34,50,.55)'; g.lineWidth = 3; g.beginPath(); g.ellipse(64, 86, 44, 58, 0, Math.PI * 0.22, Math.PI * 0.78); g.stroke()
+  g.fillStyle = '#fff'; ov(48, 63, 13, 16); g.fill(); g.globalAlpha = 0.85; ov(82, 118, 6.5, 8); g.fill()
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t
+}
+const EYES = [-1, 1].map((side) => EYE_C.map((c) => basic(0xffffff, { map: eyeTex(c, side), transparent: true, depthWrite: false })))
+const EYEG = (() => { const g = new THREE.PlaneGeometry(0.2, 0.25, 6, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -1.35 * (p.getX(i) ** 2 + p.getY(i) ** 2)); return g })()
+const WOOD = toon(0xc9803a), LEATHER = toon(0xa5612f), SHOE = toon(0x333a4d), WHITE_T = toon(0xffffff), GEAR = toon(0x39425a)
 const numTex = {}
 // shared by every kid (a new one per kid was never freed when a rival team left: +2 geometries a match, 11-29 mem_check)
 const NUMG = new THREE.CylinderGeometry(0.268, 0.25, 0.2, 10, 1, true, Math.PI - 0.62, 1.24), MASKG = new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, Math.PI * 0.62, Math.PI * 0.38)
@@ -47,7 +96,7 @@ export function numberTexture(n, color) {
 // the colours a team wears, made once per team
 export function teamMats(look) {
   const dark = (look.jersey & 0xff) + (look.jersey >> 8 & 0xff) + (look.jersey >> 16 & 0xff) < 300
-  return { look, cap: toon(look.cap), jersey: toon(look.jersey), trim: toon(look.trim), pants: toon(look.pants), num: dark ? 0xffffff : look.trim }
+  return { look, cap: toon(look.cap), dome: soft(look.cap, 'cap'), jersey: soft(look.jersey, 'cloth'), trim: toon(look.trim), pants: toon(look.pants), num: dark ? 0xffffff : look.trim }
 }
 export const UMP_LOOK = { cap: 0x23283a, jersey: 0x39507a, trim: 0x23283a, pants: 0x8f97a8, extra: '' }
 
@@ -88,7 +137,7 @@ export function makeKid(M, role = 'field') {
 
   // head: the biggest part
   const head = k.head = new THREE.Group(); head.position.set(0, 0.74, 0); torso.add(head)
-  head.add(skin(tp(BALL, SKINS[0], 0, 0, 0, RX, RY, RZ)))
+  { const f = skin(tp(BALL, FACES[0], 0, 0, 0, RX, RY, RZ)); f.userData.face = true; head.add(f) }
   for (const s of [-1, 1]) head.add(skin(tp(BALL_S, SKINS[0], RX * s, -0.06, -0.01, 0.05, 0.075, 0.065)))
   const hair = (m, style) => { k.hair.push(m); if (style !== undefined) { m.userData.style = style; k.styles.push(m) } return m }
   head.add(hair(tp(BALL, HAIRS[0], 0, -0.02, -0.05, RX + 0.014, RY * 0.97, RZ)))
@@ -99,7 +148,7 @@ export function makeKid(M, role = 'field') {
   }
   // cap: dome, brim to the front, a button, a white front panel
   const cap = k.cap = new THREE.Group(); head.add(cap)
-  cap.add(tp(DOME, M.cap, 0, 0.07, -0.005, RX + 0.03, 0.31, RZ + 0.03))
+  cap.add(tp(DOME, M.dome || M.cap, 0, 0.07, -0.005, RX + 0.03, 0.31, RZ + 0.03))
   { const brim = tp(BALL_S, M.cap, 0, 0.1, 0.36, 0.25, 0.028, 0.2); brim.rotation.x = 0.12; cap.add(brim) }
   cap.add(k.capBtn = tp(BALL_S, M.trim, 0, 0.385, -0.005, 0.045, 0.028, 0.045, 0.7))
   cap.add(k.capFront = tp(BALL_S, WHITE_T, 0, 0.21, 0.335, 0.085, 0.07, 0.03, 0))
@@ -114,14 +163,10 @@ export function makeKid(M, role = 'field') {
   for (const s of [-1, 1]) {
     const yaw = Math.asin(EX * s / RX) * 0.95, z = F(EX, EY)
     const e = new THREE.Group(); e.position.set(EX * s, EY, z - 0.014); e.rotation.y = yaw; head.add(e)
-    const pupil = new THREE.Mesh(BALL_S, DARK); pupil.scale.set(0.064, 0.09, 0.028); e.add(pupil)
-    const iris = new THREE.Mesh(BALL_S, IRISES[0]); iris.scale.set(0.05, 0.05, 0.028); iris.position.set(0, -0.032, 0.006); e.add(iris); fc.iris.push(iris)
-    const hi = new THREE.Mesh(BALL_S, WHITE_B); hi.scale.setScalar(0.024); hi.position.set(-0.02, 0.036, 0.026); e.add(hi)
-    const hi2 = new THREE.Mesh(BALL_S, WHITE_B); hi2.scale.setScalar(0.011); hi2.position.set(0.022, -0.04, 0.028); e.add(hi2)
+    const eye = new THREE.Mesh(EYEG, EYES[(s + 1) / 2][0]); eye.userData.side = (s + 1) / 2; eye.position.z = 0.03; e.add(eye); fc.iris.push(eye)
     fc.eyes.push(e)
     const j = new THREE.Group(); j.position.set(EX * s, EY - 0.02, z + 0.004); j.rotation.y = yaw; j.add(new THREE.Mesh(ARC, DARK)); j.visible = false; head.add(j); fc.joy.push(j)
     const b = new THREE.Group(); b.position.set(EX * s, EY + 0.135, F(EX, EY + 0.135) + 0.004); b.rotation.y = yaw; b.add(new THREE.Mesh(BROW, DARK)); head.add(b); fc.brows.push(b)
-    const cx = 0.235, cy = -0.15, ch = new THREE.Mesh(BALL_S, PINK); ch.scale.set(0.06, 0.036, 0.016); ch.position.set(cx * s, cy, F(cx, cy) - 0.004); ch.rotation.y = Math.asin(cx * s / RX); head.add(ch)
   }
   const MY = -0.175, mz = F(0, MY) + 0.004
   const mouth = (name, m) => { m.position.set(0, MY, mz); m.visible = false; head.add(m); fc.mouths[name] = m }
@@ -153,17 +198,17 @@ const gearMats = {}; const gearMat = (c) => (gearMats[c] ||= toon(c))
 export function wearGear(k, gear = {}) {
   const lk = (n) => GEAR_LOOK[n][gear[n] || 0]
   if (k.bat) for (const m of k.bat.children) m.material = lk('bat') ? gearMat(lk('bat')) : WOOD
-  if (k.glove) { const m = lk('glove') ? gearMat(lk('glove')) : LEATHER; k.glove.material = m; for (const c of k.glove.children) if (c.material !== OUT) c.material = m }
+  if (k.glove) { const m = lk('glove') ? gearMat(lk('glove')) : LEATHER; k.glove.material = m; for (const c of k.glove.children) c.material = m }
   if (k.shoes) for (const m of k.shoes) m.material = lk('spikes') ? gearMat(lk('spikes')) : SHOE
   if (k.capFront) { k.capFront.material = lk('cap') ? gearMat(lk('cap')) : WHITE_T; k.capBtn.material = gear.cap >= 2 ? gearMat(lk('cap')) : k.M.trim }
 }
 export function setVariant(k, v, no) {
   if (k.setVariant) return k.setVariant(v, no) // voxel kids bring their own
   const s = SKINS[v % 4], h = HAIRS[(v >> 2) % 6], style = (v >> 5) % 4
-  for (const m of k.skin) m.material = s
+  for (const m of k.skin) m.material = m.userData.face ? FACES[v % 4] : s
   for (const m of k.hair) m.material = h
   for (const m of k.styles) m.visible = m.userData.style === style
-  for (const i of k.face.iris) i.material = IRISES[(v >> 7) % 4]
+  for (const i of k.face.iris) i.material = EYES[i.userData.side][(v >> 7) % 4]
   if (no) { k.num.material.map = numberTexture(no, k.M.num); k.num.material.needsUpdate = true; k.num.visible = true } else k.num.visible = false
 }
 export function setMood(k, mood) {
@@ -305,7 +350,8 @@ function seamGeo() {
   return SEAM_G
 }
 export function makeBall() {
-  const g = new THREE.Group(), m = tp(BALL, WHITE_T, 0, 0, 0, 0.055, 0.055, 0.055, 1.1); g.add(m)
+  const g = new THREE.Group(), m = tp(BALL, WHITE_T, 0, 0, 0, 0.055); g.add(m)
+  const rim = new THREE.Mesh(BALL, OUT); rim.scale.setScalar(1 + LINE * 1.1 / 0.055); m.add(rim) // the ball alone keeps its dark rim: it has to stand out from shirts and crowd
   g.add(new THREE.Mesh(seamGeo(), SEAM_M)) // the real seam curve (grip.js): spinning on a pitch's axis it shows four seams, two, or the slider's red dot
   return g
 }
