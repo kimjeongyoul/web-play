@@ -1,8 +1,8 @@
 // Mochi Baseball: the kids. Round chibi players about 2.5 heads tall, soft shading, painted faces and a rim light.
 // A kid faces +z in its own space (its left hand is +x). Everything is built from a few shared shapes; a team only brings colours.
-import * as THREE from './vendor/three.module.min.js?v=dd7e3a6'
+import * as THREE from './vendor/three.module.min.js?v=9614602'
 export { THREE }
-import { seamPoint } from './grip.js?v=dd7e3a6'
+import { seamPoint } from './grip.js?v=9614602'
 // 2026-12-22 the look (사용자 "모찌도 퀄리티 높일수 없어?"; the way the IT session refined 단우's face): soft shading, no ink outline, and the
 // surface of each part painted in the shader from its own coordinates: no picture files, no extra draw calls.
 const PAINT = {

@@ -6,7 +6,7 @@ export const audio = {
   ctx: null, master: null, musicGain: null, sfxGain: null, noise: null, log: [], buf: {}, musicOn: false, timer: 0, step: 0, nextT: 0, quiet: false,
   vol: { music: 0.6, sfx: 0.8, live: true },
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume()?.catch?.(() => {}); return } // iOS also says 'interrupted', after a call or an app switch
     const Ctx = window.AudioContext || window.webkitAudioContext
     if (!Ctx) return
     const c = this.ctx = new Ctx()

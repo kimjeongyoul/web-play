@@ -1,22 +1,22 @@
 // Mochi Baseball: drawing, feel, cameras, the flow of a match, screens, settings, the portal bridge. The rules live in sim.js.
-import { makeVoxelKid } from './voxel.js?v=dd7e3a6'
-import { numberTextures, THREE, makeKid, wearGear, teamMats, setVariant, setMood, POSE, PFORMS, BFORMS, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=dd7e3a6'
-import { buildStadium } from './stadium.js?v=dd7e3a6'
-import { K, ZONE, useZone, zoneScale, platoon, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, locOf, aiPitch, MAGIC, magicOf, magicPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, botGaugeU, extend, fenceR } from './sim.js?v=dd7e3a6'
-import { TEAMS, LEAGUES, MINE, rivalSide, mySide, myLineup, lineupOf } from './teams.js?v=dd7e3a6'
+import { makeVoxelKid } from './voxel.js?v=9614602'
+import { numberTextures, THREE, makeKid, wearGear, teamMats, setVariant, setMood, POSE, PFORMS, BFORMS, makeBall, UMP_LOOK, basic, BALL_S, BOX, DISC, SHADOW_MAT } from './kid.js?v=9614602'
+import { buildStadium } from './stadium.js?v=9614602'
+import { K, ZONE, useZone, zoneScale, platoon, BASES, FIELDERS, PITCH, TYPES, makePitch, pitchPos, crossNow, inZone, locOf, aiPitch, MAGIC, magicOf, magicPitch, aiSwing, playerSwing, resolvePlay, newMatch, batterOf, countPitch, advance, nextBatter, starsOf, throwAt, qualityOf, botPitch, GAUGE, gaugeSweep, needleAt, gaugeResult, botSwing, botGaugeU, extend, fenceR } from './sim.js?v=9614602'
+import { TEAMS, LEAGUES, MINE, rivalSide, mySide, myLineup, lineupOf } from './teams.js?v=9614602'
 import { STATS, PMAX, DRILLS, DRILL_KEYS, TR, fresh, meanF, capOf, medalOf, gainOf, grow, costOf, matchCoins, nextDrill, levelOf, LV, SIDE_STATS, sidesOf, trainedPit, trainedLineup, winKOf, ringOf, eyeOf, kingsTrain, GEAR, GEAR_KEYS, GEAR_LV, gearCost, gearP, gearAdd,
-  bullpenMitt, bullpenSweep, scoreMitt, LT, ltSweep, ltScore, ltNext, spinType, spinSweep, spinMitt, SPIN_GREEN, scoreSpin, tossPitch, scoreToss, bpPitch, bpScore, BP_FLAGS, TRACK_PIT, trackDot, scoreTrack } from './train.js?v=dd7e3a6'
-import { TEXT, LANGS } from './text.js?v=dd7e3a6'
-import { autoHalf, AUTO_SKILL } from './auto.js?v=dd7e3a6'
-import { EV, evKind, evStart, evResult } from './events.js?v=dd7e3a6'
-import { SEASON, newSeason, recordMine, table, regularDone, myPlace, finalOf, tierSide, tierCoins } from './season.js?v=dd7e3a6'
-import { audio } from './sound.js?v=dd7e3a6'
-import { drawGrip, drawThrow, drawBreak, SPIN, SEAM_AXIS } from './grip.js?v=dd7e3a6'
-import { NOTES } from './notes.js?v=dd7e3a6'
-import { GOALS, ST0, BOARDS, LOCAL_BOARD } from './goals.js?v=dd7e3a6'
-import { PERKS, PERK_KEYS, batMod, pitMod, perksOwed, perkDeal, perkClean } from './perks.js?v=dd7e3a6'
+  bullpenMitt, bullpenSweep, scoreMitt, LT, ltSweep, ltScore, ltNext, spinType, spinSweep, spinMitt, SPIN_GREEN, scoreSpin, tossPitch, scoreToss, bpPitch, bpScore, BP_FLAGS, TRACK_PIT, trackDot, scoreTrack } from './train.js?v=9614602'
+import { TEXT, LANGS } from './text.js?v=9614602'
+import { autoHalf, AUTO_SKILL } from './auto.js?v=9614602'
+import { EV, evKind, evStart, evResult } from './events.js?v=9614602'
+import { SEASON, newSeason, recordMine, table, regularDone, myPlace, finalOf, tierSide, tierCoins } from './season.js?v=9614602'
+import { audio } from './sound.js?v=9614602'
+import { drawGrip, drawThrow, drawBreak, SPIN, SEAM_AXIS } from './grip.js?v=9614602'
+import { NOTES } from './notes.js?v=9614602'
+import { GOALS, ST0, BOARDS, LOCAL_BOARD } from './goals.js?v=9614602'
+import { PERKS, PERK_KEYS, batMod, pitMod, perksOwed, perkDeal, perkClean } from './perks.js?v=9614602'
 
-const BUILD = 'dd7e3a6'
+const BUILD = '9614602'
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug'), TURBO = Math.max(1, +Q.get('turbo') || 1) // ?turbo=6: the check tool plays six times faster
 // the kids' look: 'round' (live default) or 'voxel'; ?chars=voxel / ?chars=round overrides it (2026-11-29 the user is choosing)
 const CHARS_DEFAULT = 'round', CHARS = Q.get('chars') === 'voxel' || Q.get('chars') === 'round' ? Q.get('chars') : CHARS_DEFAULT
@@ -41,9 +41,16 @@ save.gear = Object.fromEntries(GEAR_KEYS.map((k) => [k, Math.max(0, Math.min(GEA
 save.armRest = !!save.armRest; save.trDone = Array.isArray(save.trDone) ? save.trDone.filter((k) => DRILLS[k]) : []; save.drills = +save.drills || 0
 // goals (goals.js): counters and the goals whose coins were taken
 // 12-13 map seasons (season.js TIER): save.tier = the season on the map now; Season 1 keeps save.stars / save.gold, Season n ≥ 2 its own in save.tiers[n]
-save.tiers = save.tiers && typeof save.tiers === 'object' ? save.tiers : {}; for (const n in save.tiers) { const o = save.tiers[n]; if (!o || typeof o !== 'object') delete save.tiers[n]; else { o.stars = o.stars && typeof o.stars === 'object' ? o.stars : {}; o.gold = o.gold && typeof o.gold === 'object' ? o.gold : {} } }
+// a part of the wrong shape becomes empty (12-22: "stars": null stopped the page on the loading screen); the good parts stay as they are
+const partOf = (o, ok = () => true) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).filter(([, v]) => ok(v))), isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
+const starsOk = (o) => { o.stars = partOf(o.stars, Number.isFinite); o.gold = partOf(o.gold, Array.isArray) }
+starsOk(save); save.tiers = partOf(save.tiers, isObj); for (const n in save.tiers) starsOk(save.tiers[n])
+save.season = partOf(save.season, (s) => isObj(s) && Number.isFinite(s.lg) && Number.isFinite(s.n) && isObj(s.mine) && Object.values(s.mine).every(isObj) && Array.isArray(s.others) && s.others.every(isObj)) // a broken season starts over
+if (save.cup) save.cup = [0, 1, 2].map((i) => Math.max(0, Math.floor(+save.cup[i] || 0)))
+if (!TEAMS[save.sel]) save.sel = 0; if (!TYPES.includes(save.type)) save.type = 'fb'; save.runs = +save.runs || 0
+for (const [k, v] of [['music', 0.6], ['sfx', 0.8]]) if (!Number.isFinite(save[k])) save[k] = v
 save.perks = { pit: perkClean('pit', save.perks && save.perks.pit), bat: perkClean('bat', save.perks && save.perks.bat) }
-save.st = Object.fromEntries(Object.keys(ST0).map((k) => [k, Math.max(0, Math.floor(+(save.st && save.st[k]) || 0))])); save.goals = save.goals && typeof save.goals === 'object' ? save.goals : {}
+save.st = Object.fromEntries(Object.keys(ST0).map((k) => [k, Math.max(0, Math.floor(+(save.st && save.st[k]) || 0))])); save.goals = partOf(save.goals)
 const writeSave = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)) } catch {} }
 let lang = TEXT[Q.get('lang')] ? Q.get('lang') : TEXT[save.lang] ? save.lang : String(navigator.language || 'en').startsWith('ko') ? 'ko' : 'en'
 const t = (key, vars) => { let s = TEXT[lang][key] ?? TEXT.en[key] ?? key; if (vars) for (const k in vars) s = s.replace('{' + k + '}', vars[k]); return s }
@@ -66,36 +73,71 @@ const platform = {
   async init() {
     const bridge = window.bridge
     if (!bridge || window.__noBridge) return
+    // A portal that never answers must not keep the loading screen up (12-22): the game starts without it, and takes it in when it comes.
+    // The save lives only on this device (writeSave), so a late portal has nothing to bring or to overwrite.
+    const starting = this.start(bridge)
+    await Promise.race([starting, new Promise((res) => setTimeout(res, 8000))])
+    if (!this.ready) starting.then(() => {
+      if (!this.ready || !this.shown) return // still loading: boot does the rest
+      applyVolume(); if (game.state === 'over') moreLabel()
+      this.message('game_ready'); if (game.state === 'run') this.message('gameplay_started')
+    })
+  },
+  shown: false, // the loading screen is gone
+  async start(bridge) {
     try {
       bridge.engine = 'javascript'
       await bridge.initialize()
       this.ready = true
       this.audioOn = bridge.platform.isAudioEnabled !== false
       const E = bridge.EVENT_NAME
-      bridge.platform.on(E.AUDIO_STATE_CHANGED, (on) => { this.audioOn = on; applyVolume() })
+      bridge.platform.on(E.AUDIO_STATE_CHANGED, (on) => { if (!on && this.ghost) return; this.audioOn = on; applyVolume() })
       // a pause that comes with our own ad only holds the game (the ad closing ends it); any other pause opens the pause screen
-      bridge.platform.on(E.PAUSE_STATE_CHANGED, (on) => { this.paused = on; applyVolume(); if (on && !this.adPending && !this.adOpen) pauseRun() })
+      bridge.platform.on(E.PAUSE_STATE_CHANGED, (on) => { if (on && this.ghost) return; this.paused = on; applyVolume(); if (on && !this.adPending && !this.adOpen) pauseRun() })
       bridge.advertisement.on(E.INTERSTITIAL_STATE_CHANGED, (s) => this.onAd(s))
       bridge.advertisement.on(E.REWARDED_STATE_CHANGED, (s) => this.onReward(s))
-      if (!Q.get('lang') && !save.lang) { const l = String(bridge.platform.language || '').slice(0, 2); if (TEXT[l]) lang = l }
+      if (game.state === 'load' && !Q.get('lang') && !save.lang) { const l = String(bridge.platform.language || '').slice(0, 2); if (TEXT[l]) lang = l }
     } catch (error) { console.warn('bridge', error) }
   },
   // the portal may pause the game when an ad opens and never send the resume: the ad closing (or failing) always ends that pause
-  clearAd() { this.adOpen = false; this.adPending = false; this.paused = false; applyVolume(); last = performance.now() },
+  clearAd() { this.adOpen = false; this.adPending = false; this.paused = false; this.showWait(); applyVolume(); last = performance.now() },
+  openedAt: 0, audioWas: true, ghost: false,
+  adOpened() { if (!this.adOpen) { this.audioWas = this.audioOn; this.openedAt = performance.now() } this.ghost = false; this.adOpen = true; this.showWait(); applyVolume() },
   onAd(state) {
-    if (state === 'opened') { this.adOpen = true; applyVolume() }
+    if (state === 'opened') this.adOpened()
     if (state === 'closed' || state === 'failed') { this.clearAd(); this.afterAd() }
   },
-  rewardDone: null, rewarded: false,
+  // One rewarded request at a time: Bridge ignores a second one without a word while the first is loading or open (12-22).
+  // late = the buttons were given back but the ad may still open, and then it pays once; told = the player already heard there is no ad
+  req: null,
+  adBusy() { return this.adOpen || (!!this.req && !this.req.late) },
+  showWait() { $('result').classList.toggle('wait', this.adBusy()) }, // the result screen takes no presses meanwhile
+  settle(ok) { const r = this.req; if (!r) return; this.req = null; clearTimeout(r.timer); this.showWait(); if (ok || !r.told) r.done(ok) },
+  letGo(why) { const r = this.req; r.late = true; this.clearAd(); if (!r.told) { r.told = true; r.done(false, why) } },
   onReward(state) {
-    if (state === 'opened') { this.adOpen = true; applyVolume() }
-    if (state === 'rewarded') this.rewarded = true
-    if (state === 'closed' || state === 'failed') {
-      this.clearAd(); clearTimeout(this.rewWait)
-      const done = this.rewardDone; this.rewardDone = null
-      const end = () => { const ok = this.rewarded; this.rewarded = false; done?.(ok) }
-      if (state === 'closed' && !this.rewarded && done) setTimeout(end, 500); else end()
+    const r = this.req
+    if (state === 'opened') {
+      if (r) { if (r.late) pauseRun(); r.late = false; clearTimeout(r.timer) } // a late ad over a new match: the pause screen waits behind it
+      this.adOpened()
     }
+    if (state === 'rewarded') {
+      if (!this.adOpen) this.ghost = true // the ad is gone, but Bridge pauses and mutes the game again with this signal
+      if (r) { r.rewarded = true; if (r.closed || (r.late && !this.adOpen)) this.settle(true) }
+    }
+    if (state === 'closed' || state === 'failed') {
+      this.clearAd(); if (!r) return
+      if (r.rewarded || state === 'failed') { this.settle(r.rewarded); return }
+      // some hosts send 'rewarded' after 'closed': wait 500 ms before calling it a miss
+      r.closed = true; r.late = false; this.showWait(); clearTimeout(r.timer); r.timer = setTimeout(() => { if (this.req === r) this.settle(false) }, 500)
+    }
+  },
+  // The portal never said the ad closed: a press that lands on the game itself means the ad is gone (not in its first 5 s; an ad drawn
+  // over the page gets its own presses). A reward that still comes later is paid.
+  wake(e) {
+    if (!this.adOpen || performance.now() - this.openedAt < 5000 || !e.target.closest?.('#view, #hud, .screen, #perk, #note')) return
+    this.audioOn = this.audioWas; this.clearAd(); this.afterAd()
+    const r = this.req; if (!r) return
+    if (r.rewarded) this.settle(true); else { r.closed = true; this.letGo('lost') }
   },
   lastAd: 0, adNext: null, since: 0, // since = page time the visit started (performance.now() starts at 0)
   afterAd() { const next = this.adNext; this.adNext = null; clearTimeout(this.adWait); next?.() },
@@ -109,12 +151,15 @@ const platform = {
     try { window.bridge.advertisement.showInterstitial() } catch { this.clearAd(); this.afterAd() }
   },
   rewardedAd(done) {
-    if (!this.ready || this.rewardDone) { done(false); return }
-    this.rewardDone = done; this.rewarded = false; this.lastAd = Date.now(); this.adPending = true
-    this.rewWait = setTimeout(() => { if (!this.adOpen && this.rewardDone) { const d = this.rewardDone; this.rewardDone = null; this.clearAd(); d(false) } }, 4000) // no ad came
-    try { window.bridge.advertisement.showRewarded() } catch { clearTimeout(this.rewWait); this.rewardDone = null; this.clearAd(); done(false) }
+    if (!this.ready || this.adBusy()) { done(false); return }
+    if (this.req) clearTimeout(this.req.timer) // a request with no answer gives way to the new press: the ad that comes pays what was asked last
+    const r = this.req = { done, timer: 0, rewarded: false, closed: false, late: false, told: false }; this.lastAd = Date.now(); this.adPending = true; this.showWait()
+    r.timer = setTimeout(() => { if (this.req !== r) return; if (r.rewarded) { this.clearAd(); this.settle(true) } else this.letGo('timeout') }, 4000) // no ad came: give the buttons back, keep the request
+    try { window.bridge.advertisement.showRewarded() } catch { this.clearAd(); this.settle(false) }
   },
 }
+addEventListener('pointerdown', (e) => platform.wake(e), true)
+for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => audio.unlock(), true) // any touch brings the sound back (iOS takes only some of these)
 function applyVolume() {
   audio.vol.music = save.music; audio.vol.sfx = save.sfx
   audio.vol.live = platform.audioOn && !platform.adOpen && !platform.paused && !document.hidden && !Q.has('mute')
@@ -585,7 +630,7 @@ function stepFlight(dt) {
     const fing = !drill && save.tutBat === 0 && !fl.swung && left > -0.05 && left <= 0.16
     $('tapFinger').classList.toggle('on', fing); if (fing) { tapV.copy(ring.position).project(camera); $('tapFinger').style.left = ((tapV.x + 1) / 2 * innerWidth) + 'px'; $('tapFinger').style.top = ((1 - tapV.y) / 2 * innerHeight) + 'px'; hint('hintTap') }
     if (game.auto && fl.autoAt > 0 && fl.t >= fl.autoAt) swing()
-    if (fl.swung && !fl.done && fl.t >= fl.contactAt) {
+    if (fl.swung && !fl.done && (fl.t >= fl.contactAt || u >= U_END)) { // a fast ball reaches the mitt before contactAt: a tap made before that is still judged
       fl.done = true
       if (!drill || drill.key !== 'track') { // pitch tracking: only the swing / take counts, the ball goes on to the mitt
         const bt = batterOf(M), bm = drill ? null : batMod(save.perks.bat, M, p) // 12-13 my batter's traits at this count (perks.js)
@@ -715,7 +760,7 @@ function rainCheck() {
   const r = game.rain; if (!r || !r.on || drill || !M || M.over || M.inning - 1 < Math.ceil(M.reg * RAIN.from)) return false
   const at = M.inning + (M.half ? 'b' : 't')
   if (!r.heavy && (r.force === 'heavy' || r.force === 'call' || Math.random() < RAIN.heavy)) { r.heavy = r.news = true; stadium.setRain(2); r.log.push('heavy@' + at); audio.play('aw', 0.4) }
-  if (!r.heavy || M.score[1] >= M.score[0] || !(r.force === 'call' || Math.random() < RAIN.call)) return false
+  if (!r.heavy || M.more || M.score[1] >= M.score[0] || !(r.force === 'call' || Math.random() < RAIN.call)) return false
   r.force = null; r.news = false; r.log.push('called@' + at); M.over = true; M.result = 'lose'; M.rain = true
   updateHud(); hideCard(); hint(''); camMode('intro'); evBand(t('rainCold'), t('rainColdSub'), 'risk'); audio.play('whistle', 1.2); audio.play('aw'); stadium.cheer = 0.3; setPhase('rain')
   return true
@@ -886,11 +931,12 @@ function endRun(done = true) {
   platform.track('match_done', { team: id, result: M.result, us: M.score[1], them: M.score[0], stars: s.stars, coins })
 }
 // 12-05 the season (season.js): my first result against a team counts; the final ends the season (a cup, coins, the next season)
-function seasonOf(lg) { save.season ||= {}; const k = save.tier > 1 ? lg + 't' + save.tier : lg; return (save.season[k] ||= newSeason(lg)) } // a league season per map season
+const seasonKey = (lg) => (save.tier > 1 ? lg + 't' + save.tier : lg) // a league season per map season: every read and write of save.season goes through this key
+function seasonOf(lg) { save.season ||= {}; return (save.season[seasonKey(lg)] ||= newSeason(lg)) }
 function seasonAfter(id) {
   const lg = rv.lg, s = seasonOf(lg)
   if (game.final) {
-    const win = M.result === 'win'; save.season[lg] = newSeason(lg, s.n + (win ? 1 : 0))
+    const win = M.result === 'win'; save.season[seasonKey(lg)] = newSeason(lg, s.n + (win ? 1 : 0))
     if (win) { save.cup ||= [0, 0, 0]; save.cup[lg]++; save.coins += SEASON.prize(lg); setTimeout(() => toast(t('champ') + ` · +${SEASON.prize(lg)}`, true), 900) }
     else setTimeout(() => toast(t('finLost')), 900)
     platform.track('season_final', { lg, n: s.n, result: M.result }); return
@@ -910,18 +956,26 @@ function renderTable(lg) {
   else if (f) foot = `<p class="tblNote">${t('finOut', { a: tmName(f.a), sa: f.sa, sb: f.sb, b: tmName(f.b) })}</p><button class="go" id="reSeason">${t('reSeason')}</button>`
   body.innerHTML = `<div class="rkList">${rows}</div>${foot}`
   body.querySelector('#finalGo')?.addEventListener('click', () => { audio.play('click'); $('panel').classList.add('hide'); startRun(f.rival, true) })
-  body.querySelector('#reSeason')?.addEventListener('click', () => { audio.play('click'); save.season[lg] = newSeason(lg, s.n); writeSave(); $('panel').classList.add('hide'); showTitle() })
+  body.querySelector('#reSeason')?.addEventListener('click', () => { audio.play('click'); save.season[seasonKey(lg)] = newSeason(lg, s.n); writeSave(); $('panel').classList.add('hide'); showTitle() })
 }
 function toMap() { platform.message('gameplay_stopped'); hideAll(); $('banner').className = ''; hideCard(); game.state = 'title'; applyVolume(); showTitle() }
 function pauseRun() { if (game.state !== 'run') return; game.state = 'pause'; aim.on = false; renderPause(); $('pause').classList.remove('hide'); platform.message('gameplay_stopped') }
 function resumeRun() { if (game.state !== 'pause') return; platform.paused = false; audio.unlock(); $('pause').classList.add('hide'); game.state = 'run'; applyVolume(); last = performance.now(); platform.message('gameplay_started') }
 // "one more inning" after a loss or a draw: a rewarded ad on a portal, free once per match on the web
 function oneMore() {
-  const give = () => { extend(M); hideAll(); $('hud').classList.remove('hide'); game.state = 'run'; mySet.bat.bat.visible = true; applyVolume(); beginHalf(); platform.message('gameplay_started'); platform.track('one_more', { team: rv.id }) }
+  const give = () => { extend(M); M.more = true; hideAll(); $('hud').classList.remove('hide'); game.state = 'run'; mySet.bat.bat.visible = true; applyVolume(); beginHalf(); platform.message('gameplay_started'); platform.track('one_more', { team: rv.id }) }
   if (!platform.ready) { if (!game.freeMore) return; game.freeMore = false; give(); return }
-  $('moreBtn').disabled = true
-  platform.rewardedAd((ok) => { $('moreBtn').disabled = false; if (ok) give(); else toast(t('noAd')) })
+  if (save.moreFree) { save.moreFree = false; writeSave(); give(); return }
+  const m = M; $('moreBtn').disabled = true
+  platform.rewardedAd((ok, why) => {
+    $('moreBtn').disabled = false
+    if (!ok) { if (why !== 'lost') toast(t('noAd')); return }
+    if (M === m && game.state === 'over') { give(); return }
+    save.moreFree = true; writeSave(); moreLabel(); toast(moreText()) // the ad came after the player left that match: the next one is free
+  })
 }
+const moreText = () => t('oneMore') + (platform.ready && save.moreFree ? ' · ' + t('free') : '')
+const moreLabel = () => { $('moreBtn').textContent = moreText() }
 
 function simulate(dt) {
   game.time += dt; game.pt += dt; game.frameDt += dt
@@ -1019,10 +1073,11 @@ const letGo = (e) => { if (!aim.on || game.phase !== 'aim' || game.state !== 'ru
 view.addEventListener('pointerup', letGo); view.addEventListener('pointercancel', () => { aim.on = false })
 $('pitches').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.unlock(); audio.play('click'); selectType(b.dataset.type); writeSave(); if ((game.phase === 'aim' || game.phase === 'up') && !drill) $('grip').classList.remove('hide') } })
 addEventListener('keydown', (e) => {
+  if (e.repeat) { if (e.code === 'Space' && game.state === 'run') e.preventDefault(); return } // a held key is one press (12-22)
   if (game.state !== 'run') { if (e.code === 'Escape' && game.state === 'pause') resumeRun(); return }
   if (e.code === 'Space') { e.preventDefault(); if (game.phase === 'flight') swing(); else if (game.phase === 'gauge') stopGauge(); else game.skip = true }
   else if (e.code === 'Escape' || e.code === 'KeyP') pauseRun()
-  else if (/^Digit[1-8]$/.test(e.code)) selectType(TYPES[+e.code.slice(5) - 1])
+  else if (/^Digit[1-8]$/.test(e.code) && !$('pitches').classList.contains('hide')) selectType(TYPES[+e.code.slice(5) - 1])
 })
 
 // ---------------------------------------------------------------- screens
@@ -1181,19 +1236,22 @@ function showResult(s, old, coins = 0) {
   $('nextBtn').textContent = nx.fin ? t('finalGo') : t('nextGame')
   $('retryBtn').textContent = t('retry'); $('retryBtn').classList.toggle('hide', nx.i === game.team && !nx.fin); $('mapBtn').textContent = t('map'); $('mapBtn').classList.remove('hide')
   const more = !win && M.inning < M.reg + K.EXTRA + 2 && !M.mercy && !M.rain && (platform.ready || game.freeMore)
-  $('moreBtn').classList.toggle('hide', !more); $('moreBtn').textContent = t('oneMore')
+  $('moreBtn').classList.toggle('hide', !more); moreLabel()
   setTimeout(() => { if (game.state === 'over') perkCheck() }, 1700) // a new Lv: the trait cards after the stars
 }
+$('result').addEventListener('click', (e) => { if (platform.adBusy()) { e.stopPropagation(); e.preventDefault() } }, true) // an ad was asked for: nothing else until it answers
 $('nextBtn').addEventListener('click', () => { audio.play('click'); const nx = game.next || nextMatch(); if (nx.tier) save.tier = nx.tier; if (!nx.fin) save.sel = nx.i; writeSave(); platform.interstitial(() => startRun(nx.i, nx.fin)) })
 $('retryBtn').addEventListener('click', () => { audio.play('click'); const i = game.team; platform.interstitial(() => startRun(i)) })
 $('mapBtn').addEventListener('click', () => { audio.play('click'); toMap() })
 $('moreBtn').addEventListener('click', () => { audio.play('click'); oneMore() })
 $('coinAd').addEventListener('click', () => {
   const b = $('coinAd'), n = +b.dataset.n || 0; if (b.disabled || game.x2 || !n) return
-  audio.play('click'); b.disabled = true
-  platform.rewardedAd((ok) => {
-    if (!ok) { b.disabled = false; toast(t('noAd')); return }
-    game.x2 = true; save.coins += n; writeSave(); audio.play('score'); $('resCoinN').textContent = t('tr_coin', { n: n * 2 }); b.textContent = t('coinX2done'); platform.track('coins_x2', { coins: n })
+  const m = M; audio.play('click'); b.disabled = true
+  platform.rewardedAd((ok, why) => {
+    if (!ok) { b.disabled = false; if (why !== 'lost') toast(t('noAd')); return }
+    save.coins += n; if (M === m) game.x2 = true; writeSave(); audio.play('score'); platform.track('coins_x2', { coins: n })
+    if (M !== m || game.state !== 'over') { toast(t('tr_coin', { n })); return } // a late ad: that match's result is gone
+    b.disabled = true; $('resCoinN').textContent = t('tr_coin', { n: n * 2 }); b.textContent = t('coinX2done')
   })
 })
 $('resTrain').addEventListener('click', () => { audio.play('click'); showHub() })
@@ -1548,7 +1606,7 @@ function optRows(host, again) {
   const slide = (label, key) => { const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = `<span>${label}</span><input type="range" min="0" max="100" value="${Math.round(save[key] * 100)}">`; d.querySelector('input').addEventListener('input', (e) => { audio.unlock(); save[key] = e.target.value / 100; applyVolume(); writeSave(); if (key === 'sfx') audio.play('tick') }); host.appendChild(d) }
   host.innerHTML = ''; const onoff = [[1, t('on')], [0, t('off')]]
   slide(t('music'), 'music'); slide(t('sfx'), 'sfx')
-  seg(t('lang'), Object.entries(LANGS), lang, (v) => { lang = v; save.lang = v; if (M && rv) setupHud() })
+  seg(t('lang'), Object.entries(LANGS), lang, (v) => { lang = v; save.lang = v; if (M && rv) { const now = aim.type, mine = save.type; setupHud(); selectType(now); save.type = mine } }) // the pitch in hand stays (a drill has its own)
   // 12-05 the role can be changed here too (a match already going keeps its role; the next one takes the new one)
   seg(t('myPl'), [['pit', t('roleP')], ['bat', t('roleB')], ['both', t('roleBoth')]], save.role || 'both', (v) => { setRole(v); if ($('title') && !$('title').classList.contains('hide')) renderSel() })
   seg(t('hand'), [['R', t('handR')], ['L', t('handL')]], save.hand === 'L' ? 'L' : 'R', (v) => { save.hand = v; if (aim.type) showGrip(aim.type) })
@@ -1614,7 +1672,7 @@ async function boot() {
   rv = rivalSide(0); rvSet = makeSet(rv.look, rv); M = newMatch(rv, me); setSides(); batterIn(); camMode('bat'); stepCamera(0); renderer.render(scene, camera)
   told = new Set(GOALS.filter((g) => goalVal(g) >= g.n).map((g) => g.id))
   showTitle()
-  requestAnimationFrame((now) => { last = now; frame(now); $('loading').classList.add('gone'); setTimeout(() => $('loading').remove(), 400); platform.message('game_ready'); console.log(`MOCHI READY ${Math.round(performance.now())}ms`) })
+  requestAnimationFrame((now) => { last = now; frame(now); $('loading').classList.add('gone'); setTimeout(() => $('loading').remove(), 400); platform.shown = true; platform.message('game_ready'); console.log(`MOCHI READY ${Math.round(performance.now())}ms`) })
 }
 boot()
 

@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="build" content="dd7e3a6">
+<meta name="build" content="9614602">
 <title>Mochi Baseball</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=dd7e3a6">
-<link rel="modulepreload" href="vendor/three.module.min.js?v=dd7e3a6">
-<link rel="modulepreload" href="game.js?v=dd7e3a6">
-<link rel="modulepreload" href="kid.js?v=dd7e3a6">
-<link rel="modulepreload" href="voxel.js?v=dd7e3a6">
-<link rel="modulepreload" href="stadium.js?v=dd7e3a6">
-<link rel="modulepreload" href="sim.js?v=dd7e3a6">
-<link rel="modulepreload" href="teams.js?v=dd7e3a6">
-<link rel="modulepreload" href="text.js?v=dd7e3a6">
-<link rel="modulepreload" href="sound.js?v=dd7e3a6">
-<link rel="modulepreload" href="grip.js?v=dd7e3a6">
-<link rel="modulepreload" href="notes.js?v=dd7e3a6">
-<link rel="modulepreload" href="train.js?v=dd7e3a6">
-<link rel="modulepreload" href="goals.js?v=dd7e3a6">
-<link rel="modulepreload" href="perks.js?v=dd7e3a6">
+<link rel="stylesheet" href="style.css?v=9614602">
+<link rel="modulepreload" href="vendor/three.module.min.js?v=9614602">
+<link rel="modulepreload" href="game.js?v=9614602">
+<link rel="modulepreload" href="kid.js?v=9614602">
+<link rel="modulepreload" href="voxel.js?v=9614602">
+<link rel="modulepreload" href="stadium.js?v=9614602">
+<link rel="modulepreload" href="sim.js?v=9614602">
+<link rel="modulepreload" href="teams.js?v=9614602">
+<link rel="modulepreload" href="text.js?v=9614602">
+<link rel="modulepreload" href="sound.js?v=9614602">
+<link rel="modulepreload" href="grip.js?v=9614602">
+<link rel="modulepreload" href="notes.js?v=9614602">
+<link rel="modulepreload" href="train.js?v=9614602">
+<link rel="modulepreload" href="goals.js?v=9614602">
+<link rel="modulepreload" href="perks.js?v=9614602">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -113,15 +113,17 @@
 <script>
 (function () {
   var started = false
-  function go() { if (started) return; started = true; var s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=dd7e3a6'; document.body.appendChild(s) }
+  function go() { if (started) return; started = true; var s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=9614602'; document.body.appendChild(s) }
   // The portal bridge is only loaded inside a portal (an iframe) or with ?bridge: a plain web address never reaches Playgama.
   var want = /[?&]bridge/.test(location.search) || (window.self !== window.top && !/[?&]nobridge/.test(location.search))
   if (!want) { window.__noBridge = true; go(); return }
-  function local() { var s = document.createElement('script'); s.src = 'playgama-bridge.js'; s.onload = go; s.onerror = go; document.head.appendChild(s) }
+  // the copy the game uses: a CDN copy landing after the local one must not replace it (12-22)
+  var used = null
+  function local() { var s = document.createElement('script'); s.src = 'playgama-bridge.js'; s.onload = s.onerror = function () { used = window.bridge; go() }; document.head.appendChild(s) }
   var cdn = document.createElement('script'), done = false
   var timer = setTimeout(function () { if (!done) { done = true; local() } }, 2000)
   cdn.src = 'https://bridge.playgama.com/v2/stable/playgama-bridge.js'
-  cdn.onload = function () { if (!done) { done = true; clearTimeout(timer); go() } }
+  cdn.onload = function () { if (used) { window.bridge = used; return } if (!done) { done = true; clearTimeout(timer); go() } }
   cdn.onerror = function () { if (!done) { done = true; clearTimeout(timer); local() } }
   document.head.appendChild(cdn)
 })()
