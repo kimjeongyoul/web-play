@@ -1,6 +1,7 @@
 // Gulp Town: a hungry hole eats a town. One drag to play; a run lasts 70 s; gold buys a bigger next run.
 import * as THREE from './vendor/three.module.min.js'
 import { MODELS } from './models.js'
+import { groundLook, buildLook, shopFront } from './look.js'
 
 const Q = new URLSearchParams(location.search)
 const BUILD = '2026-11-23' // sent with every Playgama event, to compare builds
@@ -625,7 +626,7 @@ addEventListener('pointerdown', () => audio.unlock(), true); addEventListener('k
 
 // ---------------------------------------------------------------- towns
 const THEMES = [
-  { grass: '#7fd65a', grass2: '#6fca4f', road: '#6b6f80', walk: '#d9d2c0', sky: 0x8fe0ff, fog: 0xbfeeff, leaf: [0x3fb54a, 0xf2a33a, 0xe86a3a], walls: [0xfff0d6, 0xffd6a5, 0xcfe8ff, 0xffc2d4, 0xd6f5c9], roofs: [0xe2574c, 0x4a7be0, 0xf0a030], goal: 8000 },
+  { lawn: true, grass: '#7fd65a', grass2: '#6fca4f', road: '#6b6f80', walk: '#d9d2c0', sky: 0x8fe0ff, fog: 0xbfeeff, leaf: [0x3fb54a, 0xf2a33a, 0xe86a3a], walls: [0xfff0d6, 0xffd6a5, 0xcfe8ff, 0xffc2d4, 0xd6f5c9], roofs: [0xe2574c, 0x4a7be0, 0xf0a030], goal: 8000 },
   { grass: '#f3dc9c', grass2: '#ecd28c', road: '#7d8aa0', walk: '#fff1c9', sky: 0x62d4ff, fog: 0xc8f4ff, leaf: [0x2fc58f, 0x46d19a, 0xf7c548], walls: [0xffffff, 0xbdf2ff, 0xffe29a, 0xffc7b8, 0xd1f7e6], roofs: [0x18a9c9, 0xff7a59, 0xffc145], goal: 75000 },
   { grass: '#e9f4ff', grass2: '#dcecfb', road: '#8d9ab5', walk: '#ffffff', sky: 0xa8d6ff, fog: 0xe6f4ff, leaf: [0x2e8b7a, 0xffffff, 0x4aa7a0], walls: [0xf5e6d3, 0xb78e6a, 0xd8e6f5, 0xe7bcbc, 0xc8d8c8], roofs: [0xffffff, 0xeef6ff, 0xdfeaf6], goal: 112500 },
   { grass: '#ffc4e1', grass2: '#ffb3d9', road: '#a86fd1', walk: '#fff0a8', sky: 0xffd1f0, fog: 0xffe8f7, leaf: [0xff5da2, 0x6fe3d2, 0xffd23f], walls: [0xfff4fb, 0xc7f5ee, 0xfff2a8, 0xffb8d9, 0xd9c7ff], roofs: [0xff4f8b, 0x7b4dff, 0x2ee6a6], goal: 140600 },
@@ -717,7 +718,10 @@ function kenney(name, wall = null, roof = null) {
     COLOR.set(wall)
     for (let i = 0; i < col.length; i += 3) {
       const r = col[i], g = col[i + 1], b = col[i + 2]
-      if (Math.min(r, g, b) > 0.45 && Math.max(r, g, b) - Math.min(r, g, b) < 0.06) { const k = r; col[i] = COLOR.r * k; col[i + 1] = COLOR.g * k; col[i + 2] = COLOR.b * k }
+      // One shade per surface: the bake gave the two triangles of a wall or a window slightly different shades (218 and 250), which
+      // showed as white and green triangles on one wall. Glass gets one colour too; the city look (look.js) finds it by that colour.
+      if (Math.min(r, g, b) > 0.45 && Math.max(r, g, b) - Math.min(r, g, b) < 0.16) { const k = 0.9; col[i] = COLOR.r * k; col[i + 1] = COLOR.g * k; col[i + 2] = COLOR.b * k }
+      else if (b > r * 1.5 && b > 0.7) { col[i] = 0.34; col[i + 1] = 0.54; col[i + 2] = 0.9 }
     }
   }
   // The suburban kit's roofs are all green; from above the roof is most of a house, so give it the town's roof colour.
@@ -771,6 +775,7 @@ function buildKinds(theme) {
   }
   if (theme.kit) { const kit = KITS[theme.kit](theme); for (const k in kit) K[k] = { r: K[k].r, tint: !!kit[k].tint, parts: kit[k].parts }; return K }
   if (!CLASSIC) for (const base in VARIANTS) VARIANTS[base].forEach((name, i) => { K[name] = { r: K[base].r, base, tint: base === 'tower' || base === 'sky', shadow: true, geometry: kenney(name, base === 'car' || base === 'bus' ? null : theme.walls[(i * 2 + base.length) % theme.walls.length], base === 'car' || base === 'bus' ? null : theme.roofs[(i + base.length) % theme.roofs.length]) } })
+  if (!CLASSIC) VARIANTS.shop.forEach((name, i) => { const g = K[name].geometry; g.computeBoundingBox(); K[name].geometry = merge([g, ...shopFront(g.boundingBox, i, { box, ball })]) })
   return K
 }
 
@@ -989,7 +994,7 @@ function groundTexture(theme) {
 
 function clearWorld() {
   for (const name in world.meshes) { const m = world.meshes[name]; scene.remove(m); m.geometry.dispose() }
-  if (world.ground) { scene.remove(world.ground); world.ground.material.map.dispose() }
+  if (world.ground) { scene.remove(world.ground); world.ground.material.map?.dispose(); world.ground.material.dispose() }
   if (world.shadow) scene.remove(world.shadow, world.moving)
   if (world.far) scene.remove(world.far)
   if (world.fx) { scene.remove(world.fx.group); world.fx = null }
@@ -1008,7 +1013,7 @@ function tiltYaw(target, dx, dz, angle, yaw) {
   AXIS.set(dz / len, 0, -dx / len); Q_TILT.setFromAxisAngle(AXIS, angle)
   return target.copy(Q_TILT).multiply(Q_YAW)
 }
-const SOLID = new THREE.MeshLambertMaterial({ vertexColors: true })
+const SOLID = new THREE.MeshLambertMaterial({ vertexColors: true }), BUILT = buildLook()
 // a locked town on the title screen: every thing as a dark shape, the ground dimmed
 const SHADE = new THREE.MeshBasicMaterial({ color: 0x2b2148 })
 const PEOPLE = [0xff5d5d, 0x4a90e2, 0xffc145, 0x34c759, 0xb06cff, 0xff8fb1]
@@ -1069,8 +1074,9 @@ function buildWorld(index, dim = false, first = false) {
   const theme = THEMES[index]
   scene.background = new THREE.Color(theme.sky)
   scene.fog = new THREE.Fog(theme.fog, theme.fogNear ?? 140, theme.fogFar ?? 420)
-  const span = WORLD * 2 + 40
-  world.ground = new THREE.Mesh(new THREE.PlaneGeometry(span, span).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: groundTexture(theme), depthWrite: false, toneMapped: false }))
+  const span = WORLD * 2 + 40, streets = !theme.kit && !CLASSIC
+  world.ground = new THREE.Mesh(new THREE.PlaneGeometry(span, span).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: streets ? null : groundTexture(theme), depthWrite: false, toneMapped: false }))
+  if (streets) groundLook(world.ground.material, theme)
   world.ground.renderOrder = -2; scene.add(world.ground)
   world.far = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: theme.grass, depthWrite: false, toneMapped: false }))
   if (dim) { world.ground.material.color.set(0x8a84a8); world.far.material.color.multiply(new THREE.Color(0x8a84a8)) }
@@ -1082,7 +1088,7 @@ function buildWorld(index, dim = false, first = false) {
   for (const r of records) counts[r.kind] = (counts[r.kind] || 0) + 1
   for (const name in counts) {
     const geometry = kinds[name].geometry || merge(kinds[name].parts)
-    const mesh = new THREE.InstancedMesh(geometry, dim ? SHADE : SOLID, counts[name])
+    const mesh = new THREE.InstancedMesh(geometry, dim ? SHADE : streets && kinds[name].shadow && !['car', 'bus'].includes(kinds[name].base) ? BUILT : SOLID, counts[name])
     mesh.frustumCulled = false; mesh.count = counts[name]
     kinds[name].geometry = geometry; kinds[name].next = 0
     geometry.computeBoundingBox(); kinds[name].h = geometry.boundingBox.max.y
