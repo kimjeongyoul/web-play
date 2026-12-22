@@ -276,7 +276,7 @@ function bookLine(town, base) {
 }
 
 // ---------------------------------------------------------------- save
-const SAVE_KEY = 'gulp_town'
+const SAVE_KEY = 'gulp_town', LOCAL_KEY = 'gulp_town_local' // SAVE_KEY: the account (cloud); LOCAL_KEY: this device (see cloud below)
 const save = { gold: 0, runs: 0, town: 0, stars: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], best: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], up: { time: 0, speed: 0, start: 0, magnet: 0, gold: 0 }, skin: 0, skins: [0], bigR: 0, bestSize: 0, bestEat: 0, bestFrenzy: 0, goals: null, goalsSeen: -1, played: [], hole: 0, dmg: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], fallen: [], lmRuns: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ver: 0, att: null, seen: [], news: [], music: 0.6, sfx: 0.9, shake: 1, lang: '' }
 save.seen = Array.from({ length: 10 }, () => []); save.news = Array(10).fill(0)
 let saveTimer = 0
@@ -293,38 +293,135 @@ try { navigator.storage?.persist?.().catch(() => {}) } catch {}
 function writeSave() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    save.savedAt = Date.now()
-    const text = JSON.stringify(save)
-    if (window.bridge?.storage) window.bridge.storage.set(SAVE_KEY, text).catch(() => {})
-    try { localStorage.setItem(SAVE_KEY, text) } catch {}
-    idb.set(SAVE_KEY, text)
+    saveNow()
+    if (game.state === 'over' || game.state === 'title') window.bridge?.savedOutsideRun?.() // crazy-bridge.js: a log-in during the run reloads now
   }, 300)
 }
-async function readSave() {
-  const found = []
-  const take = (v) => { if (typeof v !== 'string' || !v) return; let at = 1; try { at = JSON.parse(v).savedAt || 1 } catch {}; found.push({ v, at }) }
-  try { if (window.bridge?.storage) take(await window.bridge.storage.get(SAVE_KEY, false)) } catch {}
-  try { take(localStorage.getItem(SAVE_KEY)) } catch {}
-  take(await idb.get(SAVE_KEY))
-  if (!found.length) return
-  found.sort((a, b) => b.at - a.at)
-  const text = found[0].v
+function saveNow() {
+  clearTimeout(saveTimer); saveTimer = 0
+  save.savedAt = Date.now()
+  const text = JSON.stringify(save)
+  try { localStorage.setItem(LOCAL_KEY, text) } catch {}
+  if (cloud.open) { try { window.bridge.storage.set(SAVE_KEY, text)?.catch?.(() => {}) } catch {} }
+  idb.set(SAVE_KEY, text)
+}
+// the page goes away: what still waited to be written, and what this run found for the book (12-22)
+addEventListener('pagehide', () => { if (saveTimer || ['run', 'pause', 'card', 'more', 'ad'].includes(game.state)) saveNow() })
+const parseSave = (v) => { try { const o = typeof v === 'string' ? JSON.parse(v) : v; return o && typeof o === 'object' && !Array.isArray(o) ? o : null } catch { return null } }
+// Which of two saves is further on: runs, stars, damage on the landmarks, and the clock only between equals.
+const total = (v) => (Array.isArray(v) ? v : []).reduce((n, x) => n + (+x || 0), 0)
+const rankOf = (o) => [+o.runs || 0, total(o.stars), total(o.dmg), +o.savedAt || 0]
+const ahead = (a, b) => { const x = rankOf(a), y = rankOf(b), i = x.findIndex((v, k) => v !== y[k]); return i < 0 ? 0 : x[i] - y[i] }
+// Two saves into one: gold, upgrades and settings from the one further on (gold was spent on the upgrades), records and unlocks from both.
+function joinSaves(a, b) {
+  if (!a || !b) return a || b
+  const [far, near] = ahead(a, b) >= 0 ? [a, b] : [b, a], out = { ...far }, list = (v) => Array.isArray(v) ? v : []
+  const each = (k, f) => { const x = list(far[k]), y = list(near[k]); out[k] = Array.from({ length: Math.max(x.length, y.length) }, (_, i) => f(x[i], y[i])) }
+  const both = (x, y) => [...new Set([...list(x), ...list(y)])]
+  for (const k of ['stars', 'best', 'dmg', 'lmRuns']) each(k, (x, y) => Math.max(+x || 0, +y || 0))
+  each('news', (x, y) => x | y); each('seen', both)
+  for (const k of ['skins', 'played', 'fallen']) out[k] = both(far[k], near[k])
+  for (const k of ['bigR', 'bestSize', 'bestEat', 'bestFrenzy', 'ver']) out[k] = Math.max(+far[k] || 0, +near[k] || 0)
+  // the daily card and the day's goals: the later day, so nothing is paid twice
+  for (const k of ['att', 'goals']) if (near[k] && !(far[k]?.day >= near[k].day)) out[k] = near[k]
+  return out
+}
+function applySave(old) {
+  Object.assign(save, old, { up: { ...save.up, ...old.up } })
+  // saves from the five-town version have five slots: fill the new towns with 0 (undefined < 1 unlocked them)
+  for (const key of ['stars', 'best', 'dmg', 'lmRuns']) save[key] = Array.from({ length: 10 }, (_, i) => +save[key]?.[i] || 0)
+  save.town = clamp(+save.town || 0, 0, 9)
+  if (!Array.isArray(save.played)) save.played = []
+  save.fallen = Array.isArray(save.fallen) ? save.fallen.filter((x) => Number.isInteger(x)) : []
+  save.seen = Array.from({ length: 10 }, (_, i) => Array.isArray(save.seen?.[i]) ? save.seen[i].filter((x) => typeof x === 'string') : [])
+  save.news = Array.from({ length: 10 }, (_, i) => +save.news?.[i] || 0)
+  if (!Array.isArray(save.skins) || !save.skins.length) save.skins = [0]
+  if (!SKINS[save.skin]) save.skin = 0
+}
+// Bridge must never see this device's copy under SAVE_KEY: it hands that copy out as the account's when a read fails (2.4.0) and sends a
+// write left from the last visit (2.5.3, PENDING) to the account before the game has read it. So those copies are taken out first and
+// joined by us (12-22, credit_output/BRIDGE_STORAGE.md; the same as Sword Up).
+const PENDING = 'playgama-bridge-storage-pending'
+function takeOldCopies() { // returns false when the copy could not be moved: then the cloud is left alone
   try {
-    const old = JSON.parse(text)
-    Object.assign(save, old, { up: { ...save.up, ...old.up } })
-    // saves from the five-town version have five slots: fill the new towns with 0 (undefined < 1 unlocked them)
-    for (const key of ['stars', 'best', 'dmg', 'lmRuns']) save[key] = Array.from({ length: 10 }, (_, i) => +save[key]?.[i] || 0)
-    save.town = clamp(+save.town || 0, 0, 9)
-    if (!Array.isArray(save.played)) save.played = []
-    save.fallen = Array.isArray(save.fallen) ? save.fallen.filter((x) => Number.isInteger(x)) : []
-    save.seen = Array.from({ length: 10 }, (_, i) => Array.isArray(save.seen?.[i]) ? save.seen[i].filter((x) => typeof x === 'string') : [])
-    save.news = Array.from({ length: 10 }, (_, i) => +save.news?.[i] || 0)
-  } catch {}
+    const old = [localStorage.getItem(SAVE_KEY)], pend = parseSave(localStorage.getItem(PENDING))
+    if (pend?.data && SAVE_KEY in pend.data) old.push(pend.data[SAVE_KEY])
+    const all = [localStorage.getItem(LOCAL_KEY), ...old].map(parseSave).reduce(joinSaves, null)
+    if (all && old.some(Boolean)) {
+      const text = JSON.stringify(all); localStorage.removeItem(SAVE_KEY) // make room first
+      try { localStorage.setItem(LOCAL_KEY, text) } catch {}
+      if (localStorage.getItem(LOCAL_KEY) !== text) { localStorage.setItem(SAVE_KEY, text); return false }
+    } else if (old[0] !== null) localStorage.removeItem(SAVE_KEY)
+    if (old.length > 1) { delete pend.data[SAVE_KEY]; if (Object.keys(pend.data).length) localStorage.setItem(PENDING, JSON.stringify(pend)); else localStorage.removeItem(PENDING) }
+    return true
+  } catch { try { return !localStorage } catch { return true } } // no localStorage at all: Bridge has none either
+}
+// The account's save. Nothing is written there until it was really read this session (open): a read is found, empty or failed, and failed
+// (or no answer yet) is asked again later. Bridge does not say "failed" by itself, so a small ping key is asked with the save: Bridge
+// takes the ping out of localStorage only once the account answered. crazy-bridge.js does say it (storage.tellsErrors): no ping there.
+const cloud = {
+  open: false, late: false, task: null, heard: null, timer: 0, gap: 2000, ping: '', pings: 0,
+  read() { return this.task ||= this.ask().catch(() => ({ ok: false })).then((r) => { this.task = null; return r }) },
+  async ask() {
+    const store = platform.ready && window.bridge?.storage
+    if (!store || !takeOldCopies()) return { ok: false }
+    let ls = null
+    if (!store.tellsErrors) try { ls = window.localStorage } catch {}
+    if (ls && (!this.ping || ls.getItem(this.ping) === null)) { this.ping = `${SAVE_KEY}_ping${this.pings++}`; ls.setItem(this.ping, '1'); if (ls.getItem(this.ping) === null) return { ok: false } }
+    const got = Promise.resolve(store.get(ls ? [this.ping, SAVE_KEY] : [SAVE_KEY], false))
+    got.then(this.heard, this.heard)
+    const v = (await got).pop()
+    // an empty account: Bridge 2.5.3 takes the ping out only after sending it, a moment later
+    for (let i = 0; ls && i < 20 && ls.getItem(this.ping) !== null; i++) await new Promise((r) => setTimeout(r, 100))
+    return { ok: !(ls && ls.getItem(this.ping) !== null), v }
+  },
+  // keep asking in the background until the account answers
+  later() {
+    clearTimeout(this.timer)
+    if (this.open || !platform.ready) return
+    this.read().then((r) => {
+      if (this.open) return
+      if (r.ok) return this.settle(r.v)
+      this.timer = setTimeout(() => this.later(), this.gap); this.gap = Math.min(60000, this.gap * 2)
+    })
+  },
+  // the account answered while the game runs: the two saves are joined between runs, on the title or the result, with no card open
+  async settle(v) {
+    const theirs = parseSave(v)
+    if (theirs) {
+      const shut = (id) => $(id).classList.contains('hide')
+      while (platform.adOpen || !((game.state === 'over' && !shut('result')) || (game.state === 'title' && shut('panel') && shut('attend') && shut('news')))) await new Promise((r) => setTimeout(r, 300))
+      const { town } = save, home = game.state === 'title'
+      applySave(joinSaves({ ...save }, theirs))
+      if (home) { if (LANGUAGES[save.lang] && !Q.has('lang')) lang = save.lang; goHome() } else { save.town = town; sync(); renderUpgrades($('resUp')) } // the result on the screen is about this town
+      rimMaterial.color.set(SKINS[save.skin].color); eyeWhite.color.set(SKINS[save.skin].eye ?? 0xffffff); applyVolume()
+    }
+    this.open = true; writeSave()
+  },
+}
+// a platform call that never answers must not keep the loading screen up
+const within = (p, ms) => Promise.race([p, new Promise((res) => setTimeout(res, ms))])
+async function readSave() {
+  let mine = null, theirs = null
+  takeOldCopies()
+  if (platform.ready) {
+    // a guest usually has no cloud at all: his start waits only for Bridge's own answer, not for the ping
+    const heard = new Promise((res) => { cloud.heard = res }).then(() => new Promise((res) => setTimeout(res, 50))), asked = cloud.read()
+    let on = false; try { on = !!window.bridge.player?.isAuthorized } catch {}
+    const r = await within(on ? asked : Promise.race([asked, heard]), 3000)
+    if (r?.ok) { theirs = parseSave(r.v); cloud.open = true } else cloud.late = true // asked again once the game shows (boot)
+  }
+  try { mine = parseSave(localStorage.getItem(LOCAL_KEY) ?? localStorage.getItem(SAVE_KEY)) } catch {}
+  mine = joinSaves(mine, parseSave(await idb.get(SAVE_KEY)))
+  const all = joinSaves(mine, theirs)
+  if (!all) return
+  applySave(all)
+  if (cloud.open && mine && JSON.stringify(all) !== JSON.stringify(theirs)) writeSave() // this device had something the account lacks
 }
 
 // ---------------------------------------------------------------- platform
 const platform = {
-  ready: false, audioOn: true, paused: false, adOpen: false,
+  ready: false, booted: false, audioOn: true, paused: false, adOpen: false,
   message(name) { try { window.bridge?.platform?.sendMessage(name) } catch {} },
   // Playgama custom events (progress record, 11-10 user "지표로 삼아서 나중에 더 잘하려고"): fixed names, bounded values, no personal data.
   // The console line is what gamedev-kit/tools/telemetry_probe.mjs reads.
@@ -337,46 +434,98 @@ const platform = {
   async init() {
     const bridge = window.bridge
     if (!bridge || window.__noBridge) return
+    // A portal that never answers must not keep the loading screen up (12-22): the game starts without it, and takes it in when it comes.
+    const starting = this.start(bridge)
+    await within(starting, 8000)
+    if (!this.ready) starting.then(() => {
+      if (!this.ready) return
+      cloud.late = true
+      if (!this.booted) return // still loading: boot does the rest
+      applyVolume(); this.message('game_ready'); if (game.state === 'run') this.message('gameplay_started')
+      cloud.later()
+    })
+  },
+  async start(bridge) {
     try {
       bridge.engine = 'javascript'
       await bridge.initialize()
       this.ready = true
       this.audioOn = bridge.platform.isAudioEnabled !== false
       const events = bridge.EVENT_NAME
-      bridge.platform.on(events.AUDIO_STATE_CHANGED, (on) => { this.audioOn = on; applyVolume() })
-      bridge.platform.on(events.PAUSE_STATE_CHANGED, (on) => { this.paused = on; applyVolume(); if (on) pauseRun() })
+      bridge.platform.on(events.AUDIO_STATE_CHANGED, (on) => { if (!on && performance.now() < this.ghostUntil) return; this.audioOn = on; applyVolume() })
+      bridge.platform.on(events.PAUSE_STATE_CHANGED, (on) => this.onPause(on))
       bridge.advertisement.on(events.INTERSTITIAL_STATE_CHANGED, (s) => this.onAd(s))
       bridge.advertisement.on(events.REWARDED_STATE_CHANGED, (s) => this.onReward(s))
     } catch (error) { console.warn('bridge', error) }
   },
-  onAd(state) {
-    if (state === 'opened') { this.adOpen = true; applyVolume() }
-    // 11-28: the portal pauses the game when an ad opens and may never send the resume; the ad closing ends that pause
-    if (state === 'closed' || state === 'failed') { this.adOpen = false; this.paused = false; applyVolume(); this.afterAd() }
+  // audioWas: the sound when the ad was asked for. ghostUntil: a reward signal that comes after the close makes Bridge mute and pause the
+  // game once more, and it never takes that back (12-22). adLimit: ms to wait for an ad to open before the game goes on without it.
+  openedAt: 0, pausedAt: -1e9, ghostUntil: 0, audioWas: true, adLimit: 8000,
+  onPause(on) {
+    if (on && performance.now() < this.ghostUntil) return
+    this.paused = on; applyVolume()
+    if (on && !this.adOpen && !game.adHold && game.state === 'run') { pauseRun(); this.pausedAt = performance.now() } // an ad's own pause is not the pause screen
   },
-  rewardDone: null, rewarded: false,
+  // the pause screen came up only because an ad was about to open
+  unpause() { if (game.state === 'pause' && performance.now() - this.pausedAt < 1500) resumeRun(); this.pausedAt = -1e9 },
+  adOpened() { this.unpause(); this.ghostUntil = 0; this.adOpen = true; this.openedAt = performance.now(); applyVolume() },
+  // 11-28: the portal pauses the game when an ad opens and may never send the resume; the ad closing ends that pause
+  adEnded() { this.adOpen = false; this.paused = false; applyVolume() },
+  onAd(state) {
+    if (state === 'opened') this.adOpened()
+    if (state === 'closed' || state === 'failed') { this.adEnded(); this.afterAd() }
+  },
+  // Rewarded ads. req = asked for, not open yet; ad = the request whose ad opened last. Each is { done, timer, rewarded, closed, told, paid }.
+  // done(false) comes at most once (failed, not watched, or no ad within adLimit), done(true) at most once, and it may still come after a
+  // done(false): the ad opened late and was watched. A signal goes to the request whose ad is or was on the screen, never to a newer one.
+  req: null, ad: null,
+  answer(r, ok) {
+    clearTimeout(r.timer)
+    if (ok ? r.paid : r.told) return
+    r.told = true; if (ok) r.paid = true
+    r.done(ok)
+  },
   onReward(state) {
-    if (state === 'opened') { this.adOpen = true; applyVolume() }
-    if (state === 'rewarded') this.rewarded = true
-    if (state === 'closed' || state === 'failed') {
-      this.adOpen = false; this.paused = false; applyVolume() // 11-28 user: the helper came and the run froze (pause kept after the ad)
-      const done = this.rewardDone; this.rewardDone = null
+    if (state === 'opened') {
+      if (this.req) { this.ad = this.req; this.req = null; clearTimeout(this.ad.timer) } else if (this.ad?.closed) this.ad = null
+      this.adOpened()
+    }
+    if (state === 'rewarded') {
+      const r = this.ad && !this.ad.paid ? this.ad : this.req
+      if (r) r.rewarded = true
+      if (this.adOpen) return // paid when it closes
       // a 'rewarded' that arrives just after 'closed' still counts (portal order differs, 11-21 AI Invasion / Pocha)
-      const end = () => { const ok = this.rewarded; this.rewarded = false; done?.(ok) }
-      if (state === 'closed' && !this.rewarded && done) setTimeout(end, 500); else end()
+      this.ghostUntil = performance.now() + 1000; this.audioOn = this.audioWas; this.paused = false; this.unpause(); applyVolume()
+      if (r) { if (r === this.req) this.req = null; this.answer(r, true) }
+    }
+    if (state === 'closed' || state === 'failed') {
+      this.adEnded() // 11-28 user: the helper came and the run froze (pause kept after the ad)
+      let r = this.ad && !this.ad.closed ? this.ad : null
+      if (!r && state === 'failed') { r = this.req; this.req = null } // no ad to show; a stray 'closed' says nothing about a request still loading
+      if (!r) return
+      r.closed = true
+      if (r.rewarded || state === 'failed') this.answer(r, r.rewarded)
+      else { clearTimeout(r.timer); r.timer = setTimeout(() => this.answer(r, false), 500) }
     }
   },
-  // At most one full-screen ad per 5 minutes, from the 4th run on (11-08: 0.78 ads a run against a 0.30 goal, 44% left after one); a rewarded ad also resets the clock.
-  lastAd: 0, // 11-21 user "4판짼데도 안떠": no 5-min wait from page load, only after an ad
+  // The portal never said the ad closed: a press that lands on the game itself means the ad is gone (an ad drawn over the page gets its
+  // own presses). Not in the first 5 s. A reward that still comes later is paid.
+  wake(e) {
+    if (!this.adOpen || performance.now() - this.openedAt < 5000 || !e.target.closest?.('#view, #hud, .screen')) return
+    this.audioOn = this.audioWas; this.adEnded(); this.afterAd()
+    if (this.ad && !this.ad.closed) this.answer(this.ad, this.ad.rewarded)
+  },
+  // At most one full-screen ad per 3 minutes, from the end of the 2nd run on (11-21, commit ae04218); a rewarded ad also resets the clock.
+  lastAd: 0, // 11-21 user "4판짼데도 안떠": no wait from page load, only after an ad
   // Shown when the player presses Again (not on the result screen: 47% closed the game after that ad in Gulp, 11-05; not on Home:
   // 11-16 user "대기실로 가려고 눌렀는데 광고 뜨는거 맞아???"). The next run is on screen at once, behind the ad, and its clock
   // waits (game.adHold) until the ad closes, so the result screen never lingers after the ad.
   adNext: null,
   afterAd() { const next = this.adNext; this.adNext = null; clearTimeout(this.adWait); next?.() },
   interstitial(next) {
-    if (!this.ready || save.runs < 2 || Date.now() - this.lastAd < 180000) { next(); return }
-    this.lastAd = Date.now(); next(); game.adHold = true; this.adNext = () => { game.adHold = false }
-    this.adWait = setTimeout(() => { if (!this.adOpen) this.afterAd() }, 2500) // no ad came: go on
+    if (!this.ready || save.runs < 2 || Date.now() - this.lastAd < 180000 || this.adOpen) { next(); return }
+    this.lastAd = Date.now(); this.audioWas = this.audioOn; next(); game.adHold = true; this.adNext = () => { game.adHold = false }
+    this.adWait = setTimeout(() => { if (this.adOpen) return; this.afterAd(); if (this.paused) pauseRun() }, 2500) // no ad came: go on
     try { window.bridge.advertisement.showInterstitial() } catch { this.afterAd() }
   },
   // Bottom banner on the title and result screens only, never during a run (it would sit under the drag area).
@@ -392,8 +541,12 @@ const platform = {
   },
   rewardedAd(done) {
     if (!this.ready) { done(false); return }
-    this.rewardDone = done; this.rewarded = false; this.lastAd = Date.now()
-    try { window.bridge.advertisement.showRewarded() } catch { this.rewardDone = null; done(false) }
+    // Bridge plays one ad at a time and ignores a second request while the first is loading: the ad that comes pays what was asked last
+    if (this.req) this.answer(this.req, false)
+    const r = this.req = { done, timer: 0, rewarded: false, closed: false, told: false, paid: false }
+    this.lastAd = Date.now(); if (!this.adOpen) this.audioWas = this.audioOn
+    r.timer = setTimeout(() => this.answer(r, false), this.adLimit) // no word from the portal: the game goes on, a late ad still pays
+    try { window.bridge.advertisement.showRewarded() } catch { if (this.req === r) this.req = null; this.answer(r, false) }
   },
 }
 
@@ -622,6 +775,7 @@ document.addEventListener('visibilitychange', () => {
   else if (game.state === 'title' && document.querySelector('.screen:not(#title):not(.hide)') === null) attendOpen()
 })
 // The first tap or key anywhere (menus cover the canvas) turns sound on, so the title music starts right away.
+addEventListener('pointerdown', (e) => platform.wake(e), true)
 addEventListener('pointerdown', () => audio.unlock(), true); addEventListener('keydown', () => audio.unlock(), true)
 
 // ---------------------------------------------------------------- towns
@@ -992,12 +1146,15 @@ function groundTexture(theme) {
   return texture
 }
 
+const shadowGeometry = new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2) // one round shadow for every town
+const shadowMaterial = new THREE.MeshBasicMaterial({ color: 0x241a4a, transparent: true, opacity: 0.2, depthWrite: false })
+// What a town made for itself leaves the graphics memory with it (12-22: 4 shapes stayed behind each time). Plain materials hold none of their own.
 function clearWorld() {
-  for (const name in world.meshes) { const m = world.meshes[name]; scene.remove(m); m.geometry.dispose() }
-  if (world.ground) { scene.remove(world.ground); world.ground.material.map?.dispose(); world.ground.material.dispose() }
-  if (world.shadow) scene.remove(world.shadow, world.moving)
-  if (world.far) scene.remove(world.far)
-  if (world.fx) { scene.remove(world.fx.group); world.fx = null }
+  for (const name in world.meshes) { const m = world.meshes[name]; scene.remove(m); m.geometry.dispose(); m.dispose() }
+  if (world.ground) { scene.remove(world.ground); world.ground.geometry.dispose(); world.ground.material.map?.dispose(); world.ground.material.dispose() }
+  if (world.shadow) { scene.remove(world.shadow, world.moving); world.shadow.dispose(); world.moving.dispose() }
+  if (world.far) { scene.remove(world.far); world.far.geometry.dispose() }
+  if (world.fx) { scene.remove(world.fx.group); world.fx.group.children.forEach((m) => { m.geometry.dispose(); m.dispose?.() }); world.fx = null }
   if (world.catcher) { scene.remove(world.catcher); world.catcher.geometry.dispose() }
   world.meshes = {}; world.items = []; world.movers = []; world.hash.clear()
 }
@@ -1097,8 +1254,6 @@ function buildWorld(index, dim = false, first = false) {
     world.meshes[name] = mesh; scene.add(mesh)
   }
   const half = ((GRID - 1) / 2) * PITCH
-  const shadowGeometry = new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2)
-  const shadowMaterial = new THREE.MeshBasicMaterial({ color: 0x241a4a, transparent: true, opacity: 0.2, depthWrite: false })
   world.shadow = new THREE.InstancedMesh(shadowGeometry, shadowMaterial, records.length)
   world.moving = new THREE.InstancedMesh(shadowGeometry, shadowMaterial, records.length)
   for (const m of [world.shadow, world.moving]) { m.frustumCulled = false; m.renderOrder = -1; scene.add(m) }
@@ -1383,7 +1538,7 @@ function dustRing(x, z, r) { const d = dusts[dustAt]; dustAt = (dustAt + 1) % du
 function updateDust(dt) { for (const d of dusts) { if (!d.m.visible) continue; d.age += dt; const p = d.age / 0.55; if (p >= 1) { d.m.visible = false; continue } d.m.scale.setScalar(d.r * (0.8 + p * 1.6)); d.m.material.opacity = 0.75 * (1 - p) * (1 - p) } }
 
 // ---------------------------------------------------------------- run
-const game = { rule: -1, ruleClock: 0, ruleLeft: 0, rulePull: 1, ruleRace: 1, ruleGain: 1, fx: [], sur: [], dropAt: [], dropN: 0, dropGot: 0, mag: false, surGold: 0, surN: 0, surPlaced: 0, ate: [], mod: { pull: 1, speed: 1, combo: 1, grow: 1, frenzy: 0 }, cards: [], cardAt: [], count: 0, frenzyCount: 0, state: 'load', time: 90, total: 90, score: 0, eaten: 0, combo: 0, comboTime: 0, frenzy: false, finished: false, seenHint: false, gold: 0, sizeShown: 1, shake: 0, punch: 0, freeze: 0, startR: 1, firstAction: false, doubled: false, more: false, moreLeft: 0, nextTown: false, lastEat: 90, helped: false, helpOffers: 0, helpOffer: 0, helpCool: 0 }
+const game = { runId: 0, owed: { time: 0, help: false, trial: null }, moreAsk: false, rule: -1, ruleClock: 0, ruleLeft: 0, rulePull: 1, ruleRace: 1, ruleGain: 1, fx: [], sur: [], dropAt: [], dropN: 0, dropGot: 0, mag: false, surGold: 0, surN: 0, surPlaced: 0, ate: [], mod: { pull: 1, speed: 1, combo: 1, grow: 1, frenzy: 0 }, cards: [], cardAt: [], count: 0, frenzyCount: 0, state: 'load', time: 90, total: 90, score: 0, eaten: 0, combo: 0, comboTime: 0, frenzy: false, finished: false, seenHint: false, gold: 0, sizeShown: 1, shake: 0, punch: 0, freeze: 0, startR: 1, firstAction: false, doubled: false, more: false, moreLeft: 0, nextTown: false, lastEat: 90, helped: false, helpOffers: 0, helpOffer: 0, helpCool: 0 }
 const input = { x: 0, z: 0, active: false, id: null, ox: 0, oy: 0, mouse: false, keys: new Set() }
 const baseSpeed = () => 7.5 + save.up.speed * 0.6
 const pullRange = () => (0.3 + save.up.magnet * 0.14) * game.mod.pull * game.rulePull * (game.mag ? DROP.magnetRange : 1)
@@ -1394,12 +1549,13 @@ function resetRun() {
   hole.x = -PITCH * 2.5; hole.z = PITCH * 2.5; hole.vx = hole.vz = 0
   game.startR = startRadius(); hole.r = hole.shown = game.startR
   // 11-22 user "1,2 둘 다 해": the very first run is short (39% left mid-run, never saw the result screen, upgrades or unlocks)
-  game.total = game.time = (save.runs === 0 && !RENDER && !BOT && !Q.has('run') ? FIRST_RUN : RUN) + save.up.time * 3
+  game.total = game.time = (save.runs === 0 && !RENDER && !BOT && !Q.has('run') ? FIRST_RUN : RUN) + save.up.time * 3 + game.owed.time
+  game.owed.time = 0; game.runId++ // owed: rewards of ads that ended after their run did
   Object.assign(game, { score: 0, eaten: 0, combo: 0, comboTime: 0, frenzy: false, finished: false, gold: 0, sizeShown: 1, shake: 0, firstAction: false, doubled: false, more: false, nextTown: false, lastEat: game.total, helped: false, helpOffers: 0, helpOffer: 0, helpCool: 8, taunts: 0, revenge: 0, lol: { n: 0, b: 0, at: -99, last: '', log: [] } })
   talkOff(); if (save.runs === 0) quip.cool = 1.2 // first run: a parked car mocks the hole before the crumbs make it big enough
   game.mod = { pull: 1, speed: 1, combo: 1, grow: 1, frenzy: 0 }; game.cards = []; game.cardAt = [...CARD_AT]; game.clock = 0; game.count = 0; game.frenzyCount = 0
   game.ate = []; shot.view = false
-  game.holeKind = Q.has('hole') ? clamp(+Q.get('hole') || 0, 0, 3) : (game.trial ?? save.hole ?? 0); game.trial = null; hole.ang = 0; game.tailClock = 0; trail.forEach((h) => { h.life = 0 })
+  game.holeKind = Q.has('hole') ? clamp(+Q.get('hole') || 0, 0, 3) : (game.trial ?? game.owed.trial ?? save.hole ?? 0); game.trial = game.owed.trial = null; hole.ang = 0; game.tailClock = 0; trail.forEach((h) => { h.life = 0 })
   fallers.forEach(clearFaller); helperOff(); $('helpRing').classList.add('hide')
   game.fx = []; fxChips(); game.surGold = 0; game.surN = 0; surPlace(); dropPlan()
 }
@@ -1412,6 +1568,7 @@ function startRun() {
   resetRun(); ruleStart()
   show('hud'); hide_('title'); hide_('result'); hide_('pause'); hide_('panel')
   game.state = 'run'; game.played = 0
+  if (game.owed.help) { game.owed.help = false; helperStart() }
   audio.music('run')
   platform.message('gameplay_started')
   platform.track('progression_started', { town_id: save.town, step_index: save.town + 1, size: 1, duration_s: 0, run: Math.min(save.runs + 1, 50), hole: HOLES[holeKind()].id })
@@ -1422,16 +1579,16 @@ function startRun() {
 const canMore = () => !game.more && save.runs >= 1 && adsOk()
 function offerMore() {
   $('helpRing').classList.add('hide'); game.helpOffer = 0
-  game.more = true; game.state = 'more'; game.moreLeft = 5; game.time = 0; updateHud()
+  game.more = true; game.state = 'more'; game.moreLeft = 5; game.moreAsk = false; game.time = 0; updateHud()
   platform.message('gameplay_stopped'); audio.play('end', 0.6)
-  $('moreBtn').textContent = t('moreTime'); $('moreNo').textContent = t('quit'); $('moreBtn').disabled = false
+  $('moreBtn').textContent = t('moreTime'); $('moreNo').textContent = t('quit'); $('moreBtn').disabled = $('moreNo').disabled = false
   show('more')
 }
 function moreDone(ok) {
   if (game.state !== 'more') return
   hide_('more')
   if (!ok) { game.state = 'run'; endRun(false); return }
-  game.time = 15; game.state = 'run'; last = performance.now(); platform.message('gameplay_started')
+  game.time = 15; backToRun()
   banner(t('moreTime')); audio.play('levelup'); audio.music('run', 1.14); burst(hole.x, hole.z, 40, 1.4)
 }
 // Offered when the run stalls (3 s with nothing eaten, or on pace to miss the next star), from the second run on,
@@ -1507,7 +1664,9 @@ function helperTick(dt) {
 }
 function setHint(text) { const h = $('hint'); h.classList.toggle('hand', text === 'hand'); h.textContent = text === 'hand' ? '\u{1F446}' : text; h.classList.toggle('on', !!text) }
 function pauseRun() { if (game.state !== 'run') return; game.state = 'pause'; renderPause(); show('pause'); platform.message('gameplay_stopped') }
-function resumeRun() { if (game.state !== 'pause') return; platform.paused = false; audio.unlock(); hide_('pause'); game.state = 'run'; last = performance.now(); platform.message('gameplay_started') }
+// the run goes on after an ad; if the portal still holds the game, on its pause screen
+function backToRun() { game.state = 'run'; last = performance.now(); platform.message('gameplay_started'); if (platform.paused) pauseRun() }
+function resumeRun() { if (game.state !== 'pause') return; platform.paused = false; applyVolume(); audio.unlock(); hide_('pause'); game.state = 'run'; last = performance.now(); platform.message('gameplay_started') }
 
 function endRun(cleared) {
   if (game.finished) return
@@ -1806,7 +1965,7 @@ function objEat(item) {
   if (o.got >= o.n) objDone()
 }
 function objDone() {
-  const o = game.obj; o.done = true; save.gold += o.gold; objHud()
+  const o = game.obj; o.done = true; save.gold += o.gold; writeSave(); objHud()
   $('obj').classList.add('done'); banner(objT().done); audio.play('levelup'); audio.play('buy', 0.9)
   for (const c of [0xffd23f, 0x2ee6a6, 0xff4f8b, 0x7b4dff, 0xffffff]) burst(hole.x + rnd(-0.6, 0.6) * hole.r, hole.z + rnd(-0.6, 0.6) * hole.r, 34, clamp(hole.r / 4, 0.8, 2.4), c, 1)
   pulseAge = 0; game.shake = Math.max(game.shake, 0.7); game.punch = Math.max(game.punch, 0.8)
@@ -2449,7 +2608,7 @@ function takeCard(c) {
   if (!c) return
   c.take(game.mod); game.cards.push(c.id)
   platform.track('card_pick', { card: c.id, at_s: Math.round(game.clock) })
-  if (game.state === 'card') { hide_('cards'); game.state = 'run'; last = performance.now() }
+  if (game.state === 'card') { hide_('cards'); game.state = 'run'; last = performance.now(); if (input.id !== null) input.active = true } // the finger that steers may still be down
   if (!BOT) { banner(`${c.name()} ${c.value()}`); audio.play('buy') }
 }
 
@@ -2502,7 +2661,7 @@ function goalHud() {
   if (host.children[2].textContent !== gt) host.children[2].textContent = gt
   host.classList.remove('hide')
   if (v >= g.n) {
-    g.p = g.n; g.done = true; const add = goalGold(); save.gold += add; platform.track('goal_done', { goal: g.k, day_index: save.goals.day, in_run: 1 })
+    g.p = g.n; g.done = true; const add = goalGold(); save.gold += add; writeSave(); platform.track('goal_done', { goal: g.k, day_index: save.goals.day, in_run: 1 })
     host.children[2].textContent = `✓ +${add.toLocaleString('en-US')}`; host.classList.add('done'); audio.play('levelup'); game.goalFlash = true; goalUi()
     setTimeout(() => { game.goalFlash = false; host.classList.remove('done'); host.dataset.k = '' }, 1600)
   }
@@ -2610,7 +2769,11 @@ function holeTry(k) {
   if (!adsOk()) { audio.play('deny'); return }
   const go = (ok) => {
     if (!ok) return
-    game.trial = k; platform.track('hole_selected', { hole: HOLES[k].id, trial: true }); startRun()
+    // a run or another window came up while the ad was loading: the trial waits for the next run
+    if (game.state !== 'title' || ($('panel').classList.contains('hide') && document.querySelector('.screen:not(#title):not(.hide)'))) { game.owed.trial = k; return }
+    game.trial = k; platform.track('hole_selected', { hole: HOLES[k].id, trial: true })
+    while (isLocked(save.town)) save.town-- // the title can show a locked town: the trial plays the last open one before it
+    startRun()
   }
   if (!platform.ready) { go(true); return } // &fakead: test without the portal
   platform.rewardedAd(go)
@@ -2781,7 +2944,9 @@ $('againBtn').addEventListener('click', () => {
 $('moreBtn').addEventListener('click', () => {
   $('moreBtn').disabled = true; audio.play('click')
   if (!platform.ready) { moreDone(true); return } // &fakead: test without the portal
-  platform.rewardedAd((ok) => moreDone(ok))
+  // the 5 s ring and Quit stop while the ad loads: only the ad's answer or its time limit ends this screen
+  const run = game.runId; game.moreAsk = true; $('moreNo').disabled = true
+  platform.rewardedAd((ok) => { if (game.runId === run && game.state === 'more') moreDone(ok); else if (ok) game.owed.time = 15 })
 })
 $('helpBtn').addEventListener('click', () => {
   if (game.state !== 'run' || game.helped || $('helpBtn').disabled) return
@@ -2790,8 +2955,12 @@ $('helpBtn').addEventListener('click', () => {
   if (!platform.ready) { helperStart(); return } // &fakead: test without the portal
   // 11-15: the portal sends 'pause' when the ad opens; in 'run' that turned the run into the pause screen and the helper never came.
   // 'ad' freezes the run like a pause but nothing can pause it, and it goes back to 'run' when the ad is over.
-  game.state = 'ad'; platform.message('gameplay_stopped')
-  platform.rewardedAd((ok) => { if (game.state !== 'ad') return; game.state = 'run'; last = performance.now(); platform.message('gameplay_started'); if (ok) helperStart() })
+  const run = game.runId; game.state = 'ad'; platform.message('gameplay_stopped')
+  platform.rewardedAd((ok) => {
+    const same = game.runId === run
+    if (same && game.state === 'ad') backToRun()
+    if (ok) { if (same && ['run', 'pause', 'card'].includes(game.state)) helperStart(); else game.owed.help = true }
+  })
 })
 $('rankBtn').addEventListener('click', () => ranks.open())
 $('lobbyMore').addEventListener('click', () => { audio.play('click'); lobbyOpen(!lobby.open) })
@@ -2820,8 +2989,12 @@ $('prevTown').addEventListener('click', () => { audio.unlock(); audio.play('clic
 $('nextTown').addEventListener('click', () => { audio.unlock(); audio.play('click'); save.town = Math.min(THEMES.length - 1, save.town + 1); writeSave(); sync(); goHome() })
 $('doubleBtn').addEventListener('click', () => {
   $('doubleBtn').disabled = true
+  const run = game.runId, gold = game.gold // the ad may end after the next run has started: it pays this run's gold
   platform.rewardedAd((ok) => {
-    if (ok && !game.doubled) { game.doubled = true; save.gold += game.gold; $('resGold').textContent = `+${game.gold * 2}`; audio.play('buy'); writeSave(); renderUpgrades($('resUp')) } else if (!ok) $('doubleBtn').classList.add('hide') // no ad came: never leave an ad button that does nothing
+    const here = game.runId === run && game.state === 'over'
+    if (!ok) { if (here) $('doubleBtn').classList.add('hide'); return } // no ad came: never leave an ad button that does nothing
+    save.gold += gold; writeSave()
+    if (here) { audio.play('buy'); game.doubled = true; $('resGold').textContent = `+${gold * 2}`; renderUpgrades($('resUp')) } else { toast(`+${gold}`); sync() }
   })
 })
 
@@ -2829,6 +3002,7 @@ $('doubleBtn').addEventListener('click', () => {
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock()
   if (e.pointerType === 'mouse') return
+  if (input.id !== null && !e.isPrimary) return // a second finger never takes over the one that steers (12-22)
   input.id = e.pointerId; input.ox = e.clientX; input.oy = e.clientY; input.active = true; input.x = input.z = 0
   canvas.setPointerCapture?.(e.pointerId)
 })
@@ -2851,7 +3025,7 @@ addEventListener('pointerup', lift); addEventListener('pointercancel', lift)
 addEventListener('keydown', (e) => {
   input.keys.add(e.code)
   if (e.code === 'KeyP') { if (game.state === 'run') pauseRun(); else if (game.state === 'pause') resumeRun() }
-  if (e.code === 'Enter' && (game.state === 'title') && !$('playBtn').disabled && $('panel').classList.contains('hide')) startRun()
+  if (e.code === 'Enter' && (game.state === 'title') && !$('playBtn').disabled && !document.querySelector('.screen:not(#title):not(.hide)')) startRun()
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
 })
 addEventListener('keyup', (e) => input.keys.delete(e.code))
@@ -2900,7 +3074,7 @@ function frame(now) {
   const playing = game.state === 'run' && !platform.adOpen && !platform.paused && game.freeze <= 0
   perf.frame(now, raw, playing && !TURBO); quality.frame(raw, playing && !TURBO); if (playing) game.played = (game.played || 0) + dt
   platform.banner(game.state === 'title' || (game.state === 'over' && !$('result').classList.contains('hide')))
-  if (game.state === 'more' && !platform.adOpen) { game.moreLeft -= dt; $('moreRing').style.setProperty('--p', clamp(game.moreLeft / 5, 0, 1)); if (game.moreLeft <= 0) moreDone(false) }
+  if (game.state === 'more' && !platform.adOpen && !game.moreAsk) { game.moreLeft -= dt; $('moreRing').style.setProperty('--p', clamp(game.moreLeft / 5, 0, 1)); if (game.moreLeft <= 0) moreDone(false) }
   if (game.freeze > 0) game.freeze -= dt
   else if (game.state === 'run' && !platform.adOpen && !platform.paused) { if (TURBO) { for (let i = 0; i < TURBO && game.state === 'run'; i++) { tick(1 / 60); updateFallers(1 / 60) } } else tick(dt) }
   if (shot.on && !platform.adOpen) shotTick(dt)
@@ -2943,7 +3117,9 @@ async function boot() {
   if (save.runs === 0) save.ver = UPDATE
   $('loadbar').style.width = '100%'
   requestAnimationFrame(frame)
-  requestAnimationFrame(() => { hide_('loading'); platform.message('game_ready'); setTimeout(() => { dexLater = false; renderDex() }, 400) })
+  requestAnimationFrame(() => { hide_('loading'); platform.booted = true; platform.message('game_ready')
+    if (cloud.late) cloud.later() // the account had not answered: asked again while the game runs
+    setTimeout(() => { dexLater = false; renderDex() }, 400) })
   if (BOT && !RENDER) setTimeout(startRun, 200)
   // a first-time player inside a portal page skips the title: the first run is already on screen and its clock waits for
   // the first touch (11-16: 26% of sessions never pressed PLAY). &autostart forces it for tests; top-level pages keep the title.
