@@ -4,7 +4,7 @@ export const COLS = 7, DT = 1 / 120
 export const GAP = 2.6 // cells between two rows
 export const HOP = 0.08 // seconds for one hop
 export const HIT_Y = 0.5, HIT_X = 0.62 // overlap that counts as a hit, in cells
-export const VIEW = 4 // whole rows the climber can see ahead (the AI gets no more)
+export const VIEW = 40 // rows the AI plans ahead. The player sees about seven: the AI is meant to be unbeatable (4 rows: loses 83 of 100, 20 rows: 0)
 export function makeRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 // floor -> rows per second, bricks per row
 export const SPEED = [[0, 1.3], [20, 1.9], [60, 2.7], [120, 3.6], [250, 4.8], [500, 6]]
@@ -49,13 +49,16 @@ export class Climber {
   }
 }
 
-// The AI: looks at the rows on screen only and picks the column that keeps the most ways open.
+// whole hops that surely fit between two rows, at the speed the row arrives with
+const hops = (n) => Math.max(1, Math.floor(((GAP - 2 * HIT_Y) / GAP / rate(n + 1.2) - 2 * DT) / (Math.ceil(HOP / DT + 1e-6) * DT)))
+
+// The AI: plans VIEW rows ahead and picks the column that keeps the most ways open.
 export class Bot {
   constructor(me) { this.me = me; this.row = -1; this.goal = 3 }
   plan(n) {
     const m = this.me, val = []
     for (let k = VIEW; k >= 0; k--) {
-      const reach = Math.max(1, Math.floor(((GAP - 2 * HIT_Y) / GAP / rate(n + k)) / (HOP + DT)))
+      const reach = hops(n + k + 1)
       val[k] = Array.from({ length: COLS }, (_, c) => {
         if (m.full(n + k, c)) return 0
         if (k === VIEW) return 1000 + 7 - Math.abs(c - 3)
@@ -64,7 +67,7 @@ export class Bot {
         return best ? best + 1000 + ways * 2 : 1000
       })
     }
-    const reach = Math.max(1, Math.floor(((GAP - 2 * HIT_Y) / GAP / rate(n)) / (HOP + DT)))
+    const reach = hops(n)
     let b = -1, g = m.col
     for (let d = -reach; d <= reach; d++) { const v = (val[0][m.col + d] || 0) - Math.abs(d) * 0.2; if (v > b) { b = v; g = m.col + d } }
     this.goal = g
