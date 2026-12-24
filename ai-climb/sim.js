@@ -36,9 +36,9 @@ export class Wall {
 
 // pos = rows climbed (float). Row n is level with the climber when pos = n + 1.
 export class Climber {
-  constructor(wall, mirror = false) { this.wall = wall; this.mirror = mirror; this.pos = 0; this.col = 3; this.x = 3; this.t = 0; this.alive = true; this.by = null }
+  constructor(wall) { this.wall = wall; this.pos = 0; this.col = 3; this.x = 3; this.t = 0; this.alive = true; this.by = null }
   get floor() { return Math.max(0, Math.floor(this.pos - 0.5 / GAP + 1e-9)) }
-  full(n, c) { return n >= 0 && this.wall.row(n).full[this.mirror ? COLS - 1 - c : c] }
+  full(n, c) { return n >= 0 && this.wall.row(n).full[c] }
   hop(d) { if (!this.alive || this.x !== this.col) return false; const c = this.col + d; if (c < 0 || c >= COLS) return false; this.col = c; return true }
   step() {
     if (!this.alive) return

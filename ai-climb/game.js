@@ -24,7 +24,7 @@ sndIcon(); $('snd').onclick = () => { save.sound = !save.sound; store(); sndIcon
 
 // ---------------------------------------------------------------- the match
 let phase = 'title', me, ai, bot, seed, acc = 0, last = 0, hold = 0, heldFor = 0, taps = 0, shake = 0, deadAt = 0, passed = 0, aiOutAt = 0, clock = 0
-function fresh() { seed = +Q.get('seed') || (Math.random() * 2 ** 31) | 0; const w = new Wall(seed); me = new Climber(w); ai = new Climber(w, true); bot = new Bot(ai); passed = 0; aiOutAt = 0; deadAt = 0; hold = 0 }
+function fresh() { seed = +Q.get('seed') || (Math.random() * 2 ** 31) | 0; const w = new Wall(seed); me = new Climber(w); ai = new Climber(w); bot = new Bot(ai); passed = 0; aiOutAt = 0; deadAt = 0; hold = 0 }
 function start() { fresh(); phase = 'play'; acc = 0; go = false; queued = 0; $('title').classList.add('hide'); $('result').classList.add('hide') }
 function press(d) { if (phase !== 'play' || !me.alive) return; go = true; hold = d; heldFor = 0; taps++; if (me.hop(d)) SND.hop(); else queued = d }
 let queued = 0, go = false // the wall waits for the first touch
@@ -40,14 +40,11 @@ function tick() {
 }
 function finish() {
   phase = 'result'; const mine = me.floor
-  let n = 0; while (ai.alive && ai.floor < 9999 && n++ < 3e6) { bot.step(); ai.step() } // the same AI plays on to its own end
-  const won = mine > ai.floor, isBest = mine > save.best; if (isBest) { save.best = mine; store() }
+  const won = !ai.alive && mine > ai.floor, isBest = mine > save.best; if (isBest) { save.best = mine; store() }
   $('verdict').textContent = won ? L.youWin : L.aiWin; $('verdict').className = won ? 'win' : ''
   $('meF').textContent = mine; $('best').textContent = isBest ? L.newBest : `${L.best} ${save.best}`
   $('result').classList.remove('hide'); won ? SND.win() : SND.lose()
-  const from = performance.now(), a0 = Math.min(mine, ai.floor), a1 = ai.floor
-  const count = (t) => { if (phase !== 'result') return; const k = Math.min(1, (t - from) / 1200); $('aiF').textContent = Math.round(a0 + (a1 - a0) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(count) }
-  requestAnimationFrame(count)
+  document.querySelector('.two .ai').classList.toggle('hide', !won); document.querySelector('.two i').classList.toggle('hide', !won); $('aiF').textContent = ai.floor // the AI has a number only when it is out
 }
 $('start').onclick = start; $('again').onclick = start
 $('home').onclick = () => { phase = 'title'; fresh(); $('result').classList.add('hide'); $('title').classList.remove('hide') }
