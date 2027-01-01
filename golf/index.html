@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="build" content="7dd5104">
+<meta name="build" content="70a83da">
 <title>Bonk Golf</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=7dd5104">
-<link rel="modulepreload" href="vendor/three.module.min.js?v=7dd5104">
-<link rel="modulepreload" href="game.js?v=7dd5104">
-<link rel="modulepreload" href="course.js?v=7dd5104">
-<link rel="modulepreload" href="holes.js?v=7dd5104">
-<link rel="modulepreload" href="text.js?v=7dd5104">
-<link rel="modulepreload" href="sound.js?v=7dd5104">
+<link rel="stylesheet" href="style.css?v=70a83da">
+<link rel="modulepreload" href="vendor/three.module.min.js?v=70a83da">
+<link rel="modulepreload" href="game.js?v=70a83da">
+<link rel="modulepreload" href="course.js?v=70a83da">
+<link rel="modulepreload" href="holes.js?v=70a83da">
+<link rel="modulepreload" href="text.js?v=70a83da">
+<link rel="modulepreload" href="sound.js?v=70a83da">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -22,7 +22,7 @@
 <div id="hud" class="hide">
   <div class="top">
     <div class="holeBox"><b id="holeNo"></b><small id="holePar"></small></div>
-    <div class="dots" id="dots"></div>
+    <div class="dotBox"><div class="dots" id="dots"></div><b id="dotN"></b></div>
     <button class="round" id="pauseBtn" aria-label="Pause"><span class="ico-pause"></span></button>
   </div>
   <div class="info">
@@ -34,6 +34,7 @@
   <div class="club" id="clubBox"><i class="clubIco"></i><div><b id="clubName"></b><small id="clubMax"></small></div></div>
   <button class="sub mull hide" id="mullBtn"></button>
   <div class="power hide" id="power"><i id="powerFill"></i><em id="powerBand"></em><b id="powerPct"></b></div>
+  <div class="tip hide" id="tip"><div class="tipTop"><span id="tipPull"></span><span id="tipAim"></span></div><div class="tipBar"><b id="tipBand"></b></div></div>
   <div class="hint hide" id="hint"><i class="hand"></i><span id="hintText"></span></div>
   <div class="skip hide" id="skip"></div>
 </div>
@@ -45,7 +46,7 @@
   <div class="mapTop"><div class="logo">BONK<br><span>GOLF</span></div><div class="starBox"><i class="starIco"></i><b id="starTotal">0</b></div></div>
   <div id="rTabs"></div>
   <div id="mapScroll"><div id="regions"></div></div>
-  <div class="mapBar"><button class="go" id="playBtn"></button></div>
+  <div class="mapBar"><button class="sub hide" id="rankBtn"><i class="cupIco"></i><b id="rankNo"></b></button><button class="go" id="playBtn"></button></div>
   <button class="round" id="setBtn" aria-label="Settings"><span class="ico-gear"></span></button>
 </section>
 
@@ -60,7 +61,7 @@
   <div class="resLine big"><span id="resTotalLabel"></span><b id="resTotal"></b></div>
   <div class="resLine"><span id="resBestLabel"></span><b id="resBest"></b></div>
   <button class="go" id="againBtn"></button>
-  <button class="sub" id="homeBtn"></button>
+  <div class="hcRow"><button class="sub" id="shareBtn"></button><button class="sub" id="homeBtn"></button></div>
 </section>
 
 <section id="panel" class="screen hide">
@@ -79,11 +80,12 @@
   <div class="betBox"><b id="betTitle"></b><span id="betSub"></span><button class="go" id="betYes"></button><button class="sub" id="betNo"></button></div>
 </section>
 <div id="toast"></div>
+<div id="glOver" class="screen hide"><b id="glText"></b><button class="go" id="glReload"></button></div>
 
 <script>
 (function () {
   var started = false
-  function go() { if (started) return; started = true; var s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=7dd5104'; document.body.appendChild(s) }
+  function go() { if (started) return; started = true; var s = document.createElement('script'); s.type = 'module'; s.src = 'game.js?v=70a83da'; document.body.appendChild(s) }
   // The portal bridge is only loaded inside a portal (an iframe) or with ?bridge: a plain web address never reaches Playgama.
   var want = /[?&]bridge/.test(location.search) || (window.self !== window.top && !/[?&]nobridge/.test(location.search))
   if (!want) { window.__noBridge = true; go(); return }
