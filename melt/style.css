@@ -19,12 +19,12 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .bar i { display: block; height: 100%; width: 3%; background: var(--sun2); transition: width .15s; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
-.time { position: absolute; top: calc(10px + var(--safe-t)); left: 50%; transform: translateX(-50%); min-width: 86px; padding: 2px 16px; text-align: center; font-size: 44px; color: #fff; background: var(--ink); border-radius: 18px; box-shadow: 0 5px 0 rgba(0,0,0,.25); }
+.time { position: absolute; top: calc(10px + var(--safe-t)); left: 50%; transform: translateX(-50%); min-width: 86px; padding: 2px 16px; text-align: center; font-size: 44px; line-height: 48px; color: #fff; background: var(--ink); border-radius: 18px; box-shadow: 0 5px 0 rgba(0,0,0,.25); }
 .time.low { background: var(--pink); animation: beat .5s infinite; }
 .score { position: absolute; top: calc(14px + var(--safe-t)); left: calc(20px + env(safe-area-inset-left, 0px)); color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 .score b { display: block; font-size: 30px; line-height: 1; }
 .score small { display: block; font-size: 18px; margin-top: 3px; color: var(--sun); }
-.eaten { position: absolute; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(60vw, 300px); height: 22px; background: rgba(36,24,63,.85); border-radius: 12px; overflow: hidden; }
+.eaten { position: absolute; top: calc(78px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(60vw, 300px); height: 22px; background: rgba(36,24,63,.85); border-radius: 12px; overflow: hidden; }
 .eaten i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--mint), var(--sun)); }
 .eaten span { position: absolute; inset: 0; text-align: center; font-size: 15px; line-height: 22px; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
 /* a goal in the bar (11-21): wider and taller, one line */
@@ -32,7 +32,9 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .eaten.goal span { font-size: 17px; line-height: 30px; white-space: nowrap; padding: 0 8px; }
 .round { width: 56px; height: 56px; border-radius: 50%; background: var(--paper); border-bottom: 5px solid #d3c7a6; box-shadow: 0 0 0 3px var(--ink); display: inline-flex; align-items: center; justify-content: center; pointer-events: auto; }
 #pauseBtn { position: absolute; top: calc(10px + var(--safe-t)); right: 12px; }
-.droneBtn { --p: 0; position: absolute; top: calc(108px + var(--safe-t)); right: 12px; min-width: 112px; min-height: 52px; padding: 6px 14px 6px 50px; border-radius: 26px; font-size: 19px; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; background: var(--ink); box-shadow: 0 0 0 3px var(--ink), 0 5px 0 rgba(0,0,0,.25); pointer-events: auto; }
+.droneBtn { --p: 0; position: absolute; top: calc(122px + var(--safe-t)); right: 12px; min-width: 112px; min-height: 52px; padding: 6px 14px 6px 50px; border-radius: 26px; font-size: 19px; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; background: var(--ink); box-shadow: 0 0 0 3px var(--ink), 0 5px 0 rgba(0,0,0,.25); pointer-events: auto; }
+.droneBtn b, .droneBtn small { display: block; line-height: 1.15; white-space: nowrap; }
+.droneBtn small { font-size: 13px; } .droneBtn i { font-style: normal; white-space: nowrap; }
 .droneBtn::before { content: ""; position: absolute; left: 8px; top: 50%; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%; background: radial-gradient(circle at 50% 42%, #7ff5d0 0 22%, #cfd8e6 23% 40%, transparent 41%), conic-gradient(var(--mint) calc(var(--p) * 360deg), rgba(255,255,255,.18) 0); }
 .droneBtn.full { background: var(--mint); color: var(--ink); -webkit-text-stroke: 0; animation: beat .7s infinite; }
 .droneBtn.ad::after { content: "AD"; position: absolute; top: -9px; right: -4px; font-size: 12px; padding: 1px 5px; border-radius: 6px; color: #fff; -webkit-text-stroke: 0; background: var(--ink); }
@@ -53,9 +55,10 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .droneArrow::after { content: ""; position: absolute; inset: 5px 6px 7px; background: #2ee6a6; clip-path: polygon(30% 0, 70% 0, 70% 45%, 100% 45%, 50% 100%, 0 45%, 30% 45%); }
 .droneArrow.edge { top: -39px; transform-origin: 40px 39px; }
 @keyframes arrowBob { from { margin-top: -8px; } to { margin-top: 0; } }
-.hint { position: absolute; bottom: calc(14% + var(--safe-b)); left: 50%; transform: translateX(-50%); padding: 8px 18px; border-radius: 16px; background: rgba(36,24,63,.85); color: #fff; font-size: 22px; white-space: nowrap; opacity: 0; transition: opacity .3s; }
+.hint { position: absolute; bottom: calc(6% + var(--safe-b)); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 8px 18px; border-radius: 16px; background: rgba(36,24,63,.85); color: #fff; font-size: 20px; line-height: 1.35; text-align: center; opacity: 0; transition: opacity .3s; }
 .hint.on { opacity: 1; }
-.hint.hand { background: none; font-size: 64px; padding: 0; animation: hintDrag 1.4s ease-in-out infinite; }
+.hint p { margin: 0; } .hint p + p { color: var(--sun); font-size: .9em; }
+.hint i { position: absolute; left: 50%; bottom: 100%; font-style: normal; font-size: 56px; line-height: 1; animation: hintDrag 1.4s ease-in-out infinite; }
 @keyframes hintDrag { 0%, 100% { transform: translateX(-110%) rotate(-12deg); } 50% { transform: translateX(10%) rotate(12deg); } }
 #float { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
 #float span { position: absolute; font-size: 22px; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; animation: up .8s forwards; white-space: nowrap; }
@@ -147,7 +150,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   #result > h2, #result > .stars, #result > .gain, #result > .ad, #result > .resFoot { grid-column: 1; }
   #result > .resLine { display: none; }
   #result > .upgrades { grid-column: 2; grid-row: 1 / span 5; width: 100%; }
-  #result > .go { grid-column: 2; grid-row: 6; }
+  #result > .go { grid-column: 2; grid-row: 6; margin-top: 10px; } /* 12-10: it sat right under the third upgrade row */
   #result > .resFoot { grid-row: 6; }
   .stars.big i { width: 38px; height: 38px; }
   .gain { font-size: 30px; }
@@ -309,7 +312,8 @@ body.fakeBanner::after { content: "BANNER 320x50"; position: fixed; left: 50%; b
 .evo { flex: none; position: relative; display: flex; align-items: center; gap: 8px; width: min(80vw, 340px); height: 34px; margin: 4px 0; padding: 0 10px 0 2px; border-radius: 17px; background: #1a1230; border: 3px solid var(--ink); box-sizing: border-box; overflow: hidden; --p: 0; }
 .evo i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 100%); background: linear-gradient(90deg, #7a2cff, #ff5df0); transition: width 1s ease 0.6s; }
 .evo img { position: relative; z-index: 1; height: 40px; width: 40px; object-fit: contain; margin-top: -4px; }
-.evo span { position: relative; z-index: 1; font-size: 15px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 0 var(--ink); }
+/* 12-10: an all-round ink outline, not a drop shadow: the text sat on the fill's edge and half of it vanished on the light fill */
+.evo span { position: relative; z-index: 1; font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; text-shadow: -1.5px -1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink), 0 2px 0 var(--ink), 0 0 4px var(--ink); }
 .charNext span { font-size: 13px; }
 .charNext i { background: linear-gradient(90deg, #a8400a, #d86a10); }
 .charNext:not(.done) img { filter: brightness(0) invert(1) opacity(.85) drop-shadow(0 0 1.5px #1a1230); }
@@ -321,7 +325,7 @@ body.fakeBanner::after { content: "BANNER 320x50"; position: fixed; left: 50%; b
 .gain .evo.lvbar { width: auto; flex: 1 1 230px; max-width: 300px; min-width: 150px; white-space: nowrap; line-height: normal; margin: 0 0 0 6px; -webkit-text-stroke: 0; font-size: 15px; }
 .gain .evo.lvbar b { -webkit-text-stroke: 0; color: var(--ink); }
 @media (max-width: 400px), (max-height: 500px) { .gain .evo.lvbar { flex-basis: 180px; } .gain .evo.lvbar em { display: none; } }
-.evo.lvbar em { position: relative; z-index: 1; flex: none; font-style: normal; font-size: 13px; color: #9fffe0; text-shadow: 0 2px 0 var(--ink); }
+.evo.lvbar em { position: relative; z-index: 1; flex: none; font-style: normal; font-size: 13px; color: #9fffe0; text-shadow: -1.5px -1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink), 0 0 4px var(--ink); }
 .evo.lvbar i { background: linear-gradient(90deg, #1fa8ff, #5fffd0); }
 .evo.lvbar.lvup { animation: evoPop 0.6s ease 0.8s both; }
 .evo.lvbar.lvup i, .evo.lvbar.max i { background: linear-gradient(90deg, #ff9f1c, #ffd648); }
@@ -349,7 +353,7 @@ body.fakeBanner::after { content: "BANNER 320x50"; position: fixed; left: 50%; b
 @media (min-aspect-ratio: 1/1) { #result > .evo { grid-column: 1; } }
 
 /* goals (11-16): a card at the start of the run, three small chips under the score, ticks on the result */
-.goals { position: absolute; top: calc(106px + var(--safe-t)); left: calc(20px + env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.goals { position: absolute; top: calc(118px + var(--safe-t)); left: calc(20px + env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
 .goals div, .resGoals div { display: flex; align-items: center; gap: 4px; padding: 2px 9px 2px 5px; border-radius: 12px; background: rgba(36,24,63,.85); color: #fff; font-size: 15px; line-height: 22px; white-space: nowrap; }
 .goals i, .resGoals i { font-style: normal; font-size: 16px; }
 .goals div.done { background: var(--mint); color: var(--ink); animation: pop .3s; }
@@ -433,7 +437,7 @@ body.fakeBanner::after { content: "BANNER 320x50"; position: fixed; left: 50%; b
 @keyframes surpBlink { 50% { transform: scale(1.25); filter: drop-shadow(0 0 14px #ff3344); } }
 .time.plus { animation: timePlus .7s; }
 @keyframes timePlus { 30% { background: #2bb8e0; transform: translateX(-50%) scale(1.2); } }
-.fxChips { position: absolute; top: calc(172px + var(--safe-t)); right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.fxChips { position: absolute; top: calc(190px + var(--safe-t)); right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .fxChips .fx { --p: 1; --px: 0; position: relative; display: flex; align-items: center; gap: 4px; min-width: 58px; padding: 3px 10px 7px 6px; border-radius: 14px; background: rgba(36,24,63,.88); color: #fff; overflow: hidden; animation: pop .3s; }
 .fxChips .fx i { font-style: normal; font-size: 26px; line-height: 1; }
 .fxChips .fx b { font-size: 20px; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
@@ -445,3 +449,60 @@ body.fakeBanner::after { content: "BANNER 320x50"; position: fixed; left: 50%; b
 #float .dropTag { position: absolute; transform: translate(-50%, -100%); font-size: 30px; line-height: 1; padding: 3px 5px; border-radius: 12px; background: rgba(36,24,63,.85); box-shadow: 0 0 0 2px #fff; animation: dropBob .8s ease-in-out infinite alternate; }
 #float .dropTag.slow { box-shadow: 0 0 0 2px #b07cff; }
 @keyframes dropBob { to { margin-top: -6px; } }
+/* giant mech (12-10): armour bar at the bottom, clear of the top HUD; blue while the shield is up */
+.bossBar { position: absolute; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: min(72vw, 420px); padding: 5px 12px 5px 6px; border-radius: 16px; background: #24183f; border: 2px solid #fff; box-shadow: 0 0 0 3px var(--ink), 0 3px 0 4px var(--ink), 0 0 16px 4px rgba(255,51,68,.6); animation: pop .3s; }
+.bossBar i { flex: none; width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(#9aa3b8 0 62%, #3c4258 62%); box-shadow: inset 0 0 0 2px var(--ink); position: relative; }
+.bossBar i::after { content: ""; position: absolute; left: 6px; right: 6px; top: 11px; height: 6px; border-radius: 3px; background: #ff3344; box-shadow: 0 0 6px #ff3344; }
+.bossBar b { position: relative; flex: 1; height: 18px; border-radius: 9px; background: #120b24; overflow: hidden; border: 2px solid var(--ink); box-shadow: inset 0 2px 0 rgba(0,0,0,.5); }
+.bossBar u { position: absolute; inset: 0; background: linear-gradient(#ff8a5c 0 35%, #ff2a3a 35%); transform-origin: left; transform: scaleX(var(--p, 1)); transition: transform .15s; }
+.bossBar.shield { box-shadow: 0 0 0 3px var(--ink), 0 0 18px 5px rgba(127,216,255,.85); }
+.bossBar.shield u { background: linear-gradient(#e0f8ff 0 35%, #3ab8ff 35%); }
+.bossBar.shield i::after { background: #7fd8ff; box-shadow: 0 0 8px #7fd8ff; }
+/* 12-10: the down bar stays opaque (at .5 it melted into the city on a phone); only the mech icon greys */
+.bossBar.down { box-shadow: 0 0 0 3px var(--ink), 0 3px 0 4px var(--ink); } .bossBar.down i { filter: grayscale(1) brightness(.7); }
+@media (min-aspect-ratio: 1/1) and (max-height: 500px) { .bossBar { left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(10px + var(--safe-b)); transform: none; width: min(34vw, 300px); } } /* phone landscape: off the beam's ring */
+/* before / after card (12-10): first beat of the result screen, alone with the title (no buttons yet), then the usual result */
+#result > .cmp { display: none; }
+#result.cmpOn { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+#result.cmpOn > :not(h2):not(.cmp) { display: none !important; }
+#result.cmpOn > .cmp { display: block; }
+#result.cmpOn .resNext { visibility: hidden; }
+.cmp { position: relative; flex: none; width: min(88vw, calc(100vh - 140px - var(--safe-t) - var(--safe-b)), 460px); aspect-ratio: 1; border-radius: 18px; overflow: hidden; background: #2a2148; box-shadow: 0 0 0 4px var(--ink), 0 0 0 8px rgba(255,255,255,.22), 0 12px 26px rgba(0,0,0,.45); cursor: pointer; }
+.cmp canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cmp .aft { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); }
+.cmp .line { position: absolute; top: 0; bottom: 0; left: 0; width: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 0 2px var(--ink), 0 0 14px 5px var(--sun); opacity: 0; }
+.cmp.go .aft { animation: cmpWipe 1.5s ease-in-out .2s forwards; }
+.cmp.go .line { opacity: 1; animation: cmpLine 1.5s ease-in-out .2s forwards, cmpLineOff .25s 1.7s forwards; }
+@keyframes cmpWipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes cmpLine { from { left: 0; } to { left: 100%; } }
+@keyframes cmpLineOff { to { opacity: 0; } }
+.cmp .tag { position: absolute; top: 10px; padding: 3px 12px; border-radius: 10px; background: rgba(36,24,63,.88); color: #fff; font-size: clamp(16px, 3.6vmin, 22px); white-space: nowrap; }
+#cmpTagA { right: 10px; } #cmpTagB { left: 10px; background: var(--pink); }
+.cmp .pct { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: baseline; gap: 10px; padding: 4px 16px 6px; border-radius: 14px; background: rgba(36,24,63,.9); white-space: nowrap; }
+.cmp .pct small { font-size: clamp(15px, 3.4vmin, 20px); color: #fff; }
+.cmp .pct span { font-size: clamp(26px, 6vmin, 40px); line-height: 1; color: var(--sun); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; min-width: 2.6em; text-align: right; }
+#result.wait #againBtn, #result.wait #homeBtn { opacity: .5 }
+
+/* 2027-01-01 (Playgama frame 1200x603): a wide window keeps the ad button away from Pause and the portal's own top bar, bottom left */
+@media (min-width: 900px) and (min-height: 501px) {
+  .droneBtn { top: auto; right: auto; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(18px + var(--safe-b)); }
+  .fxChips { top: calc(86px + var(--safe-t)); }
+}
+/* the settings fit a low wide window without a scroll bar: two controls a row, languages five a row */
+#pauseOpts .langs { margin: 4px 0; }
+@media (min-aspect-ratio: 1/1) and (max-height: 760px) {
+  .langs { grid-template-columns: repeat(5, 1fr); width: min(92vw, 720px); }
+  .lang { min-height: 46px; font-size: 16px; }
+  #panelBody.set { display: flex; flex-wrap: wrap; justify-content: center; column-gap: min(7vw, 64px); row-gap: 2px; max-width: 760px; }
+  #panelBody.set .opt { width: min(40vw, 320px); }
+  #panelBody.set .langHead { margin: 0; }
+  #panelBody.set .langs { margin-top: 6px; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 450px) { #pauseOpts { display: flex; flex-wrap: wrap; justify-content: center; column-gap: min(7vw, 64px); } #pauseOpts .opt { min-height: 48px; width: min(40vw, 320px); } }
+/* the guide stands beside the beam's landing spot, not on it; a narrow phone wraps the ad line so the button stays off the bot */
+@media (min-aspect-ratio: 1/1) { .hint { left: 75%; max-width: 46vw; } }
+@media (max-aspect-ratio: 1/1) and (max-width: 899px) {
+  .droneBtn { padding: 5px 10px 5px 46px; } .droneBtn::before { left: 6px; }
+  .droneBtn small { font-size: 12px; white-space: normal; width: min-content; min-width: 74px; max-width: 92px; margin: 0 auto; }
+  .fxChips { top: calc(212px + var(--safe-t)); }
+}

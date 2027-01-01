@@ -14,10 +14,11 @@ const THREE = await (async () => {
   } catch { return import('./vendor/three.module.min.js') }
 })()
 import { MODELS } from './models.js'
+import './touch_lock.js' // 2027-01-01: dragging down on a phone slid the whole page (play_check)
 
 const Q = new URLSearchParams(location.search)
 const BOT = Q.has('bot')
-const BUILD = '2026-11-21' // sent with each analytics event, to compare builds
+const BUILD = '2027-01-01' // sent with each analytics event, to compare builds
 const TURBO = Number(Q.get('turbo') || 0)
 const RENDER = Q.has('render')
 const HIDE_GOALS = RENDER && !Q.has('goals') // ?render&goals keeps the goal card and chips in a recording (11-16 goals short)
@@ -33,21 +34,35 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)]
 
 // ---------------------------------------------------------------- text
 const TEXT = {
-  en: { newSkin: "New laser colour!", talk1: "Right now this bot only melts little street things.", talk2: "Melt more, grow bigger. Last stop: the city landmark.",  play: 'PLAY', again: 'PLAY AGAIN', home: 'Home', upgrades: 'Upgrades', skins: "Lasers", settings: 'Settings', close: 'Close', paused: 'Paused', resume: 'Resume', quit: 'End run', music: 'Music', sfx: 'Sound', shake: 'Screen shake', language: 'Language', on: 'On', off: 'Off', size: 'SIZE', eaten: "Task done", best: 'Best', timeUp: "TIME'S UP!", cleared: "CITY MELTED!", double: 'Double gold', drag: 'Drag to move', mouse: 'Move the mouse', frenzy: "OVERHEAT!", sizeUp: 'SIZE UP!', locked: "Earn 1 star in the last city", owned: 'Owned', use: 'Use', used: 'In use', max: 'MAX', lvl: 'Lv', upTime: 'More time', upTimeD: '+5 s each run', upSpeed: 'Speed', upSpeedD: "Move faster", upStart: 'Big start', upStartD: 'Start larger', upMagnet: "Power", upMagnetD: "Melts faster", upBlast: 'Chain blast', upBlastD: 'Bigger blasts', newCity: 'NEW CITY!', upGold: 'Gold', upGoldD: '+10% gold'  , moreTime: '+15 s', drone: 'Drone' , me: 'You', rankAll: 'Best overall', noRecord: 'No records yet', secs: 's', rank: 'Ranking', rankFast: 'Landmark time', chars: "Characters", chMelt: "Melt Bot", chUfo: "Abduction UFO", chOcto: "Octo Robot", chMeteor: "Meteor Bot", chUfoHow: "Finish your first run", chMeteorHow: "Destroy the landmark in {city}", newChar: "NEW CHARACTER!", evoNext: "Next evolution {n}%", evoUp: "EVOLVED!", evoMax: "Fully evolved", nextChar: "Next character {n}%", droneSkip: "Watch the whole ad for the drone", lvNext: "Next Lv {n}%", lvUp: "LEVEL UP!", palName: "{city} Drone", palNew: "NEW DRONE!", pals: "Drones", palHow: "Destroy the landmark" },
-  ko: { newSkin: "새 레이저 색!", talk1: "이 로봇, 지금은 길가 작은 것만 겨우 녹여.", talk2: "녹일수록 커져. 마지막엔 도시 랜드마크까지.",  play: '시작', again: '다시 하기', home: '처음으로', upgrades: '강화', skins: "레이저", settings: '설정', close: '닫기', paused: '일시정지', resume: '계속', quit: '판 끝내기', music: '배경음', sfx: '효과음', shake: '화면 흔들림', language: '언어', on: '켬', off: '끔', size: '크기', eaten: "명령 완료", best: '최고', timeUp: '시간 끝!', cleared: "도시를 다 녹였다!", double: '골드 2배', drag: '끌어서 움직이기', mouse: '마우스를 움직이기', frenzy: "과열 모드!", sizeUp: '커졌다!', locked: "앞 도시에서 별 1개", owned: '보유', use: '쓰기', used: '사용 중', max: '최대', lvl: 'Lv', upTime: '시간', upTimeD: '판마다 +5초', upSpeed: '속도', upSpeedD: "더 빠르게", upStart: '큰 시작', upStartD: '더 크게 출발', upMagnet: "힘", upMagnetD: "더 빨리 녹임", upBlast: '연쇄 폭발', upBlastD: '폭발이 더 크게', newCity: '새 도시!', upGold: '골드', upGoldD: '골드 +10%'  , moreTime: '+15초', drone: '드론' , me: '나', rankAll: '전체 최고', noRecord: '아직 기록 없음', secs: '초', rank: '랭킹', rankFast: '랜드마크 기록', chars: "캐릭터", chMelt: "멜트 봇", chUfo: "납치 UFO", chOcto: "문어 로봇", chMeteor: "운석 봇", chUfoHow: "첫 판을 끝내면", chMeteorHow: "{city} 랜드마크를 없애면", newChar: "새 캐릭터!", evoNext: "다음 진화까지 {n}%", evoUp: "진화!", evoMax: "최종 진화", nextChar: "다음 캐릭터까지 {n}%", droneSkip: "광고를 끝까지 보면 드론", lvNext: "다음 레벨 {n}%", lvUp: "레벨 업!", palName: "{city} 드론", palNew: "새 드론!", pals: "드론", palHow: "랜드마크를 없애면" },
-  es: { newSkin: "¡Nuevo color de láser!", talk1: "Ahora este robot solo derrite cositas de la calle.", talk2: "Derrite más y crece. Al final, el monumento de la ciudad.", "play": "JUGAR", "again": "OTRA VEZ", "home": "Inicio", "upgrades": "Mejoras", "skins": "Láseres", "settings": "Ajustes", "close": "Cerrar", "paused": "Pausa", "resume": "Seguir", "quit": "Terminar", "music": "Música", "sfx": "Sonido", "shake": "Vibración", "language": "Idioma", "on": "Sí", "off": "No", "size": "TAMAÑO", "eaten": "Tarea completada", "best": "Récord", "timeUp": "¡TIEMPO!", "cleared": "¡CIUDAD DERRETIDA!", "double": "Oro doble", "drag": "Arrastra para moverte", "mouse": "Mueve el ratón", "frenzy": "¡SOBRECALENTADO!", "sizeUp": "¡MÁS GRANDE!", "locked": "Gana 1 estrella en la ciudad anterior", "owned": "Tuyo", "use": "Usar", "used": "En uso", "max": "MÁX", "lvl": "Nv", "upTime": "Más tiempo", "upTimeD": "+5 s por partida", "upSpeed": "Velocidad", "upSpeedD": "Muévete más rápido", "upStart": "Gran inicio", "upStartD": "Empieza más grande", "upMagnet": "Potencia", "upMagnetD": "Derrite más rápido", "upBlast": "Explosión en cadena", "upBlastD": "Explosiones más grandes", "newCity": "¡NUEVA CIUDAD!", "upGold": "Oro", "upGoldD": "+10% de oro", "moreTime": "+15 s", "drone": "Dron", "me": "Tú", "rankAll": "Mejor total", "noRecord": "Aún no hay récords", "secs": " s", "rank": "Clasificación", "rankFast": "Tiempo monumento", chars: "Personajes", chMelt: "Melt Bot", chUfo: "OVNI abductor", chOcto: "Robot pulpo", chMeteor: "Bot meteoro", chUfoHow: "Termina tu primera partida", chMeteorHow: "Destruye el monumento de {city}", newChar: "¡NUEVO PERSONAJE!", evoNext: "Próxima evolución {n}%", evoUp: "¡EVOLUCIONÓ!", evoMax: "Evolución final", nextChar: "Próximo personaje {n}%", droneSkip: "Mira el anuncio entero para el dron", lvNext: "Sig. nivel {n}%", lvUp: "¡SUBES DE NIVEL!", palName: "Dron de {city}", palNew: "¡NUEVO DRON!", pals: "Drones", palHow: "Destruye el monumento" },
-  pt: { newSkin: "Nova cor de laser!", talk1: "Agora este robô só derrete coisinhas da rua.", talk2: "Derreta mais e cresça. No fim, o monumento da cidade.", "play": "JOGAR", "again": "DE NOVO", "home": "Início", "upgrades": "Melhorias", "skins": "Lasers", "settings": "Ajustes", "close": "Fechar", "paused": "Pausa", "resume": "Continuar", "quit": "Encerrar", "music": "Música", "sfx": "Som", "shake": "Tremor", "language": "Idioma", "on": "Sim", "off": "Não", "size": "TAMANHO", "eaten": "Tarefa concluída", "best": "Recorde", "timeUp": "ACABOU!", "cleared": "CIDADE DERRETIDA!", "double": "Ouro em dobro", "drag": "Arraste para mover", "mouse": "Mova o mouse", "frenzy": "SUPERAQUECIDO!", "sizeUp": "CRESCEU!", "locked": "Ganhe 1 estrela na cidade anterior", "owned": "Seu", "use": "Usar", "used": "Em uso", "max": "MÁX", "lvl": "Nv", "upTime": "Mais tempo", "upTimeD": "+5 s por partida", "upSpeed": "Velocidade", "upSpeedD": "Mova-se mais rápido", "upStart": "Início grande", "upStartD": "Comece maior", "upMagnet": "Potência", "upMagnetD": "Derrete mais rápido", "upBlast": "Explosão em cadeia", "upBlastD": "Explosões maiores", "newCity": "NOVA CIDADE!", "upGold": "Ouro", "upGoldD": "+10% de ouro", "moreTime": "+15 s", "drone": "Drone", "me": "Você", "rankAll": "Melhor geral", "noRecord": "Ainda sem recordes", "secs": " s", "rank": "Classificação", "rankFast": "Tempo marco", chars: "Personagens", chMelt: "Melt Bot", chUfo: "OVNI abdutor", chOcto: "Robô polvo", chMeteor: "Robô meteoro", chUfoHow: "Termine sua primeira partida", chMeteorHow: "Destrua o marco de {city}", newChar: "NOVO PERSONAGEM!", evoNext: "Próxima evolução {n}%", evoUp: "EVOLUIU!", evoMax: "Evolução final", nextChar: "Próximo personagem {n}%", droneSkip: "Assista ao anúncio inteiro para o drone", lvNext: "Próx. nível {n}%", lvUp: "SUBIU DE NÍVEL!", palName: "Drone de {city}", palNew: "NOVO DRONE!", pals: "Drones", palHow: "Destrua o monumento" },
-  ru: { newSkin: "Новый цвет лазера!", talk1: "Пока этот робот плавит только мелочь на улице.", talk2: "Плавь больше — расти. В конце — главное здание города.", "play": "ИГРАТЬ", "again": "ЕЩЁ РАЗ", "home": "Меню", "upgrades": "Улучшения", "skins": "Лазеры", "settings": "Настройки", "close": "Закрыть", "paused": "Пауза", "resume": "Продолжить", "quit": "Завершить", "music": "Музыка", "sfx": "Звук", "shake": "Тряска", "language": "Язык", "on": "Вкл", "off": "Выкл", "size": "РАЗМЕР", "eaten": "Задача выполнена", "best": "Рекорд", "timeUp": "ВРЕМЯ ВЫШЛО!", "cleared": "ГОРОД РАСПЛАВЛЕН!", "double": "Золото x2", "drag": "Тяни, чтобы двигаться", "mouse": "Двигай мышью", "frenzy": "ПЕРЕГРЕВ!", "sizeUp": "БОЛЬШЕ!", "locked": "Нужна 1 звезда в прошлом городе", "owned": "Есть", "use": "Выбрать", "used": "Выбрано", "max": "МАКС", "lvl": "Ур", "upTime": "Время", "upTimeD": "+5 с за игру", "upSpeed": "Скорость", "upSpeedD": "Двигайся быстрее", "upStart": "Большой старт", "upStartD": "Начни крупнее", "upMagnet": "Сила", "upMagnetD": "Плавит быстрее", "upBlast": "Цепной взрыв", "upBlastD": "Взрывы мощнее", "newCity": "НОВЫЙ ГОРОД!", "upGold": "Золото", "upGoldD": "+10% золота", "moreTime": "+15 с", "drone": "Дрон", "me": "Вы", "rankAll": "Общий рекорд", "noRecord": "Пока нет рекордов", "secs": " с", "rank": "Рейтинг", "rankFast": "Снос символа", chars: "Персонажи", chMelt: "Melt Bot", chUfo: "НЛО-похититель", chOcto: "Робо-осьминог", chMeteor: "Метеор-бот", chUfoHow: "Заверши первую игру", chMeteorHow: "Разрушь символ: {city}", newChar: "НОВЫЙ ПЕРСОНАЖ!", evoNext: "До эволюции {n}%", evoUp: "ЭВОЛЮЦИЯ!", evoMax: "Последняя форма", nextChar: "Новый персонаж {n}%", droneSkip: "Досмотрите рекламу — будет дрон", lvNext: "След. ур. {n}%", lvUp: "НОВЫЙ УРОВЕНЬ!", palName: "Дрон «{city}»", palNew: "НОВЫЙ ДРОН!", pals: "Дроны", palHow: "Разрушь достопримечательность" },
-  tr: { newSkin: "Yeni lazer rengi!", talk1: "Bu robot şimdilik sokaktaki ufak şeyleri eritir.", talk2: "Erittikçe büyür. Sonunda şehrin simgesi.", "play": "OYNA", "again": "TEKRAR", "home": "Ana menü", "upgrades": "Yükseltmeler", "skins": "Lazerler", "settings": "Ayarlar", "close": "Kapat", "paused": "Duraklatıldı", "resume": "Devam", "quit": "Bitir", "music": "Müzik", "sfx": "Ses", "shake": "Sarsıntı", "language": "Dil", "on": "Açık", "off": "Kapalı", "size": "BOYUT", "eaten": "Görev tamam", "best": "En iyi", "timeUp": "SÜRE BİTTİ!", "cleared": "ŞEHİR ERİDİ!", "double": "İki kat altın", "drag": "Hareket için sürükle", "mouse": "Fareyi hareket ettir", "frenzy": "AŞIRI ISINMA!", "sizeUp": "BÜYÜDÜ!", "locked": "Önceki şehirde 1 yıldız kazan", "owned": "Sende", "use": "Kullan", "used": "Kullanımda", "max": "MAKS", "lvl": "Sv", "upTime": "Süre", "upTimeD": "Oyun başına +5 sn", "upSpeed": "Hız", "upSpeedD": "Daha hızlı git", "upStart": "Büyük başlangıç", "upStartD": "Daha büyük başla", "upMagnet": "Güç", "upMagnetD": "Daha hızlı eritir", "upBlast": "Zincirleme patlama", "upBlastD": "Daha büyük patlama", "newCity": "YENİ ŞEHİR!", "upGold": "Altın", "upGoldD": "+%10 altın", "moreTime": "+15 sn", "drone": "Drone", "me": "Sen", "rankAll": "Genel rekor", "noRecord": "Henüz rekor yok", "secs": " sn", "rank": "Sıralama", "rankFast": "Simge süresi", chars: "Karakterler", chMelt: "Melt Bot", chUfo: "Kaçıran UFO", chOcto: "Ahtapot Robot", chMeteor: "Meteor Bot", chUfoHow: "İlk oyununu bitir", chMeteorHow: "{city} simgesini yık", newChar: "YENİ KARAKTER!", evoNext: "Sonraki evrim %{n}", evoUp: "EVRİMLEŞTİ!", evoMax: "Son evrim", nextChar: "Yeni karakter %{n}", droneSkip: "Drone için reklamı sonuna kadar izle", lvNext: "Sonraki Sv %{n}", lvUp: "SEVİYE ATLADIN!", palName: "{city} Dronu", palNew: "YENİ DRON!", pals: "Dronlar", palHow: "Simge yapıyı yık" },
-  de: { newSkin: "Neue Laserfarbe!", talk1: "Noch schmilzt der Roboter nur kleine Dinge am Straßenrand.", talk2: "Je mehr er schmilzt, desto größer. Am Ende: das Wahrzeichen.", "play": "SPIELEN", "again": "NOCHMAL", "home": "Start", "upgrades": "Upgrades", "skins": "Laser", "settings": "Optionen", "close": "Schließen", "paused": "Pause", "resume": "Weiter", "quit": "Beenden", "music": "Musik", "sfx": "Sound", "shake": "Wackeln", "language": "Sprache", "on": "An", "off": "Aus", "size": "GRÖSSE", "eaten": "Auftrag erledigt", "best": "Rekord", "timeUp": "ZEIT UM!", "cleared": "STADT GESCHMOLZEN!", "double": "Doppeltes Gold", "drag": "Ziehen zum Bewegen", "mouse": "Maus bewegen", "frenzy": "ÜBERHITZT!", "sizeUp": "GRÖSSER!", "locked": "1 Stern in der Stadt davor", "owned": "Deins", "use": "Nutzen", "used": "Aktiv", "max": "MAX", "lvl": "St", "upTime": "Mehr Zeit", "upTimeD": "+5 s pro Runde", "upSpeed": "Tempo", "upSpeedD": "Schneller bewegen", "upStart": "Großer Start", "upStartD": "Größer beginnen", "upMagnet": "Kraft", "upMagnetD": "Schmilzt schneller", "upBlast": "Kettenexplosion", "upBlastD": "Größere Explosionen", "newCity": "NEUE STADT!", "upGold": "Gold", "upGoldD": "+10% Gold", "moreTime": "+15 s", "drone": "Drohne", "me": "Du", "rankAll": "Gesamtrekord", "noRecord": "Noch keine Rekorde", "secs": " s", "rank": "Rangliste", "rankFast": "Wahrzeichen-Zeit", chars: "Figuren", chMelt: "Melt Bot", chUfo: "Entführungs-UFO", chOcto: "Oktopus-Roboter", chMeteor: "Meteor-Bot", chUfoHow: "Beende deine erste Runde", chMeteorHow: "Zerstöre das Wahrzeichen: {city}", newChar: "NEUE FIGUR!", evoNext: "Nächste Entwicklung {n}%", evoUp: "ENTWICKELT!", evoMax: "Voll entwickelt", nextChar: "Nächste Figur {n}%", droneSkip: "Werbung ganz ansehen für die Drohne", lvNext: "Nächstes Lv {n}%", lvUp: "LEVEL UP!", palName: "{city}-Drohne", palNew: "NEUE DROHNE!", pals: "Drohnen", palHow: "Zerstöre das Wahrzeichen" },
-  fr: { newSkin: "Nouvelle couleur de laser !", talk1: "Pour l'instant, ce robot ne fait fondre que des petits trucs.", talk2: "Plus il fait fondre, plus il grandit. À la fin : le monument.", "play": "JOUER", "again": "REJOUER", "home": "Accueil", "upgrades": "Améliorations", "skins": "Lasers", "settings": "Réglages", "close": "Fermer", "paused": "Pause", "resume": "Reprendre", "quit": "Terminer", "music": "Musique", "sfx": "Son", "shake": "Secousses", "language": "Langue", "on": "Oui", "off": "Non", "size": "TAILLE", "eaten": "Tâche accomplie", "best": "Record", "timeUp": "TEMPS ÉCOULÉ !", "cleared": "VILLE FONDUE !", "double": "Or doublé", "drag": "Glisse pour bouger", "mouse": "Bouge la souris", "frenzy": "SURCHAUFFE !", "sizeUp": "PLUS GROS !", "locked": "1 étoile dans la ville d’avant", "owned": "À toi", "use": "Utiliser", "used": "Utilisé", "max": "MAX", "lvl": "Nv", "upTime": "Plus de temps", "upTimeD": "+5 s par partie", "upSpeed": "Vitesse", "upSpeedD": "Bouge plus vite", "upStart": "Gros départ", "upStartD": "Commence plus gros", "upMagnet": "Puissance", "upMagnetD": "Fait fondre plus vite", "upBlast": "Explosion en chaîne", "upBlastD": "Explosions plus grosses", "newCity": "NOUVELLE VILLE !", "upGold": "Or", "upGoldD": "+10% d'or", "moreTime": "+15 s", "drone": "Drone", "me": "Toi", "rankAll": "Record global", "noRecord": "Pas encore de record", "secs": " s", "rank": "Classement", "rankFast": "Temps monument", chars: "Personnages", chMelt: "Melt Bot", chUfo: "OVNI ravisseur", chOcto: "Robot pieuvre", chMeteor: "Robot météore", chUfoHow: "Termine ta première partie", chMeteorHow: "Détruis le monument : {city}", newChar: "NOUVEAU PERSONNAGE !", evoNext: "Prochaine évolution {n}%", evoUp: "ÉVOLUTION !", evoMax: "Évolution finale", nextChar: "Prochain personnage {n}%", droneSkip: "Regarde la pub en entier pour le drone", lvNext: "Niv. suivant {n}%", lvUp: "NIVEAU SUPÉRIEUR !", palName: "Drone de {city}", palNew: "NOUVEAU DRONE !", pals: "Drones", palHow: "Détruis le monument" },
-  ja: { newSkin: "新しいレーザー色！", talk1: "このロボ、今は道ばたの小物しか溶かせない。", talk2: "溶かすほど大きくなる。最後は街のシンボルまで。", "play": "プレイ", "again": "もう一度", "home": "ホーム", "upgrades": "強化", "skins": "レーザー", "settings": "設定", "close": "閉じる", "paused": "一時停止", "resume": "続ける", "quit": "終了", "music": "音楽", "sfx": "効果音", "shake": "画面の揺れ", "language": "言語", "on": "オン", "off": "オフ", "size": "サイズ", "eaten": "命令完了", "best": "最高", "timeUp": "タイムアップ!", "cleared": "街を溶かしきった！", "double": "ゴールド2倍", "drag": "ドラッグで移動", "mouse": "マウスで移動", "frenzy": "オーバーヒート！", "sizeUp": "大きくなった!", "locked": "前の街で星1つ", "owned": "所持", "use": "使う", "used": "使用中", "max": "最大", "lvl": "Lv", "upTime": "時間", "upTimeD": "1回ごとに+5秒", "upSpeed": "速度", "upSpeedD": "速く動く", "upStart": "大きくスタート", "upStartD": "大きな状態で開始", "upMagnet": "パワー", "upMagnetD": "もっと速く溶かす", "upBlast": "連鎖爆発", "upBlastD": "爆発がもっと大きく", "newCity": "新しい街！", "upGold": "ゴールド", "upGoldD": "ゴールド+10%", "moreTime": "+15秒", "drone": "ドローン", "me": "あなた", "rankAll": "総合ベスト", "noRecord": "まだ記録なし", "secs": "秒", "rank": "ランキング", "rankFast": "ランドマーク時間", chars: "キャラ", chMelt: "メルトボット", chUfo: "アブダクトUFO", chOcto: "タコロボ", chMeteor: "隕石ボット", chUfoHow: "最初の1回を終える", chMeteorHow: "{city}のランドマークを壊す", newChar: "新キャラ！", evoNext: "次の進化まで{n}%", evoUp: "進化！", evoMax: "最終進化", nextChar: "次のキャラまで{n}%", droneSkip: "広告を最後まで見るとドローン", lvNext: "次のLv {n}%", lvUp: "レベルアップ!", palName: "{city}ドローン", palNew: "新ドローン！", pals: "ドローン", palHow: "ランドマークを壊すと" },
-  zh: { newSkin: "新激光颜色！", talk1: "这个机器人现在只能熔掉路边的小东西。", talk2: "熔得越多越大。最后连城市地标也熔掉。", "play": "开始", "again": "再来一局", "home": "主页", "upgrades": "升级", "skins": "激光", "settings": "设置", "close": "关闭", "paused": "已暂停", "resume": "继续", "quit": "结束本局", "music": "音乐", "sfx": "音效", "shake": "屏幕震动", "language": "语言", "on": "开", "off": "关", "size": "大小", "eaten": "任务完成", "best": "最高", "timeUp": "时间到!", "cleared": "城市全熔化！", "double": "金币翻倍", "drag": "拖动来移动", "mouse": "移动鼠标", "frenzy": "过热模式！", "sizeUp": "变大了!", "locked": "在上一座城市获得1颗星", "owned": "已拥有", "use": "使用", "used": "使用中", "max": "满级", "lvl": "Lv", "upTime": "时间", "upTimeD": "每局+5秒", "upSpeed": "速度", "upSpeedD": "移动更快", "upStart": "大号开局", "upStartD": "开局更大", "upMagnet": "力量", "upMagnetD": "熔化更快", "upBlast": "连锁爆炸", "upBlastD": "爆炸更大", "newCity": "新城市！", "upGold": "金币", "upGoldD": "金币+10%", "moreTime": "+15秒", "drone": "无人机", "me": "我", "rankAll": "总最高分", "noRecord": "暂无记录", "secs": "秒", "rank": "排行榜", "rankFast": "地标用时", chars: "角色", chMelt: "熔化机器人", chUfo: "绑架飞碟", chOcto: "章鱼机器人", chMeteor: "陨石机器人", chUfoHow: "完成第一局", chMeteorHow: "摧毁{city}的地标", newChar: "新角色！", evoNext: "距下次进化{n}%", evoUp: "进化了！", evoMax: "最终形态", nextChar: "下一个角色 {n}%", droneSkip: "看完广告就有无人机", lvNext: "下一级 {n}%", lvUp: "升级！", palName: "{city}无人机", palNew: "新无人机！", pals: "无人机", palHow: "摧毁地标后获得" },
+  en: { newSkin: "New laser colour!", talk1: "Right now this bot only melts little street things.", talk2: "Melt more, grow bigger. Last stop: the city landmark.",  play: 'PLAY', again: 'PLAY AGAIN', home: 'Home', upgrades: 'Upgrades', skins: "Lasers", settings: 'Settings', close: 'Close', paused: 'Paused', resume: 'Resume', quit: 'End run', music: 'Music', sfx: 'Sound', shake: 'Screen shake', language: 'Language', on: 'On', off: 'Off', size: 'SIZE', eaten: "Task done", best: 'Best', timeUp: "TIME'S UP!", cleared: "CITY MELTED!", double: 'Double gold', drag: 'Drag to move', mouse: 'Move the mouse', frenzy: "OVERHEAT!", sizeUp: 'SIZE UP!', locked: "Earn 1 star in the last city", owned: 'Owned', use: 'Use', used: 'In use', max: 'MAX', lvl: 'Lv', upTime: 'More time', upTimeD: '+5 s each run', upSpeed: 'Speed', upSpeedD: "Move faster", upStart: 'Big start', upStartD: 'Start larger', upMagnet: "Power", upMagnetD: "Melts faster", upBlast: 'Chain blast', upBlastD: 'Bigger blasts', newCity: 'NEW CITY!', upGold: 'Gold', upGoldD: '+10% gold'  , moreTime: '+15 s', drone: 'Drone' , me: 'You', rankAll: 'Best overall', noRecord: 'No records yet', secs: 's', rank: 'Ranking', rankFast: 'Landmark time', chars: "Characters", chMelt: "Melt Bot", chUfo: "Abduction UFO", chOcto: "Octo Robot", chMeteor: "Meteor Bot", chUfoHow: "Finish your first run", chMeteorHow: "Destroy the landmark in {city}", newChar: "NEW CHARACTER!", evoNext: "Next evolution {n}%", evoUp: "EVOLVED!", evoMax: "Fully evolved", nextChar: "Next character {n}%", droneSkip: "Watch the whole ad for the drone", lvNext: "Next Lv {n}%", lvUp: "LEVEL UP!", palName: "{city} Drone", palNew: "NEW DRONE!", pals: "Drones", palHow: "Destroy the landmark", bossIn: "GIANT MECH!", bossDown: "BOSS DOWN!", before: "BEFORE", after: "AFTER" },
+  ko: { newSkin: "새 레이저 색!", talk1: "이 로봇, 지금은 길가 작은 것만 겨우 녹여.", talk2: "녹일수록 커져. 마지막엔 도시 랜드마크까지.",  play: '시작', again: '다시 하기', home: '처음으로', upgrades: '강화', skins: "레이저", settings: '설정', close: '닫기', paused: '일시정지', resume: '계속', quit: '판 끝내기', music: '배경음', sfx: '효과음', shake: '화면 흔들림', language: '언어', on: '켬', off: '끔', size: '크기', eaten: "명령 완료", best: '최고', timeUp: '시간 끝!', cleared: "도시를 다 녹였다!", double: '골드 2배', drag: '끌어서 움직이기', mouse: '마우스로 움직이기', frenzy: "과열 모드!", sizeUp: '커졌다!', locked: "이전 도시에서 별 1개", owned: '보유', use: '사용', used: '사용 중', max: 'MAX', lvl: 'Lv', upTime: '시간', upTimeD: '판마다 +5초', upSpeed: '속도', upSpeedD: "더 빠르게", upStart: '시작 크기', upStartD: '더 크게 출발', upMagnet: "힘", upMagnetD: "더 빨리 녹임", upBlast: '연쇄 폭발', upBlastD: '폭발이 더 크게', newCity: '새 도시!', upGold: '골드', upGoldD: '골드 +10%'  , moreTime: '+15초', drone: '드론' , me: '나', rankAll: '전체 최고', noRecord: '아직 기록 없음', secs: '초', rank: '랭킹', rankFast: '랜드마크 기록', chars: "캐릭터", chMelt: "멜트 봇", chUfo: "납치 UFO", chOcto: "문어 로봇", chMeteor: "운석 봇", chUfoHow: "첫 판을 끝내면", chMeteorHow: "{city} 랜드마크를 없애면", newChar: "새 캐릭터!", evoNext: "다음 진화까지 {n}%", evoUp: "진화!", evoMax: "최종 진화", nextChar: "다음 캐릭터까지 {n}%", droneSkip: "광고를 끝까지 보면 드론", lvNext: "다음 레벨까지 {n}%", lvUp: "레벨업!", palName: "{city} 드론", palNew: "새 드론!", pals: "드론", palHow: "랜드마크를 없애면", bossIn: "거대 메카 등장!", bossDown: "보스 처치!", before: "전", after: "후" },
+  es: { newSkin: "¡Nuevo color de láser!", talk1: "Ahora este robot solo derrite cositas de la calle.", talk2: "Derrite más y crece. Al final, el monumento de la ciudad.", "play": "JUGAR", "again": "OTRA VEZ", "home": "Inicio", "upgrades": "Mejoras", "skins": "Láseres", "settings": "Ajustes", "close": "Cerrar", "paused": "Pausa", "resume": "Seguir", "quit": "Terminar", "music": "Música", "sfx": "Sonido", "shake": "Vibración", "language": "Idioma", "on": "Sí", "off": "No", "size": "TAMAÑO", "eaten": "Tarea completada", "best": "Récord", "timeUp": "¡TIEMPO!", "cleared": "¡CIUDAD DERRETIDA!", "double": "Oro doble", "drag": "Arrastra para moverte", "mouse": "Mueve el ratón", "frenzy": "¡SOBRECALENTADO!", "sizeUp": "¡MÁS GRANDE!", "locked": "Gana 1 estrella en la ciudad anterior", "owned": "Tuyo", "use": "Usar", "used": "En uso", "max": "MÁX", "lvl": "Nv", "upTime": "Más tiempo", "upTimeD": "+5 s por partida", "upSpeed": "Velocidad", "upSpeedD": "Muévete más rápido", "upStart": "Gran inicio", "upStartD": "Empieza más grande", "upMagnet": "Potencia", "upMagnetD": "Derrite más rápido", "upBlast": "Explosión en cadena", "upBlastD": "Explosiones más grandes", "newCity": "¡NUEVA CIUDAD!", "upGold": "Oro", "upGoldD": "+10% de oro", "moreTime": "+15 s", "drone": "Dron", "me": "Tú", "rankAll": "Mejor total", "noRecord": "Aún no hay récords", "secs": " s", "rank": "Clasificación", "rankFast": "Tiempo monumento", chars: "Personajes", chMelt: "Melt Bot", chUfo: "OVNI abductor", chOcto: "Robot pulpo", chMeteor: "Bot meteoro", chUfoHow: "Termina tu primera partida", chMeteorHow: "Destruye el monumento de {city}", newChar: "¡NUEVO PERSONAJE!", evoNext: "Próxima evolución {n}%", evoUp: "¡EVOLUCIONÓ!", evoMax: "Evolución final", nextChar: "Próximo personaje {n}%", droneSkip: "Mira el anuncio entero para el dron", lvNext: "Sig. nivel {n}%", lvUp: "¡SUBES DE NIVEL!", palName: "Dron de {city}", palNew: "¡NUEVO DRON!", pals: "Drones", palHow: "Destruye el monumento", bossIn: "¡MECHA GIGANTE!", bossDown: "¡JEFE DERROTADO!", before: "ANTES", after: "DESPUÉS" },
+  pt: { newSkin: "Nova cor de laser!", talk1: "Agora este robô só derrete coisinhas da rua.", talk2: "Derreta mais e cresça. No fim, o monumento da cidade.", "play": "JOGAR", "again": "DE NOVO", "home": "Início", "upgrades": "Melhorias", "skins": "Lasers", "settings": "Ajustes", "close": "Fechar", "paused": "Pausa", "resume": "Continuar", "quit": "Encerrar", "music": "Música", "sfx": "Som", "shake": "Tremor", "language": "Idioma", "on": "Sim", "off": "Não", "size": "TAMANHO", "eaten": "Tarefa concluída", "best": "Recorde", "timeUp": "ACABOU!", "cleared": "CIDADE DERRETIDA!", "double": "Ouro em dobro", "drag": "Arraste para mover", "mouse": "Mova o mouse", "frenzy": "SUPERAQUECIDO!", "sizeUp": "CRESCEU!", "locked": "Ganhe 1 estrela na cidade anterior", "owned": "Seu", "use": "Usar", "used": "Em uso", "max": "MÁX", "lvl": "Nv", "upTime": "Mais tempo", "upTimeD": "+5 s por partida", "upSpeed": "Velocidade", "upSpeedD": "Mova-se mais rápido", "upStart": "Início grande", "upStartD": "Comece maior", "upMagnet": "Potência", "upMagnetD": "Derrete mais rápido", "upBlast": "Explosão em cadeia", "upBlastD": "Explosões maiores", "newCity": "NOVA CIDADE!", "upGold": "Ouro", "upGoldD": "+10% de ouro", "moreTime": "+15 s", "drone": "Drone", "me": "Você", "rankAll": "Melhor geral", "noRecord": "Ainda sem recordes", "secs": " s", "rank": "Classificação", "rankFast": "Tempo marco", chars: "Personagens", chMelt: "Melt Bot", chUfo: "OVNI abdutor", chOcto: "Robô polvo", chMeteor: "Robô meteoro", chUfoHow: "Termine sua primeira partida", chMeteorHow: "Destrua o marco de {city}", newChar: "NOVO PERSONAGEM!", evoNext: "Próxima evolução {n}%", evoUp: "EVOLUIU!", evoMax: "Evolução final", nextChar: "Próximo personagem {n}%", droneSkip: "Assista ao anúncio inteiro para o drone", lvNext: "Próx. nível {n}%", lvUp: "SUBIU DE NÍVEL!", palName: "Drone de {city}", palNew: "NOVO DRONE!", pals: "Drones", palHow: "Destrua o monumento", bossIn: "MECHA GIGANTE!", bossDown: "CHEFE DERROTADO!", before: "ANTES", after: "DEPOIS" },
+  ru: { newSkin: "Новый цвет лазера!", talk1: "Пока этот робот плавит только мелочь на улице.", talk2: "Плавь больше — расти. В конце — главное здание города.", "play": "ИГРАТЬ", "again": "ЕЩЁ РАЗ", "home": "Меню", "upgrades": "Улучшения", "skins": "Лазеры", "settings": "Настройки", "close": "Закрыть", "paused": "Пауза", "resume": "Продолжить", "quit": "Завершить", "music": "Музыка", "sfx": "Звук", "shake": "Тряска", "language": "Язык", "on": "Вкл", "off": "Выкл", "size": "РАЗМЕР", "eaten": "Задача выполнена", "best": "Рекорд", "timeUp": "ВРЕМЯ ВЫШЛО!", "cleared": "ГОРОД РАСПЛАВЛЕН!", "double": "Золото x2", "drag": "Тяни, чтобы двигаться", "mouse": "Двигай мышью", "frenzy": "ПЕРЕГРЕВ!", "sizeUp": "БОЛЬШЕ!", "locked": "Нужна 1 звезда в прошлом городе", "owned": "Есть", "use": "Выбрать", "used": "Выбрано", "max": "МАКС", "lvl": "Ур", "upTime": "Время", "upTimeD": "+5 с за игру", "upSpeed": "Скорость", "upSpeedD": "Двигайся быстрее", "upStart": "Большой старт", "upStartD": "Начни крупнее", "upMagnet": "Сила", "upMagnetD": "Плавит быстрее", "upBlast": "Цепной взрыв", "upBlastD": "Взрывы мощнее", "newCity": "НОВЫЙ ГОРОД!", "upGold": "Золото", "upGoldD": "+10% золота", "moreTime": "+15 с", "drone": "Дрон", "me": "Вы", "rankAll": "Общий рекорд", "noRecord": "Пока нет рекордов", "secs": " с", "rank": "Рейтинг", "rankFast": "Снос символа", chars: "Персонажи", chMelt: "Melt Bot", chUfo: "НЛО-похититель", chOcto: "Робо-осьминог", chMeteor: "Метеор-бот", chUfoHow: "Заверши первую игру", chMeteorHow: "Разрушь символ: {city}", newChar: "НОВЫЙ ПЕРСОНАЖ!", evoNext: "До эволюции {n}%", evoUp: "ЭВОЛЮЦИЯ!", evoMax: "Последняя форма", nextChar: "Новый персонаж {n}%", droneSkip: "Досмотрите рекламу — будет дрон", lvNext: "След. ур. {n}%", lvUp: "НОВЫЙ УРОВЕНЬ!", palName: "Дрон «{city}»", palNew: "НОВЫЙ ДРОН!", pals: "Дроны", palHow: "Разрушь достопримечательность", bossIn: "ГИГАНТСКИЙ МЕХ!", bossDown: "БОСС ПОВЕРЖЕН!", before: "ДО", after: "ПОСЛЕ" },
+  tr: { newSkin: "Yeni lazer rengi!", talk1: "Bu robot şimdilik sokaktaki ufak şeyleri eritir.", talk2: "Erittikçe büyür. Sonunda şehrin simgesi.", "play": "OYNA", "again": "TEKRAR", "home": "Ana menü", "upgrades": "Yükseltmeler", "skins": "Lazerler", "settings": "Ayarlar", "close": "Kapat", "paused": "Duraklatıldı", "resume": "Devam", "quit": "Bitir", "music": "Müzik", "sfx": "Ses", "shake": "Sarsıntı", "language": "Dil", "on": "Açık", "off": "Kapalı", "size": "BOYUT", "eaten": "Görev tamam", "best": "En iyi", "timeUp": "SÜRE BİTTİ!", "cleared": "ŞEHİR ERİDİ!", "double": "İki kat altın", "drag": "Hareket için sürükle", "mouse": "Fareyi hareket ettir", "frenzy": "AŞIRI ISINMA!", "sizeUp": "BÜYÜDÜ!", "locked": "Önceki şehirde 1 yıldız kazan", "owned": "Sende", "use": "Kullan", "used": "Kullanımda", "max": "MAKS", "lvl": "Sv", "upTime": "Süre", "upTimeD": "Oyun başına +5 sn", "upSpeed": "Hız", "upSpeedD": "Daha hızlı git", "upStart": "Büyük başlangıç", "upStartD": "Daha büyük başla", "upMagnet": "Güç", "upMagnetD": "Daha hızlı eritir", "upBlast": "Zincirleme patlama", "upBlastD": "Daha büyük patlama", "newCity": "YENİ ŞEHİR!", "upGold": "Altın", "upGoldD": "+%10 altın", "moreTime": "+15 sn", "drone": "Drone", "me": "Sen", "rankAll": "Genel rekor", "noRecord": "Henüz rekor yok", "secs": " sn", "rank": "Sıralama", "rankFast": "Simge süresi", chars: "Karakterler", chMelt: "Melt Bot", chUfo: "Kaçıran UFO", chOcto: "Ahtapot Robot", chMeteor: "Meteor Bot", chUfoHow: "İlk oyununu bitir", chMeteorHow: "{city} simgesini yık", newChar: "YENİ KARAKTER!", evoNext: "Sonraki evrim %{n}", evoUp: "EVRİMLEŞTİ!", evoMax: "Son evrim", nextChar: "Yeni karakter %{n}", droneSkip: "Drone için reklamı sonuna kadar izle", lvNext: "Sonraki Sv %{n}", lvUp: "SEVİYE ATLADIN!", palName: "{city} Dronu", palNew: "YENİ DRON!", pals: "Dronlar", palHow: "Simge yapıyı yık", bossIn: "DEV ROBOT!", bossDown: "BOSS YENİLDİ!", before: "ÖNCE", after: "SONRA" },
+  de: { newSkin: "Neue Laserfarbe!", talk1: "Noch schmilzt der Roboter nur kleine Dinge am Straßenrand.", talk2: "Je mehr er schmilzt, desto größer. Am Ende: das Wahrzeichen.", "play": "SPIELEN", "again": "NOCHMAL", "home": "Menü", "upgrades": "Upgrades", "skins": "Laser", "settings": "Optionen", "close": "Schließen", "paused": "Pause", "resume": "Weiter", "quit": "Beenden", "music": "Musik", "sfx": "Sound", "shake": "Wackeln", "language": "Sprache", "on": "An", "off": "Aus", "size": "GRÖSSE", "eaten": "Auftrag erledigt", "best": "Rekord", "timeUp": "ZEIT UM!", "cleared": "STADT GESCHMOLZEN!", "double": "Doppeltes Gold", "drag": "Ziehen zum Bewegen", "mouse": "Maus bewegen", "frenzy": "ÜBERHITZT!", "sizeUp": "GRÖSSER!", "locked": "1 Stern in der Stadt davor", "owned": "Deins", "use": "Nutzen", "used": "Aktiv", "max": "MAX", "lvl": "St", "upTime": "Mehr Zeit", "upTimeD": "+5 s pro Runde", "upSpeed": "Tempo", "upSpeedD": "Schneller bewegen", "upStart": "Großer Start", "upStartD": "Größer beginnen", "upMagnet": "Kraft", "upMagnetD": "Schmilzt schneller", "upBlast": "Kettenexplosion", "upBlastD": "Größere Explosionen", "newCity": "NEUE STADT!", "upGold": "Gold", "upGoldD": "+10% Gold", "moreTime": "+15 s", "drone": "Drohne", "me": "Du", "rankAll": "Gesamtrekord", "noRecord": "Noch keine Rekorde", "secs": " s", "rank": "Rangliste", "rankFast": "Wahrzeichen-Zeit", chars: "Figuren", chMelt: "Melt Bot", chUfo: "Entführungs-UFO", chOcto: "Oktopus-Roboter", chMeteor: "Meteor-Bot", chUfoHow: "Beende deine erste Runde", chMeteorHow: "Zerstöre das Wahrzeichen: {city}", newChar: "NEUE FIGUR!", evoNext: "Nächste Entwicklung {n}%", evoUp: "ENTWICKELT!", evoMax: "Voll entwickelt", nextChar: "Nächste Figur {n}%", droneSkip: "Werbung ganz ansehen für die Drohne", lvNext: "Nächstes Lv {n}%", lvUp: "LEVEL UP!", palName: "{city}-Drohne", palNew: "NEUE DROHNE!", pals: "Drohnen", palHow: "Zerstöre das Wahrzeichen", bossIn: "RIESEN-MECH!", bossDown: "BOSS BESIEGT!", before: "VORHER", after: "NACHHER" },
+  fr: { newSkin: "Nouvelle couleur de laser !", talk1: "Pour l'instant, ce robot ne fait fondre que des petits trucs.", talk2: "Plus il fait fondre, plus il grandit. À la fin : le monument.", "play": "JOUER", "again": "REJOUER", "home": "Accueil", "upgrades": "Améliorations", "skins": "Lasers", "settings": "Réglages", "close": "Fermer", "paused": "Pause", "resume": "Reprendre", "quit": "Terminer", "music": "Musique", "sfx": "Son", "shake": "Secousses", "language": "Langue", "on": "Oui", "off": "Non", "size": "TAILLE", "eaten": "Tâche accomplie", "best": "Record", "timeUp": "TEMPS ÉCOULÉ !", "cleared": "VILLE FONDUE !", "double": "Or doublé", "drag": "Glisse pour bouger", "mouse": "Bouge la souris", "frenzy": "SURCHAUFFE !", "sizeUp": "PLUS GROS !", "locked": "1 étoile dans la ville d’avant", "owned": "À toi", "use": "Utiliser", "used": "Utilisé", "max": "MAX", "lvl": "Nv", "upTime": "Plus de temps", "upTimeD": "+5 s par partie", "upSpeed": "Vitesse", "upSpeedD": "Bouge plus vite", "upStart": "Gros départ", "upStartD": "Commence plus gros", "upMagnet": "Puissance", "upMagnetD": "Fait fondre plus vite", "upBlast": "Explosion en chaîne", "upBlastD": "Explosions plus grosses", "newCity": "NOUVELLE VILLE !", "upGold": "Or", "upGoldD": "+10% d'or", "moreTime": "+15 s", "drone": "Drone", "me": "Toi", "rankAll": "Record global", "noRecord": "Pas encore de record", "secs": " s", "rank": "Classement", "rankFast": "Temps monument", chars: "Personnages", chMelt: "Melt Bot", chUfo: "OVNI ravisseur", chOcto: "Robot pieuvre", chMeteor: "Robot météore", chUfoHow: "Termine ta première partie", chMeteorHow: "Détruis le monument : {city}", newChar: "NOUVEAU PERSONNAGE !", evoNext: "Prochaine évolution {n}%", evoUp: "ÉVOLUTION !", evoMax: "Évolution finale", nextChar: "Prochain personnage {n}%", droneSkip: "Regarde la pub en entier pour le drone", lvNext: "Niv. suivant {n}%", lvUp: "NIVEAU SUPÉRIEUR !", palName: "Drone de {city}", palNew: "NOUVEAU DRONE !", pals: "Drones", palHow: "Détruis le monument", bossIn: "MÉCHA GÉANT !", bossDown: "BOSS VAINCU !", before: "AVANT", after: "APRÈS" },
+  ja: { newSkin: "新しいレーザー色！", talk1: "このロボ、今は道ばたの小物しか溶かせない。", talk2: "溶かすほど大きくなる。最後は街のシンボルまで。", "play": "プレイ", "again": "もう一度", "home": "ホーム", "upgrades": "強化", "skins": "レーザー", "settings": "設定", "close": "閉じる", "paused": "一時停止", "resume": "続ける", "quit": "終了", "music": "音楽", "sfx": "効果音", "shake": "画面の揺れ", "language": "言語", "on": "オン", "off": "オフ", "size": "サイズ", "eaten": "命令完了", "best": "最高", "timeUp": "タイムアップ!", "cleared": "街を溶かしきった！", "double": "ゴールド2倍", "drag": "ドラッグで移動", "mouse": "マウスで移動", "frenzy": "オーバーヒート！", "sizeUp": "大きくなった!", "locked": "前の街で星1つ", "owned": "所持", "use": "使う", "used": "使用中", "max": "最大", "lvl": "Lv", "upTime": "時間", "upTimeD": "1回ごとに+5秒", "upSpeed": "速度", "upSpeedD": "速く動く", "upStart": "大きくスタート", "upStartD": "大きな状態で開始", "upMagnet": "パワー", "upMagnetD": "もっと速く溶かす", "upBlast": "連鎖爆発", "upBlastD": "爆発がもっと大きく", "newCity": "新しい街！", "upGold": "ゴールド", "upGoldD": "ゴールド+10%", "moreTime": "+15秒", "drone": "ドローン", "me": "あなた", "rankAll": "総合ベスト", "noRecord": "まだ記録なし", "secs": "秒", "rank": "ランキング", "rankFast": "ランドマーク時間", chars: "キャラ", chMelt: "メルトボット", chUfo: "アブダクトUFO", chOcto: "タコロボ", chMeteor: "隕石ボット", chUfoHow: "最初の1回を終える", chMeteorHow: "{city}のランドマークを壊す", newChar: "新キャラ！", evoNext: "次の進化まで{n}%", evoUp: "進化！", evoMax: "最終進化", nextChar: "次のキャラまで{n}%", droneSkip: "広告を最後まで見るとドローン", lvNext: "次のLv {n}%", lvUp: "レベルアップ!", palName: "{city}ドローン", palNew: "新ドローン！", pals: "ドローン", palHow: "ランドマークを壊すと", bossIn: "巨大メカ出現！", bossDown: "ボス撃破！", before: "ビフォー", after: "アフター" },
+  zh: { newSkin: "新激光颜色！", talk1: "这个机器人现在只能熔掉路边的小东西。", talk2: "熔得越多越大。最后连城市地标也熔掉。", "play": "开始", "again": "再来一局", "home": "主页", "upgrades": "升级", "skins": "激光", "settings": "设置", "close": "关闭", "paused": "已暂停", "resume": "继续", "quit": "结束本局", "music": "音乐", "sfx": "音效", "shake": "屏幕震动", "language": "语言", "on": "开", "off": "关", "size": "大小", "eaten": "任务完成", "best": "最高", "timeUp": "时间到!", "cleared": "城市全熔化！", "double": "金币翻倍", "drag": "拖动来移动", "mouse": "移动鼠标", "frenzy": "过热模式！", "sizeUp": "变大了!", "locked": "在上一座城市获得1颗星", "owned": "已拥有", "use": "使用", "used": "使用中", "max": "满级", "lvl": "Lv", "upTime": "时间", "upTimeD": "每局+5秒", "upSpeed": "速度", "upSpeedD": "移动更快", "upStart": "大号开局", "upStartD": "开局更大", "upMagnet": "力量", "upMagnetD": "熔化更快", "upBlast": "连锁爆炸", "upBlastD": "爆炸更大", "newCity": "新城市！", "upGold": "金币", "upGoldD": "金币+10%", "moreTime": "+15秒", "drone": "无人机", "me": "我", "rankAll": "总最高分", "noRecord": "暂无记录", "secs": "秒", "rank": "排行榜", "rankFast": "地标用时", chars: "角色", chMelt: "熔化机器人", chUfo: "绑架飞碟", chOcto: "章鱼机器人", chMeteor: "陨石机器人", chUfoHow: "完成第一局", chMeteorHow: "摧毁{city}的地标", newChar: "新角色！", evoNext: "距下次进化{n}%", evoUp: "进化了！", evoMax: "最终形态", nextChar: "下一个角色 {n}%", droneSkip: "看完广告就有无人机", lvNext: "下一级 {n}%", lvUp: "升级！", palName: "{city}无人机", palNew: "新无人机！", pals: "无人机", palHow: "摧毁地标后获得", bossIn: "巨型机甲来袭！", bossDown: "击败首领！", before: "之前", after: "之后" },
 }
+// 2027-01-01: the first run's two lines and its two short tips, what the drone's ad gives, and the names of the picture-only buttons (aria-label)
+const MORE_TEXT = {
+  en: { mouse: 'Move with the mouse or WASD', drag: 'Drag the screen to move', growHow: 'Melt small things first to grow', tipMelt: 'Nice! Keep melting', tipGrow: 'Now you can melt bigger things', droneAd: 'Watch ad: {n} s', pause: 'Pause', prevCity: 'Previous city', nextCity: 'Next city', more: 'More' },
+  ko: { mouse: '마우스나 WASD로 이동', drag: '화면을 끌어서 이동', growHow: '작은 것부터 녹이면 커짐', tipMelt: '좋아! 계속 녹이자', tipGrow: '이제 더 큰 것도 녹일 차례!', droneAd: '광고 보고 {n}초 사용', pause: '일시정지', prevCity: '이전 도시', nextCity: '다음 도시', more: '더 보기' },
+  es: { mouse: 'Muévete con el ratón o WASD', drag: 'Arrastra la pantalla para moverte', growHow: 'Derrite cosas pequeñas para crecer', tipMelt: '¡Bien! Sigue derritiendo', tipGrow: 'Ya puedes derretir cosas más grandes', droneAd: 'Ver anuncio: {n} s', pause: 'Pausa', prevCity: 'Ciudad anterior', nextCity: 'Ciudad siguiente', more: 'Más' },
+  pt: { mouse: 'Mova com o mouse ou WASD', drag: 'Arraste a tela para mover', growHow: 'Derreta coisas pequenas para crescer', tipMelt: 'Boa! Continue derretendo', tipGrow: 'Agora você derrete coisas maiores', droneAd: 'Ver anúncio: {n} s', pause: 'Pausar', prevCity: 'Cidade anterior', nextCity: 'Próxima cidade', more: 'Mais' },
+  ru: { mouse: 'Двигайся мышью или WASD', drag: 'Води пальцем по экрану', growHow: 'Плавь мелкие предметы, чтобы расти', tipMelt: 'Отлично! Плавь дальше', tipGrow: 'Теперь плавятся вещи побольше', droneAd: 'За рекламу: {n} с', pause: 'Пауза', prevCity: 'Предыдущий город', nextCity: 'Следующий город', more: 'Ещё' },
+  tr: { mouse: 'Fare veya WASD ile hareket et', drag: 'Hareket etmek için ekranı sürükle', growHow: 'Büyümek için önce küçükleri erit', tipMelt: 'Güzel! Eritmeye devam et', tipGrow: 'Artık daha büyük şeyler eriyor', droneAd: 'Reklam izle: {n} sn', pause: 'Duraklat', prevCity: 'Önceki şehir', nextCity: 'Sonraki şehir', more: 'Daha fazla' },
+  de: { mouse: 'Bewege dich mit Maus oder WASD', drag: 'Zum Bewegen über den Bildschirm ziehen', growHow: 'Schmilz erst Kleines, um zu wachsen', tipMelt: 'Gut! Schmilz weiter', tipGrow: 'Jetzt schmelzen auch größere Dinge', droneAd: 'Werbung ansehen: {n} s', pause: 'Pause', prevCity: 'Vorherige Stadt', nextCity: 'Nächste Stadt', more: 'Mehr' },
+  fr: { mouse: 'Bouge avec la souris ou les flèches', drag: "Fais glisser l'écran pour bouger", growHow: 'Fais fondre les petits objets pour grandir', tipMelt: 'Bien ! Continue', tipGrow: 'Tu peux faire fondre plus gros', droneAd: 'Voir une pub : {n} s', pause: 'Pause', prevCity: 'Ville précédente', nextCity: 'Ville suivante', more: 'Plus' },
+  ja: { mouse: 'マウスかWASDで動かそう', drag: '画面をドラッグして動かそう', growHow: '小さいものから溶かすと大きくなるよ', tipMelt: 'いいね！どんどん溶かそう', tipGrow: 'もっと大きいものも溶かせるよ', droneAd: '広告を見て{n}秒使う', pause: '一時停止', prevCity: '前の都市', nextCity: '次の都市', more: 'もっと見る' },
+  zh: { mouse: '用鼠标或 WASD 移动', drag: '拖动屏幕来移动', growHow: '先融化小东西，就会变大', tipMelt: '不错！继续融化', tipGrow: '现在能融化更大的东西了', droneAd: '看广告用{n}秒', pause: '暂停', prevCity: '上一个城市', nextCity: '下一个城市', more: '更多' },
+}
+for (const l in MORE_TEXT) Object.assign(TEXT[l], MORE_TEXT[l])
 // goal lines, {n} = the number (11-16)
 const GOAL_TEXT = {
   en: { goals: 'Goals', people: 'Melt {n} people', cars: 'Melt {n} cars', buses: 'Melt {n} buses', trees: 'Melt {n} trees and bushes', houses: 'Melt {n} houses', shops: 'Melt {n} shops', towers: 'Melt {n} tall buildings', props: 'Melt {n} street things', size: 'Grow to size {n}', blasts: 'Set off {n} blasts', melt: 'Melt {n}% of the city', landmark: 'Melt the landmark', stars: 'Get {n} stars', score: 'Score {n}', early: 'Melt a building in the first {n} s', heat: 'Melt {n} things in the last 10 s', huge: 'Melt {n} huge buildings' },
-  ko: { goals: '목표', people: '사람 {n}명 녹이기', cars: '자동차 {n}대 녹이기', buses: '버스 {n}대 녹이기', trees: '나무 · 덤불 {n}개 녹이기', houses: '집 {n}채 녹이기', shops: '가게 {n}곳 녹이기', towers: '높은 빌딩 {n}채 녹이기', props: '길거리 물건 {n}개 녹이기', size: '크기 {n}까지 커지기', blasts: '폭발 {n}번 일으키기', melt: '도시 {n}% 녹이기', landmark: '랜드마크 녹이기', stars: '별 {n}개 받기', score: '{n}점 넘기기', early: '{n}초 안에 건물 녹이기', heat: '마지막 10초에 {n}개 녹이기', huge: '아주 큰 건물 {n}채 녹이기' },
+  ko: { goals: '목표', people: '사람 {n}명 녹이기', cars: '자동차 {n}대 녹이기', buses: '버스 {n}대 녹이기', trees: '나무 · 덤불 {n}개 녹이기', houses: '집 {n}채 녹이기', shops: '가게 {n}곳 녹이기', towers: '높은 빌딩 {n}채 녹이기', props: '길거리 물건 {n}개 녹이기', size: '크기 {n}까지 커지기', blasts: '폭발 {n}번 일으키기', melt: '도시 {n}% 녹이기', landmark: '랜드마크 녹이기', stars: '별 {n}개 받기', score: '{n}점 넘기기', early: '{n}초 안에 건물 녹이기', heat: '마지막 10초 동안 {n}개 녹이기', huge: '아주 큰 건물 {n}채 녹이기' },
   es: { goals: 'Objetivos', people: 'Derrite a {n} personas', cars: 'Derrite {n} coches', buses: 'Derrite {n} autobuses', trees: 'Derrite {n} árboles y arbustos', houses: 'Derrite {n} casas', shops: 'Derrite {n} tiendas', towers: 'Derrite {n} edificios altos', props: 'Derrite {n} objetos de la calle', size: 'Llega al tamaño {n}', blasts: 'Provoca {n} explosiones', melt: 'Derrite el {n}% de la ciudad', landmark: 'Derrite el monumento', stars: 'Consigue {n} estrellas', score: 'Haz {n} puntos', early: 'Derrite un edificio en {n} s', heat: 'Derrite {n} cosas en los últimos 10 s', huge: 'Derrite {n} edificios enormes' },
   pt: { goals: 'Objetivos', people: 'Derreta {n} pessoas', cars: 'Derreta {n} carros', buses: 'Derreta {n} ônibus', trees: 'Derreta {n} árvores e arbustos', houses: 'Derreta {n} casas', shops: 'Derreta {n} lojas', towers: 'Derreta {n} prédios altos', props: 'Derreta {n} objetos da rua', size: 'Chegue ao tamanho {n}', blasts: 'Cause {n} explosões', melt: 'Derreta {n}% da cidade', landmark: 'Derreta o monumento', stars: 'Ganhe {n} estrelas', score: 'Faça {n} pontos', early: 'Derreta um prédio em {n} s', heat: 'Derreta {n} coisas nos últimos 10 s', huge: 'Derreta {n} prédios enormes' },
   ru: { goals: 'Цели', people: 'Расплавь людей: {n}', cars: 'Расплавь машины: {n}', buses: 'Расплавь автобусы: {n}', trees: 'Расплавь деревья и кусты: {n}', houses: 'Расплавь дома: {n}', shops: 'Расплавь магазины: {n}', towers: 'Расплавь высотки: {n}', props: 'Расплавь уличные вещи: {n}', size: 'Вырасти до размера {n}', blasts: 'Устрой взрывы: {n}', melt: 'Расплавь {n}% города', landmark: 'Расплавь достопримечательность', stars: 'Получи звёзды: {n}', score: 'Набери {n} очков', early: 'Расплавь здание за {n} с', heat: 'Расплавь {n} шт. за последние 10 с', huge: 'Расплавь огромные здания: {n}' },
@@ -66,32 +81,118 @@ let lang = 'en'
 const t = (key) => TEXT[lang][key] ?? key
 
 // ---------------------------------------------------------------- save
-const SAVE_KEY = 'melt_bot'
+const SAVE_KEY = 'melt_bot', LOCAL_KEY = 'melt_bot_local' // SAVE_KEY: the account (cloud); LOCAL_KEY: this device (see cloud below)
 const save = { gold: 0, runs: 0, town: 0, stars: Array(12).fill(0), best: Array(12).fill(0), up: { time: 0, speed: 0, start: 0, magnet: 0, blast: 0, gold: 0 }, skin: 0, skins: [0], char: 0, chars: [0], evo: [0, 0, 0, 0], music: 0.6, sfx: 0.9, shake: 1, lang: '', told: [], fast: 0, goals: [], lm: Array(12).fill(0), xp: 0, pals: [] }
 let saveTimer = 0
 function writeSave() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
+    save.savedAt = Date.now()
     const text = JSON.stringify(save)
     // 11-14: always keep a local copy too, so a portal whose storage failed to start never loses the save
-    try { localStorage.setItem(SAVE_KEY, text) } catch {}
-    if (platform.ready && window.bridge?.storage) { try { window.bridge.storage.set(SAVE_KEY, text)?.catch?.(() => {}) } catch {} }
+    try { localStorage.setItem(LOCAL_KEY, text) } catch {}
+    if (cloud.open) { try { window.bridge.storage.set(SAVE_KEY, text)?.catch?.(() => {}) } catch {} }
+    if (game.state === 'over' || game.state === 'title') window.bridge?.savedOutsideRun?.() // crazy-bridge.js: a log-in during the run reloads now
   }, 300)
 }
+const parseSave = (v) => { try { const o = typeof v === 'string' ? JSON.parse(v) : v; return o && typeof o === 'object' && !Array.isArray(o) ? o : null } catch { return null } }
+// Which of two saves is further on: runs first, the clock only between equals.
+const rankOf = (o) => [o.runs, o.xp, Object.values(o.up || {}).reduce((n, v) => n + (+v || 0), 0), o.skins?.length, o.gold, o.savedAt].map((v) => +v || 0)
+const ahead = (a, b) => { const x = rankOf(a), y = rankOf(b), i = x.findIndex((v, k) => v !== y[k]); return i < 0 ? 0 : x[i] - y[i] }
+// Two saves into one: gold, upgrades and settings from the one further on (gold was spent on the upgrades), records and unlocks from both.
+function joinSaves(a, b) {
+  if (!a || !b) return a || b
+  const [far, near] = ahead(a, b) >= 0 ? [a, b] : [b, a], out = { ...far }, list = (v) => Array.isArray(v) ? v : []
+  for (const k of ['stars', 'best', 'lm', 'evo']) { const x = list(far[k]), y = list(near[k]); out[k] = Array.from({ length: Math.max(x.length, y.length) }, (_, i) => Math.max(+x[i] || 0, +y[i] || 0)) }
+  for (const k of ['skins', 'chars', 'told', 'pals']) out[k] = [...new Set([...list(far[k]), ...list(near[k])])]
+  out.xp = Math.max(+far.xp || 0, +near.xp || 0)
+  out.fast = Math.min(+far.fast || Infinity, +near.fast || Infinity); if (out.fast === Infinity) out.fast = 0
+  return out
+}
+function applySave(old) {
+  Object.assign(save, old, { up: { ...save.up, ...old.up } })
+  for (const k of ['stars', 'best', 'lm']) save[k] = Array.from({ length: 12 }, (_, i) => +(old[k]?.[i] || 0)) // older saves had 5 towns
+  for (const [k, first] of [['skins', [0]], ['chars', [0]], ['evo', [0, 0, 0, 0]]]) if (!Array.isArray(save[k]) || !save[k].length) save[k] = first
+  save.pals = Array.isArray(old.pals) ? old.pals.filter((x) => Number.isInteger(x)) : []
+  save.lm.forEach((v, i) => { if (v >= 1 && !save.pals.includes(i)) save.pals.push(i) }) // landmarks felled before 11-23 give their drone too
+}
+// Bridge must never see this device's copy under SAVE_KEY: it hands that copy out as the account's when a read fails (2.4.0) and sends a
+// write left from the last visit (2.5.3, PENDING) to the account before the game has read it. So those copies are taken out first and
+// joined by us (12-22, credit_output/BRIDGE_STORAGE.md; the same as Sword Up).
+const PENDING = 'playgama-bridge-storage-pending'
+function takeOldCopies() { // returns false when the copy could not be moved: then the cloud is left alone
+  try {
+    const old = [localStorage.getItem(SAVE_KEY)], pend = parseSave(localStorage.getItem(PENDING))
+    if (pend?.data && SAVE_KEY in pend.data) old.push(pend.data[SAVE_KEY])
+    const all = [localStorage.getItem(LOCAL_KEY), ...old].map(parseSave).reduce(joinSaves, null)
+    if (all && old.some(Boolean)) {
+      const text = JSON.stringify(all); localStorage.removeItem(SAVE_KEY) // make room first
+      try { localStorage.setItem(LOCAL_KEY, text) } catch {}
+      if (localStorage.getItem(LOCAL_KEY) !== text) { localStorage.setItem(SAVE_KEY, text); return false }
+    } else if (old[0] !== null) localStorage.removeItem(SAVE_KEY)
+    if (old.length > 1) { delete pend.data[SAVE_KEY]; if (Object.keys(pend.data).length) localStorage.setItem(PENDING, JSON.stringify(pend)); else localStorage.removeItem(PENDING) }
+    return true
+  } catch { try { return !localStorage } catch { return true } } // no localStorage at all: Bridge has none either
+}
+// The account's save. Nothing is written there until it was really read this session (open): a read is found, empty or failed, and failed
+// (or no answer yet) is asked again later. Bridge does not say "failed" by itself, so a small ping key is asked with the save: Bridge
+// takes the ping out of localStorage only once the account answered. crazy-bridge.js does say it (storage.tellsErrors): no ping there.
+const cloud = {
+  open: false, late: false, task: null, heard: null, timer: 0, gap: 2000, ping: '', pings: 0,
+  read() { return this.task ||= this.ask().catch(() => ({ ok: false })).then((r) => { this.task = null; return r }) },
+  async ask() {
+    const store = platform.ready && window.bridge?.storage
+    if (!store || !takeOldCopies()) return { ok: false }
+    let ls = null
+    if (!store.tellsErrors) try { ls = window.localStorage } catch {}
+    if (ls && (!this.ping || ls.getItem(this.ping) === null)) { this.ping = `${SAVE_KEY}_ping${this.pings++}`; ls.setItem(this.ping, '1'); if (ls.getItem(this.ping) === null) return { ok: false } }
+    const got = Promise.resolve(store.get(ls ? [this.ping, SAVE_KEY] : [SAVE_KEY], false))
+    got.then(this.heard, this.heard)
+    const v = (await got).pop()
+    // an empty account: Bridge 2.5.3 takes the ping out only after sending it, a moment later
+    for (let i = 0; ls && i < 20 && ls.getItem(this.ping) !== null; i++) await new Promise((r) => setTimeout(r, 100))
+    return { ok: !(ls && ls.getItem(this.ping) !== null), v }
+  },
+  // keep asking in the background until the account answers
+  later() {
+    clearTimeout(this.timer)
+    if (this.open || !platform.ready) return
+    this.read().then((r) => {
+      if (this.open) return
+      if (r.ok) return this.settle(r.v)
+      this.timer = setTimeout(() => this.later(), this.gap); this.gap = Math.min(60000, this.gap * 2)
+    })
+  },
+  // the account answered while the game runs: the two saves are joined between runs, on the title or the result
+  async settle(v) {
+    const theirs = parseSave(v)
+    if (theirs) {
+      while (!(game.state === 'over' || (game.state === 'title' && $('panel').classList.contains('hide') && $('reveal').classList.contains('hide')))) await new Promise((r) => setTimeout(r, 300))
+      const { town } = save, home = game.state === 'title'
+      applySave(joinSaves({ ...save }, theirs))
+      if (home) goHome(); else { save.town = town; sync() } // the result on the screen is about this city
+      applyVolume()
+    }
+    this.open = true; writeSave()
+  },
+}
+// a platform call that never answers must not keep the loading screen up
+const within = (p, ms) => Promise.race([p, new Promise((res) => setTimeout(res, ms))])
 async function readSave() {
-  let text = null
-  try {
-    if (platform.ready && window.bridge?.storage) text = await window.bridge.storage.get(SAVE_KEY, false)
-  } catch {}
-  if (typeof text !== 'string' || !text) { try { text = localStorage.getItem(SAVE_KEY) } catch {} }
-  if (typeof text !== 'string' || !text) return
-  try {
-    const old = JSON.parse(text)
-    Object.assign(save, old, { up: { ...save.up, ...old.up } })
-    for (const k of ['stars', 'best', 'lm']) save[k] = Array.from({ length: 12 }, (_, i) => +(old[k]?.[i] || 0)) // older saves had 5 towns
-    save.pals = Array.isArray(old.pals) ? old.pals.filter((x) => Number.isInteger(x)) : []
-    save.lm.forEach((v, i) => { if (v >= 1 && !save.pals.includes(i)) save.pals.push(i) }) // landmarks felled before 11-23 give their drone too
-  } catch {}
+  let mine = null, theirs = null
+  takeOldCopies()
+  if (platform.ready) {
+    // a guest usually has no cloud at all: his start waits only for Bridge's own answer, not for the ping
+    const heard = new Promise((res) => { cloud.heard = res }).then(() => new Promise((res) => setTimeout(res, 50))), asked = cloud.read()
+    let on = false; try { on = !!window.bridge.player?.isAuthorized } catch {}
+    const r = await within(on ? asked : Promise.race([asked, heard]), 3000)
+    if (r?.ok) { theirs = parseSave(r.v); cloud.open = true } else cloud.late = true // asked again once the game shows (boot)
+  }
+  try { mine = parseSave(localStorage.getItem(LOCAL_KEY) ?? localStorage.getItem(SAVE_KEY)) } catch {}
+  const all = joinSaves(mine, theirs)
+  if (!all) return
+  applySave(all)
+  if (cloud.open && mine && JSON.stringify(all) !== JSON.stringify(theirs)) writeSave() // this device had something the account lacks
 }
 
 // ---------------------------------------------------------------- platform
@@ -107,47 +208,109 @@ const platform = {
   async init() {
     const bridge = window.bridge
     if (!bridge || window.__noBridge) return
+    // A portal that never answers must not keep the loading screen up (12-22): the game starts without it, and takes it in when it comes.
+    const starting = this.start(bridge)
+    await within(starting, 8000)
+    if (!this.ready) starting.then(() => {
+      if (!this.ready) return
+      cloud.late = true
+      if (!loadedAt) return // still loading: boot does the rest
+      this.message('game_ready'); if (game.state === 'run') this.message('gameplay_started')
+      cloud.later()
+    })
+  },
+  async start(bridge) {
     try {
       bridge.engine = 'javascript'
       await bridge.initialize()
       this.ready = true
       this.audioOn = bridge.platform.isAudioEnabled !== false
       const events = bridge.EVENT_NAME
-      bridge.platform.on(events.AUDIO_STATE_CHANGED, (on) => { this.audioOn = on; applyVolume() })
-      bridge.platform.on(events.PAUSE_STATE_CHANGED, (on) => { this.paused = on; applyVolume(); if (on) pauseRun() })
+      bridge.platform.on(events.AUDIO_STATE_CHANGED, (on) => { if (!on && this.stray()) return; this.audioOn = on; applyVolume() })
+      bridge.platform.on(events.PAUSE_STATE_CHANGED, (on) => this.onPause(on))
       bridge.advertisement.on(events.INTERSTITIAL_STATE_CHANGED, (s) => this.onAd(s))
       bridge.advertisement.on(events.REWARDED_STATE_CHANGED, (s) => this.onReward(s))
     } catch (error) { console.warn('bridge', error) }
   },
-  onAd(state) {
-    if (state === 'opened') { this.adOpen = true; applyVolume() }
-    if (state === 'closed' || state === 'failed') { this.adOpen = false; this.paused = false; applyVolume(); this.afterAd() }
+  openedAt: 0, closedAt: -1e9, audioWas: true, ghost: false, held: false, pauseWait: 0,
+  log(...a) { if (Q.has('adlog')) console.log('[ad]', ...a, '| game', game.state, Math.round(performance.now())) }, // &adlog: what the portal sends and what the game did
+  // A pause or mute that belongs to an ad already gone (a portal may send it just after 'closed'). A hidden tab is a real pause.
+  stray() { return !this.adOpen && !document.hidden && (this.ghost || performance.now() - this.closedAt < 1000) },
+  // 2027-01-01: the portal says 'pause' for its ads too. An ad stops the frame by itself (adOpen) and the run goes on after it, so the
+  // pause screen is only for a pause with no ad: it waits 300 ms, as some portals send the pause before 'opened'.
+  onPause(on) {
+    this.log('pause', on, this.adOpen ? '(ad open)' : ''); if (on && this.stray()) return
+    this.paused = on; applyVolume(); clearTimeout(this.pauseWait)
+    if (on && !this.adOpen) this.pauseWait = setTimeout(() => { if (this.paused && !this.adOpen && game.state === 'run') { pauseRun(); this.held = true; this.log('pause screen') } }, 300)
   },
-  rewardDone: null, rewarded: false,
-  onReward(state) {
-    // 11-21: 'loading' counts as the ad being there (QA tool: the ad sits in 'loading' while the player picks; the 10 s 'no ad' timer used to give up first)
-    if (state === 'loading') this.rewardLoading = true
-    if (state === 'opened') { this.adOpen = true; applyVolume() }
-    if (state === 'rewarded') this.rewarded = true
-    if (Q.has('adlog')) console.log('reward state', state, Math.round(performance.now())) // QA tool: the order the portal sends
-    if (state === 'closed' || state === 'failed') {
-      this.adOpen = false; this.paused = false; this.rewardLoading = false; applyVolume()
-      // 11-21: wait a moment, some players send 'rewarded' just after 'closed' (QA tool: "Drone 눌러 광고 본 뒤 드론이 안 보임")
-      const done = this.rewardDone; this.rewardDone = null; clearTimeout(this.rewardWait)
-      setTimeout(() => { const ok = this.rewarded; this.rewarded = false; done?.(ok) }, 500)
+  // A portal may say 'pause' and never take it back (12-22): the player going on by hand (Continue, a new run) ends it, sound too.
+  unpause() { this.paused = this.held = false; applyVolume() },
+  clearAd() {
+    const was = this.adOpen; this.adOpen = false; this.paused = false; this.showWait(); applyVolume(); last = performance.now()
+    if (!was) return
+    this.closedAt = last
+    if (game.state === 'run') { if (document.hidden) pauseRun(); else this.message('gameplay_started') } // the ad lay over a run: it goes on
+  },
+  adOpened() {
+    if (!this.adOpen) {
+      if (this.held && game.state === 'pause') resumeRun() // that pause was this ad's: back to the run behind it
+      this.audioWas = this.audioOn; this.openedAt = performance.now(); if (game.state === 'run') this.message('gameplay_stopped')
     }
+    this.ghost = false; this.adOpen = true; this.showWait(); applyVolume()
+  },
+  onAd(state) {
+    this.log('interstitial', state)
+    if (state === 'loading' && this.adNext) this.waitAd(5000) // it is on its way: better here than over the next run
+    if (state === 'opened') this.adOpened()
+    if (state === 'closed' || state === 'failed') { this.clearAd(); this.afterAd() }
+  },
+  // One rewarded request at a time (12-22, as in Mochi b4e1f5b): Bridge ignores a second one while the first is loading or open.
+  // late = the game went on without it but the ad may still open, and then it pays once; told = the player already heard there is no ad
+  req: null,
+  adBusy() { return this.adOpen || (!!this.req && !this.req.late) },
+  showWait() { $('result').classList.toggle('wait', this.adBusy() || !!this.adNext) }, // Again and Home take no presses meanwhile
+  settle(ok) { const r = this.req; if (!r) return; this.req = null; clearTimeout(r.timer); this.showWait(); if (ok || !r.told) r.done(ok) },
+  letGo() { const r = this.req; r.late = true; this.clearAd(); if (!r.told) { r.told = true; r.done(false) } },
+  onReward(state) {
+    const r = this.req
+    this.log('reward state', state) // QA tool: the order the portal sends
+    // 11-21: 'loading' counts as the ad being there (QA tool: the ad sits in 'loading' while the player picks), so it gets longer, not forever
+    if (state === 'loading' && r && !r.late) { clearTimeout(r.timer); r.timer = setTimeout(() => { if (this.req === r) this.letGo() }, 30000) }
+    if (state === 'opened') {
+      if (r) { r.late = false; clearTimeout(r.timer) }
+      this.adOpened()
+    }
+    if (state === 'rewarded') {
+      if (!this.adOpen) this.ghost = true // the ad is gone, but Bridge pauses and mutes the game again with this signal
+      if (r) { r.rewarded = true; if (r.closed || (r.late && !this.adOpen)) this.settle(true) }
+    }
+    if (state === 'closed' || state === 'failed') {
+      this.clearAd(); if (!r) return
+      if (r.rewarded || state === 'failed') { this.settle(r.rewarded); return }
+      // 11-21: some players send 'rewarded' just after 'closed' (QA tool: "Drone 눌러 광고 본 뒤 드론이 안 보임"): wait 500 ms before calling it a miss
+      r.closed = true; r.late = false; this.showWait(); clearTimeout(r.timer); r.timer = setTimeout(() => { if (this.req === r) this.settle(false) }, 500)
+    }
+  },
+  // The portal never said the ad closed: a press that lands on the game itself means the ad is gone (not in its first 5 s; an ad drawn
+  // over the page gets its own presses). A reward that still comes later is paid.
+  wake(e) {
+    if (!this.adOpen || performance.now() - this.openedAt < 5000 || !e.target.closest?.('#view, #hud, #title, #result, #more, #pause, #panel, #reveal')) return
+    this.audioOn = this.audioWas; this.clearAd(); this.afterAd()
+    const r = this.req; if (!r) return
+    if (r.rewarded) this.settle(true); else { r.closed = true; this.letGo() }
   },
   // At most one full-screen ad per 3 minutes; a rewarded ad the player chose also resets the clock.
   lastAd: 0, // 11-07: the first ad came at 5:34 (page load + 3 min, 3rd run); now from the end of run 2
   // Shown when the player presses Again / Home (not on the result screen: 47% closed the game after that ad in Gulp, 11-05),
   // and the next screen starts only after the ad closes.
   adNext: null,
-  afterAd() { const next = this.adNext; this.adNext = null; clearTimeout(this.adWait); next?.() },
+  afterAd() { const next = this.adNext; this.adNext = null; clearTimeout(this.adWait); this.showWait(); next?.() },
+  waitAd(ms) { clearTimeout(this.adWait); this.adWait = setTimeout(() => { if (!this.adOpen) { this.log('no ad yet: go on'); this.afterAd() } }, ms) },
   interstitial(next) {
     if (this.adNext) return // 11-14: a second press while waiting for the ad would start the run twice
     if (!this.ready || save.runs < 2 || Date.now() - this.lastAd < 180000) { next(); return }
     this.lastAd = Date.now(); this.adNext = next
-    this.adWait = setTimeout(() => { if (!this.adOpen) this.afterAd() }, 2500) // no ad came: go on
+    this.showWait(); this.waitAd(2500) // no ad came: go on
     try { window.bridge.advertisement.showInterstitial() } catch { this.afterAd() }
   },
   // Bottom banner on the title and result screens only, never during a run (it would sit under the drag area).
@@ -162,11 +325,12 @@ const platform = {
     try { if (real) on ? window.bridge.advertisement.showBanner() : window.bridge.advertisement.hideBanner() } catch {}
   },
   rewardedAd(done) {
-    if (!this.ready) { done(false); return }
-    this.rewardDone = done; this.rewarded = false; this.rewardLoading = false; this.lastAd = Date.now()
-    // 11-14: no ad within 10 s counts as failed, so the screen never waits forever
-    clearTimeout(this.rewardWait); this.rewardWait = setTimeout(() => { if (!this.adOpen && !this.rewardLoading && !this.rewarded && this.rewardDone === done) { this.rewardDone = null; done(false) } }, 10000)
-    try { window.bridge.advertisement.showRewarded() } catch { this.rewardDone = null; done(false) }
+    if (!this.ready || this.adBusy()) { done(false); return }
+    if (this.req) clearTimeout(this.req.timer) // a request with no answer gives way to the new press: the ad that comes pays what was asked last
+    const r = this.req = { done, timer: 0, rewarded: false, closed: false, late: false, told: false }; this.lastAd = Date.now(); this.showWait()
+    // 11-14: no answer within 10 s counts as no ad, so the screen never waits forever; the request stays for an ad that comes late
+    r.timer = setTimeout(() => { if (this.req === r) this.letGo() }, 10000)
+    try { window.bridge.advertisement.showRewarded() } catch { this.settle(false) }
   },
 }
 
@@ -175,7 +339,7 @@ let renderClock = 0
 const audio = {
   ctx: null, buffers: {}, musicGain: null, sfxGain: null, master: null, source: null, current: '', wanted: '',
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume()?.catch?.(() => {}); return } // iOS also says 'interrupted', after a call or an ad
     const Ctx = window.AudioContext || window.webkitAudioContext
     if (!Ctx) return
     this.ctx = new Ctx()
@@ -239,10 +403,12 @@ function applyVolume() {
   audio.musicGain.gain.value = save.music * 0.55
   audio.sfxGain.gain.value = save.sfx
 }
-document.addEventListener('visibilitychange', () => { applyVolume(); if (document.hidden) pauseRun() })
+document.addEventListener('visibilitychange', () => { applyVolume(); if (document.hidden && !platform.adOpen) pauseRun() }) // an ad may hide the page itself; clearAd looks again
 // The first tap or key anywhere (menus cover the canvas) turns sound on, so the title music starts right away.
+addEventListener('pointerdown', (e) => platform.wake(e), true)
 addEventListener('contextmenu', (e) => e.preventDefault()) // 11-21: a right click over the game opened the browser menu
-addEventListener('pointerdown', () => audio.unlock(), true); addEventListener('keydown', () => audio.unlock(), true)
+// On a touch screen the browser allows sound when the finger lifts, not when it lands (12-22).
+for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => audio.unlock(), true)
 
 // ---------------------------------------------------------------- towns
 // A city with `city` gets its own plan (roads, parks, water, landmark: cityPlan below); the rest are Gulp's grid towns until their city is made.
@@ -1947,7 +2113,32 @@ function setLevelLook(l) {
 const front = new THREE.Scene()
 front.add(hole.group, beamOuter, beamCore, bot, octoLegs, ...ufoBeams, mother, heatRing, ...METEORS.flatMap((m) => [m.g, m.mark, m.shade]), new THREE.HemisphereLight(0xeaf6ff, 0x7a6aa8, 1.7))
 { const sun = new THREE.DirectionalLight(0xffe2b8, 2.4); sun.position.set(-0.7, 1, 0.45); front.add(sun) }
-function draw() { renderer.render(scene, camera); renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, camera); renderer.autoClear = true }
+// before / after (2026-12-10 사용자가 고른 영상용 업데이트): the whole city from high above, once when the run starts and
+// once when it ends. Drawn into a corner of the game canvas just before the frame, copied out, then the frame draws over it.
+const CMP = { px: 360, pitch: 58, wait: 0.2, sweep: 1.5, hold: 0.8 }
+let shotWant = null, shotCam = null
+const cmpShots = { before: false, after: false }
+const cmpOn = () => !(Q.has('debug') && !Q.has('cmp')) // test pictures of the result keep the old screen unless &cmp (as &count)
+const SHOT_VP = new THREE.Vector4()
+function cityShot(which) {
+  const el = renderer.domElement, pr = renderer.getPixelRatio(), n = Math.min(CMP.px, el.width, el.height)
+  if (which === 'before') { // framed on what stands in this city (some leave the edges empty), the same frame for both pictures
+    const p = CMP.pitch * Math.PI / 180, xs = world.items.map((it) => it.x), zs = world.items.map((it) => it.z)
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, half = Math.max(x1 - x0, (z1 - z0) * Math.sin(p)) / 2 + 5
+    shotCam = shotCam || new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1400)
+    Object.assign(shotCam, { left: -half, right: half, top: half, bottom: -half }); shotCam.updateProjectionMatrix()
+    shotCam.position.set(cx, Math.sin(p) * 600, cz + Math.cos(p) * 600); shotCam.lookAt(cx, 0, cz); shotCam.updateMatrixWorld()
+  }
+  const fog = scene.fog, c = sunLight?.shadow.camera, sun = sunLight && [sunLight.position.clone(), sunLight.target.position.clone(), c.left, c.right, c.top, c.bottom]
+  scene.fog = null; if (sunLight) aimSun(0, 0, WORLD + 10)
+  renderer.getViewport(SHOT_VP); renderer.setViewport(0, 0, n / pr, n / pr); renderer.render(scene, shotCam)
+  const cv = $(which === 'before' ? 'cmpA' : 'cmpB'); cv.width = cv.height = n
+  cv.getContext('2d').drawImage(el, 0, el.height - n, n, n, 0, 0, n, n)
+  renderer.setViewport(SHOT_VP); scene.fog = fog
+  if (sun) { sunLight.position.copy(sun[0]); sunLight.target.position.copy(sun[1]); [c.left, c.right, c.top, c.bottom] = sun.slice(2); c.updateProjectionMatrix() }
+  cmpShots[which] = true
+}
+function draw() { if (shotWant) { const w = shotWant; shotWant = null; cityShot(w) } renderer.render(scene, camera); renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, camera); renderer.autoClear = true }
 window.__draw = draw
 const EYE = new THREE.Vector3(), HIT = new THREE.Vector3(), HIT2 = new THREE.Vector3(), BEAM_UP = new THREE.Vector3(0, 1, 0), BEAM_DIR = new THREE.Vector3()
 function aimBeam(mesh, from, to, radius) {
@@ -2212,8 +2403,9 @@ function resetRun() {
   game.startR = startRadius(); hole.r = hole.shown = game.startR
   // 11-22 user "1,2 둘 다 해": the very first run is 60 s (39% left mid-run before seeing the result, upgrades, unlocks)
   game.total = game.time = (save.runs === 0 && !Q.has('bot') ? 60 : 120) + save.up.time * 5 // two-minute runs
+  game.runId = (game.runId || 0) + 1 // an ad asked for in one run never pays into another
   Object.assign(game, { blasts: 0, blastT: 0, score: 0, eaten: 0, combo: 0, comboTime: 0, frenzy: false, finished: false, gold: 0, sizeShown: 1, shake: 0, firstAction: false, focus: null, firstMarks: {}, doubled: false, more: false, droneUsed: false, droneAt: null, charge: 0, clock: 0, landmarkAt: null, firstMelt: false, firstBuilding: false, weakT: 0, meltK: 1, stats: { kinds: {}, combo: 0, blasts: 0, heat: 0, huge: 0, early: false } })
-  fallers.forEach(clearFaller); droneOff(); startGoals(); surprisesStart(); dropsStart()
+  fallers.forEach(clearFaller); droneOff(); startGoals(); surprisesStart(); dropsStart(); bossReset()
 }
 function clearFaller(f) { f.item = null; f.up.visible = false; f.up.material.emissiveIntensity = 0 }
 const size = () => 1 + Math.floor((hole.r - game.startR) / 0.8)
@@ -2223,19 +2415,20 @@ function startRun() {
   // a few seconds later and took away the drone just bought with an ad. A run already going is never started again.
   if (game.state !== 'title' && game.state !== 'over') return
   if (save.runs === 0 && save.town === 0 && !(save.told || []).includes(0) && !BOT && !RENDER) { revealCity(0, startRun); return }
-  audio.unlock(); audio.play('click')
+  platform.unpause(); audio.unlock(); audio.play('click')
   resetRun()
   $('banner').classList.remove('on'); $('combo').classList.remove('on') // 11-16: last run's OVERHEAT! replayed when the HUD came back
   show('hud'); hide_('title'); hide_('result'); hide_('pause'); hide_('panel')
   game.state = 'run'
+  cmpShots.before = cmpShots.after = false; if (cmpOn()) shotWant = 'before'
   palsStart()
   audio.music('run')
   platform.message('gameplay_started')
   platform.track('run_start', { since_load: Math.round((performance.now() - loadedAt) / 100) / 10 })
-  if (!game.seenHint && save.runs === 0) setHint('hand') // a hand sliding left and right, no words (2026-11-25 사용자: 5 of 53 runs never moved)
+  guide.start()
 }
 // Time's up with the city still standing: once a run, a rewarded ad buys 15 more seconds (from the second run on, like Gulp).
-const canMore = () => !game.more && save.runs >= 1 && !BOT && (platform.ready || Q.has('fakead'))
+const canMore = () => !game.more && save.runs >= 1 && !BOT && (canReward() || Q.has('fakead'))
 function offerMore() {
   game.more = true; game.state = 'more'; game.moreLeft = 5; game.moreWait = false; game.time = 0; updateHud()
   platform.message('gameplay_stopped'); audio.play('end', 0.6)
@@ -2249,9 +2442,25 @@ function moreDone(ok) {
   game.time = 15; game.state = 'run'; last = performance.now(); platform.message('gameplay_started')
   banner(t('moreTime')); audio.play('levelup'); audio.music('run', 1.14); burst(hole.x, hole.z, 40, 1.4)
 }
-function setHint(text) { const h = $('hint'); h.classList.toggle('hand', text === 'hand'); h.textContent = text === 'hand' ? '\u{1F446}' : text; h.classList.toggle('on', !!text) }
-function pauseRun() { if (game.state !== 'run') return; game.state = 'pause'; $('pauseOpts').innerHTML = ''; addSliders($('pauseOpts')); show('pause'); platform.message('gameplay_stopped') }
-function resumeRun() { if (game.state !== 'pause') return; platform.paused = false; audio.unlock(); hide_('pause'); game.state = 'run'; last = performance.now(); platform.message('gameplay_started') }
+// The first run's guide, one line of it at a time at the bottom: a sliding hand with how to move and how to grow (2026-11-25 · 2027-01-01 사용자),
+// up until the player moved and at least 4 s; then a short tip at the first thing melted and one at the first growth.
+const guide = {
+  list: [], now: '', age: 0, end: 0,
+  start() { this.list = []; this.show(save.runs === 0 && !game.seenHint && !BOT ? 'move' : ''); this.end = Infinity },
+  show(kind) {
+    this.now = kind; this.age = 0; const h = $('hint'); h.classList.toggle('on', !!kind); h.classList.toggle('tip', kind.startsWith('tip'))
+    if (kind) h.innerHTML = kind === 'move' ? `<i>\u{1F446}</i><p>${t(matchMedia('(pointer: coarse)').matches ? 'drag' : 'mouse')}</p><p>${t('growHow')}</p>` : `<p>${t(kind)}</p>`
+  },
+  moved() { this.end = Math.max(4, game.clock + 0.9) },
+  tip(kind) { if (save.runs === 0 && !BOT) this.list = [kind] }, // a newer tip takes the place of one still waiting
+  tick(dt) {
+    this.age += dt
+    if (this.now === 'move' ? game.clock >= this.end : this.now && this.age > 2.4) this.show('')
+    else if (!this.now && this.list.length && this.age > 0.4) this.show(this.list.shift())
+  },
+}
+function pauseRun() { if (game.state !== 'run') return; game.state = 'pause'; renderPause(); show('pause'); platform.message('gameplay_stopped') }
+function resumeRun() { if (game.state !== 'pause') return; platform.unpause(); audio.unlock(); hide_('pause'); game.state = 'run'; last = performance.now(); platform.message('gameplay_started') }
 
 // Gold by how much of the city melted, each city worth 1.4x the one before (11-07: score / 40 gave 4,000-14,000 a run
 // against first upgrades of 50-100, so every city went to 3 stars in one run). BALANCE.md.
@@ -2259,6 +2468,7 @@ const cityGold = (town) => 200 * Math.pow(1.4, town)
 function endRun(cleared) {
   if (game.finished) return
   game.finished = true; game.state = 'over'; droneOff(); palsOff(); surprisesOff(); dropsOff()
+  if (cmpOn() && cmpShots.before) shotWant = 'after'
   platform.message('gameplay_stopped')
   hide_('more'); audio.play('end'); audio.music('menu')
   // stars by how much of the city melted: 50 / 75 / 95 % (the same in every city)
@@ -2267,6 +2477,7 @@ function endRun(cleared) {
   const bonus = 1 + save.up.gold * 0.1
   game.gold = Math.round((ratio * cityGold(town) + 15 + stars * 30) * bonus)
   game.goalGold = endGoals(); game.gold += game.goalGold
+  if (boss && boss.die >= 0 && boss.die < BOSS.die) { boss.die = BOSS.die - 1e-4; updateBoss(0.001) } // melted just before the bell: the blast and the gold still come
   game.surpGold = game.surp?.gold || 0; game.gold += game.surpGold // bags of gold and a beaten army (already with the gold upgrade)
   perf.flush()
   platform.track('run_end', { secs: +game.clock.toFixed(1), score: Math.round(game.score), melted: Math.round(ratio * 100), stars, landmark: game.landmarkAt !== null, moved: game.firstAction })
@@ -2305,7 +2516,8 @@ function endRun(cleared) {
   $('resEatenLabel').textContent = t('eaten'); $('resEaten').textContent = `${Math.round(ratio * 100)}%`
   const goal = STAR_AT[stars], bar = $('resBar')
   bar.style.setProperty('--fill', Math.min(1, ratio)); bar.style.setProperty('--goal', goal ?? Math.min(1, ratio))
-  bar.classList.remove('gap'); if (goal) setTimeout(() => { void bar.offsetWidth; bar.classList.add('gap') }, 900)
+  game.resLater = []
+  bar.classList.remove('gap'); if (goal) game.resLater.push(() => { void bar.offsetWidth; bar.classList.add('gap') })
   // the next city, always (locked = dark with a lock), so the player sees where the run leads
   const locked = town < THEMES.length - 1 && save.stars[town] < 1, hasNext = town < THEMES.length - 1
   $('resNext').classList.toggle('hide', !hasNext); $('resNext').classList.toggle('open', !locked)
@@ -2316,14 +2528,14 @@ function endRun(cleared) {
       const p = game.newChar === nc ? 1 : save.lm[CHARS[nc].town] || 0, from = lmBefore[CHARS[nc].town] || 0
       $('resCharPic').src = charIcon(nc); el.classList.toggle('done', p >= 1)
       $('resCharText').textContent = p >= 1 ? t('newChar') : p > 0 ? t('nextChar').replace('{n}', Math.floor(p * 100)) : t(CHARS[nc].how).replace('{city}', TOWN_NAMES[lang][CHARS[nc].town])
-      el.style.setProperty('--p', from); setTimeout(() => el.style.setProperty('--p', p), 900)
+      el.style.setProperty('--p', from); game.resLater.push(() => el.style.setProperty('--p', p))
     } }
   { const el = $('resLv'), max = lvAfter.l >= LV_MAX
     el.classList.toggle('lvup', game.levelUp); el.classList.toggle('max', max)
     $('resLvNum').textContent = `${t('lvl')} ${lvAfter.l}`; $('resLvNum').style.background = `#${lvTint(lvAfter.l).toString(16).padStart(6, '0')}`
     $('resLvText').textContent = game.levelUp ? t('lvUp') : max ? t('max') : t('lvNext').replace('{n}', Math.floor(lvAfter.part * 100))
     $('resLvGain').textContent = `+${game.xp} XP`
-    el.style.setProperty('--p', game.levelUp ? 0 : lvBefore.part); setTimeout(() => el.style.setProperty('--p', max ? 1 : lvAfter.part), 900) }
+    el.style.setProperty('--p', game.levelUp ? 0 : lvBefore.part); game.resLater.push(() => el.style.setProperty('--p', max ? 1 : lvAfter.part)) }
   $('resBestLabel').textContent = t('best'); $('resBest').textContent = Math.round(save.best[town]).toLocaleString('en-US')
   $('resGold').textContent = `+${game.gold}`
   { const st = evoStage(ch), part = evoPart(ch), el = $('resEvo')
@@ -2333,12 +2545,30 @@ function endRun(cleared) {
   $('doubleBtn').textContent = t('double'); $('doubleBtn').disabled = false; $('againBtn').disabled = $('homeBtn').disabled = false
   $('againBtn').innerHTML = '<i class="cd"><b></b></i><span></span>'; $('againBtn').lastChild.textContent = game.unlock >= 0 ? `${TOWN_NAMES[lang][game.unlock]} ▶` : t('again'); $('homeBtn').textContent = t('home')
   $('againBtn').classList.toggle('next', game.unlock >= 0)
-  $('doubleBtn').classList.toggle('hide', !platform.ready)
+  $('doubleBtn').classList.toggle('hide', !canReward())
   renderUpgrades($('resUp'))
   $('rankBtn').classList.toggle('hide', !['in_game', 'native_popup'].includes(platform.boardType()))
   $('againBtn').classList.add('pulse')
-  setTimeout(() => { show('result'); hide_('hud'); fitUps($('resUp')); startCount() }, 700)
+  setTimeout(() => { show('result'); hide_('hud'); if (!cmpStart(ratio)) resultMain() }, 700)
   window.__runs = window.__runs || []; window.__runs.push({ lm: (game.landmarkAt === null ? 'no' : +game.landmarkAt.toFixed(1)) + ' castleR ' + (world.items.find((x) => x.kind === 'castle')?.r ?? 0).toFixed(1), score: Math.round(game.score), eaten: Math.round(ratio * 100), r: +hole.r.toFixed(1), stars, gold: game.gold, goals: (game.goals || []).map((g) => `${g.id} ${goalValue(g.id)}/${g.n}`), surp: (game.surp?.log || []).join(',') + ` +${game.surpGold}`, drops: (game.drops || []).join(',') + `/${(game.dropAt || []).length}left`, stats: game.stats, size: game.sizeShown, secs: Math.round(game.total - Math.max(0, game.time)), drone: game.droneAt })
+}
+
+function cmpStart(ratio) {
+  if (!cmpOn() || !cmpShots.before || !cmpShots.after) return false
+  const r = $('result'), card = $('resCmp'), pct = Math.round(ratio * 100), t0 = performance.now() + CMP.wait * 1000
+  $('cmpTagA').textContent = t('before'); $('cmpTagB').textContent = t('after')
+  $('cmpPct').innerHTML = '<small></small><span></span>'; $('cmpPct').firstChild.textContent = t('eaten')
+  r.classList.add('cmpOn'); card.classList.remove('go'); void card.offsetWidth; card.classList.add('go')
+  const num = $('cmpPct').lastChild, ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2) // the same curve as the sweep
+  const step = () => { if (!r.classList.contains('cmpOn')) return; const k = clamp((performance.now() - t0) / (CMP.sweep * 1000), 0, 1); num.textContent = `${Math.round(pct * ease(k))}%`; if (k < 1) requestAnimationFrame(step) }
+  step(); audio.play('levelup', 0.5, 0.8)
+  game.cmpT = setTimeout(resultMain, (CMP.wait + CMP.sweep + CMP.hold) * 1000)
+  return true
+}
+function resultMain() {
+  clearTimeout(game.cmpT); $('result').classList.remove('cmpOn'); $('resCmp').classList.remove('go')
+  fitUps($('resUp')); startCount()
+  const later = game.resLater || []; game.resLater = []; setTimeout(() => later.forEach((f) => f()), 200)
 }
 
 function swallow(item, crushed = false) {
@@ -2363,7 +2593,7 @@ function swallow(item, crushed = false) {
     const M = mainSrc(); f.ax = M.x - item.x; f.az = M.z - item.z
     const len = Math.hypot(f.ax, f.az) || 1; f.ax /= len; f.az /= len
   }
-  if (!game.firstMelt) { game.firstMelt = true; platform.track('first_melt', { secs: +game.clock.toFixed(1), moved: game.firstAction }) }
+  if (!game.firstMelt) { game.firstMelt = true; guide.tip('tipMelt'); platform.track('first_melt', { secs: +game.clock.toFixed(1), moved: game.firstAction }) }
   if (item.r >= 3 && item.base !== 'car' && item.base !== 'bus' && !game.firstBuilding) { game.firstBuilding = true; platform.track('first_building', { secs: +game.clock.toFixed(1) }) }
   if (item.kind === 'castle' && game.landmarkAt === null) game.landmarkAt = game.clock
   game.comboTime = 1.4; game.combo++
@@ -2398,7 +2628,8 @@ const BIG_CHIP = 2.2
 // the landmark is the run's last goal: only a beam nearly its size melts it
 // landmarks melt up to 1.4x the beam; a city may set its own (theme.lmChip: Dubai 1.5, 11-21: at upgrade 9 the beam stopped at 9.62 of the 9.64 the supertall needs with 94 % melted)
 // first run: the landmark melts at a beam 2x smaller instead of 1.4x, so it falls inside the 60 s (2026-11-25 사용자: 8 of 53 runs toppled it)
-const chipLimit = (item) => (item.kind === 'castle' ? (save.runs === 0 ? 2 : THEMES[save.town].lmChip ?? 1.4) : BIG_CHIP)
+const FIRST_LM_CHIP = 4.5 // first run: the landmark melts at 3.5x the beam (was 2: fell at 54-58 s, half the players had left by 61 s; 2026-12-08 사용자 "2")
+const chipLimit = (item) => (item.kind === 'castle' ? (save.runs === 0 ? FIRST_LM_CHIP : THEMES[save.town].lmChip ?? 1.4) : BIG_CHIP)
 const STAR_AT = [0.5, 0.75, 0.95]
 // later cities grow the laser more slowly (BALANCE.md): a city's own `hard`, else 1 + 0.12 per city before it
 const cityHard = () => THEMES[save.town].hard ?? 1 + save.town * 0.18
@@ -2411,7 +2642,8 @@ function floatText(text, x, z, big) {
   if (big) span.style.fontSize = '34px'
   $('float').appendChild(span); setTimeout(() => span.remove(), 800)
 }
-function banner(text, kind = '') { const b = $('banner'); b.textContent = text; b.classList.remove('on', 'small'); void b.offsetWidth; b.classList.add('on'); if (kind) b.classList.add(kind) }
+function banner(text, kind = '') { const b = $('banner'); b.textContent = text; b.classList.remove('on', 'small'); void b.offsetWidth; b.classList.add('on'); if (kind) b.classList.add(kind)
+  b.style.fontSize = ''; const wide = b.scrollWidth, room = innerWidth * 0.94; if (wide > room) b.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(b).fontSize) * room / wide)}px` } // long words in a narrow window
 
 const SPOT_ON_SCREEN = new THREE.Vector3()
 function steer(dt) {
@@ -2434,7 +2666,7 @@ function steer(dt) {
   }
   const len = Math.hypot(dx, dz)
   if (len > 1) { dx /= len; dz /= len }
-  if (len > 0.02 && !game.firstAction) { game.firstAction = true; game.seenHint = true; setTimeout(() => setHint(''), 900); platform.track('first_move', { secs: +game.clock.toFixed(1) }) }
+  if (len > 0.02 && !game.firstAction) { game.firstAction = true; game.seenHint = true; guide.moved(); platform.track('first_move', { secs: +game.clock.toFixed(1) }) }
   const speed = (baseSpeed() + Math.sqrt(hole.r) * 2.2) * (game.frenzy ? 1.3 : 1) * (game.slowT > game.clock ? DROP.slow[1] : 1)
   hole.vx = lerp(hole.vx, dx * speed, clamp(dt * 12, 0, 1)); hole.vz = lerp(hole.vz, dz * speed, clamp(dt * 12, 0, 1))
   const edge = WORLD - 2 // 11-21: at WORLD + 6 the spot left the blocks and the camera showed empty ground and sea
@@ -2450,12 +2682,16 @@ function botTarget() {
     // close around it are not targets; the beam can still clip it on the way, and the video keeps that as it happened
     const keep = window.__keepCastle && world.items.find((x) => x.kind === 'castle' && x.alive)
     for (const item of world.items) {
-      if (!item.alive || item.r >= hole.r * Math.min(1.8, chipLimit(item) * 0.995)) continue
+      if (!item.alive || item.r >= hole.r * (item.kind === 'castle' && save.runs === 0 ? FIRST_LM_CHIP : Math.min(1.8, chipLimit(item))) * 0.995) continue // first run: aims at the landmark as soon as it can melt, as a player does
       if (keep && Math.hypot(item.x - keep.x, item.z - keep.z) < keep.r + hole.r + 1.5) continue
       if (curChar() === 2 && item.road) continue // the meteor lands 1 s later: the bot leaves moving cars alone
       const ratio = item.r / hole.r, d = Math.hypot(item.x - hole.x, item.z - hole.z), s = item.pts * (item.kind === 'castle' ? 50 : 1) / (d + 4) / (ratio > 1 ? ratio ** 4 * 3 : 1)
       if (s > score) { score = s; best = item }
     }
+    // first run: once the landmark can melt the bot heads straight for it, like a player told "last stop: the landmark" (2026-12-08)
+    const lm = save.runs === 0 && !keep && world.items.find((x) => x.kind === 'castle' && x.alive && x.r < hole.r * FIRST_LM_CHIP * 0.995)
+    if (lm) best = lm
+    if (boss && boss.die < 0 && boss.state === 'fight') best = boss // the giant mech: stand on its feet
     if (best) { botState.x = best.x; botState.z = best.z }
   }
   return { x: (botState.x - hole.x) / 3, z: (botState.z - hole.z) / 3 }
@@ -2487,10 +2723,13 @@ const drone = { melt: 1.5, on: false, left: 0, x: 0, z: 0, r: 1, blockY: 0, targ
   for (const m of [drone.group, drone.beam, drone.ring, drone.spot]) { m.visible = false; front.add(m) }
 }
 const DRONE_FROM = new THREE.Vector3(), DRONE_TO = new THREE.Vector3()
-const droneAd = () => Q.has('fakead') || (platform.ready && window.bridge?.advertisement?.isRewardedSupported !== false)
+const canReward = () => platform.ready && window.bridge?.advertisement?.isRewardedSupported !== false // no dead ad buttons where the portal has none
+const droneAd = () => Q.has('fakead') || canReward()
 function droneOff() { drone.on = false; drone.target = null; for (const m of [drone.group, drone.beam, drone.ring, drone.spot]) m.visible = false; const b = $('droneBtn'); b.classList.add('hide'); b.classList.remove('full', 'ad', 'running', 'wait', 'used'); b.style.setProperty('--p', 0) }
 // tried this run (flown, or the ad was skipped): the button stays, dim, until the run ends (사용자 "다음 판 왔더니 드론 광고 버튼 사라져 있어")
 function droneSpent() { const b = $('droneBtn'); b.textContent = t('drone'); b.classList.remove('hide', 'ad', 'full', 'running', 'wait'); b.classList.add('used'); b.disabled = true; b.style.setProperty('--p', 0) }
+// before the ad the button says what the press costs and gives; after it, only the name (or the seconds left, droneOffer)
+function droneLabel() { const b = $('droneBtn'); if (b.classList.contains('ad')) b.innerHTML = `<b>${t('drone')}</b><small>${t('droneAd').replace(/\{n\}\s*[^\s]*/, (m) => `<i>${m.replace('{n}', DRONE_TIME)}</i>`)}</small>`; else b.textContent = t('drone') }
 function droneOffer(dt) {
   const b = $('droneBtn')
   if (drone.on) { const text = `${t('drone')} ${Math.ceil(drone.left)}`; if (b.textContent !== text) b.textContent = text; b.style.setProperty('--p', drone.left / DRONE_TIME); return }
@@ -2505,12 +2744,12 @@ function droneOffer(dt) {
     return
   }
   // ad: 11-21 사용자 "액티브 광고 하나씩 해놔": ready to press from the first second of the first run (watch an ad, get the drone)
-  if (b.classList.contains('hide') || b.disabled) { b.textContent = t('drone'); b.disabled = false; b.classList.remove('hide', 'wait'); b.classList.add('ad', 'full'); b.style.setProperty('--p', 1) }
+  if (b.classList.contains('hide') || b.disabled) { b.disabled = false; b.classList.remove('hide', 'wait'); b.classList.add('ad', 'full'); droneLabel(); b.style.setProperty('--p', 1) }
 }
 function droneStart(ok) {
   const b = $('droneBtn')
   game.droneUsed = true // one try per run: a skipped or failed ad does not bring the button back (사용자 2026-11-08 "계속 누를 수가 있어")
-  if (!ok || game.state !== 'run') { if (game.state === 'run') { droneSpent(); banner(t('droneSkip'), 'small') } return }
+  if (!ok || (game.state !== 'run' && game.state !== 'pause')) { if (game.state === 'run') { droneSpent(); banner(t('droneSkip'), 'small') } return }
   game.droneAt = Math.round(game.time); b.classList.remove('ad', 'full'); b.classList.add('running'); b.disabled = true
   // it appears right beside the bot, big, for the first 2 s so the player sees where it is (사용자 "어디에 있는지 보이지도 않아")
   const side = (innerWidth >= innerHeight ? 5 : 2.5) + hole.r * 0.9
@@ -2744,7 +2983,7 @@ function trySurprise(item, force) {
   if (!force && (!s || s.left <= 0 || game.clock < s.next || game.time < 5 || game.state !== 'run' || !onScreen(item.x, item.z))) return
   s.left--; s.next = game.clock + s.gap * rnd(0.75, 1.15)
   let kind = force || weighted(save.runs === 0 ? SURP.odds.slice(0, 2) : SURP.odds)
-  if (kind === 'army' && (army || game.time < ARMY.secs + 3)) kind = 'gold'
+  if (kind === 'army' && (army || boss || game.time < ARMY.secs + 3)) kind = 'gold'
   s.log.push(kind)
   const y = Math.min(8, (world.kinds[item.kind].h || 3) * 0.6), size = clamp(item.r / 4, 0.8, 2)
   if (kind === 'gold') {
@@ -2829,7 +3068,7 @@ function updateArmy(dt) {
 }
 function updateSurprises(dt) {
   game.meltK = game.weakT > game.clock ? SURP.weakMelt : 1
-  updateArmy(dt); updateDrops(dt)
+  updateArmy(dt); updateDrops(dt); updateBoss(dt)
 }
 function drawSurprises(now) {
   for (const t of tanks) {
@@ -2837,6 +3076,142 @@ function drawSurprises(now) {
     t.g.position.set(t.x, Math.sin(now * 0.02 + t.cd) * 0.04 * t.s, t.z); t.g.rotation.y = t.yaw; t.g.scale.setScalar(t.s * (0.3 + 0.7 * k))
   }
   if (tankGeo) tankGeo.red.opacity = 0.55 + Math.sin(now * 0.015) * 0.4
+  drawBoss(now)
+}
+// ---------------------------------------------------------------- giant mech (2026-12-10 사용자가 고른 영상용 업데이트)
+// Late in a run (40 s left, from the third city, after any tanks) a giant robot walks in from the city's edge and stops in
+// front of the android. The beam on its feet melts its armour (a bar at the bottom). Now and then it lifts a shield that
+// throws the beam off, or stamps: small things around it break and the android is pushed back. Never a loss: at 0 it melts
+// down and blows up for big gold; left standing, it is still there when the run ends. BALANCE.md '거대 메카'.
+const BOSS = { town: 2, at: 40, minTotal: 90, secs: [8, 0.5], size: [8, 2.2, 16, 38], walk: 7, gold: [100, 1.5], every: [4, 5.5], shield: 1.8, stompWarn: 0.7, stompR: 0.42, push: 9, die: 1.6 }
+let boss = null, bossGeo = null
+const bossOn = () => surpOn() && save.town >= BOSS.town && game.total >= BOSS.minTotal
+function bossMesh() {
+  if (!bossGeo) {
+    const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
+    bossGeo = {
+      steel: new THREE.MeshLambertMaterial({ color: 0x9aa3b8, emissive: 0xff4a00, emissiveIntensity: 0 }), dark: new THREE.MeshLambertMaterial({ color: 0x3c4258, emissive: 0xff4a00, emissiveIntensity: 0 }),
+      yel: new THREE.MeshLambertMaterial({ color: 0xffc23a, emissive: 0x553a00, emissiveIntensity: 0.4 }), red: glow(0xff3344, 0.95),
+      plate: new THREE.MeshLambertMaterial({ color: 0x6fc8ff, emissive: 0x1a5a8a, emissiveIntensity: 0.6 }), rim: glow(0x9fe8ff, 0.9),
+      thigh: box(1.2, 2.2, 1.3, 0, -1.1, 0), knee: box(1.35, 0.7, 1.45, 0, -2.3, 0.05), shin: box(1.3, 2.2, 1.4, 0, -3.5, 0), foot: box(1.7, 0.55, 2.4, 0, -4.72, 0.25),
+      pelvis: box(3, 1, 1.9, 0, 5.2, 0), torso: box(4, 2.9, 2.5, 0, 7.2, 0), chest: box(2.4, 1.3, 0.3, 0, 7.5, 1.3), core: new THREE.CylinderGeometry(0.5, 0.5, 0.2, 12).rotateX(Math.PI / 2).translate(0, 7.5, 1.5),
+      shoulder: box(1.5, 1.3, 1.6, 0, 0.2, 0), upper: box(0.95, 2.4, 1, 0, -1.3, 0), fist: box(1.25, 1.1, 1.25, 0, -3, 0),
+      head: box(1.9, 1.4, 1.7, 0, 9.4, 0), visor: box(1.5, 0.4, 0.1, 0, 9.5, 0.86), antenna: new THREE.CylinderGeometry(0.07, 0.07, 1, 6).translate(0, 10.6, 0), tip: new THREE.SphereGeometry(0.2, 8, 6).translate(0, 11.1, 0),
+      shield: box(2.8, 3.6, 0.3, 0, 0, 0), rimG: box(3.2, 4, 0.12, 0, 0, -0.12), cross: box(0.4, 2.6, 0.34, 0, 0, 0.02),
+    }
+  }
+  const G = bossGeo, g = new THREE.Group(), body = new THREE.Group(), mesh = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = mat.type === 'MeshLambertMaterial'; return m }
+  g.add(body)
+  body.add(mesh(G.pelvis, G.dark), mesh(G.torso, G.steel), mesh(G.chest, G.yel), mesh(G.core, G.red), mesh(G.head, G.steel), mesh(G.visor, G.red), mesh(G.antenna, G.dark), mesh(G.tip, G.red))
+  const legs = [-1, 1].map((s) => { const l = new THREE.Group(); l.position.set(s * 1.05, 5, 0); l.add(mesh(G.thigh, G.dark), mesh(G.knee, G.yel), mesh(G.shin, G.steel), mesh(G.foot, G.dark)); g.add(l); return l })
+  const arms = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(s * 2.75, 8, 0); a.add(mesh(G.shoulder, G.yel), mesh(G.upper, G.steel), mesh(G.fist, G.dark)); body.add(a); return a })
+  const shield = new THREE.Group(); shield.add(mesh(G.shield, G.plate), mesh(G.rimG, G.rim), mesh(G.cross, G.yel)); body.add(shield)
+  return { g, body, legs, arms, shield }
+}
+function bossReset() {
+  if (boss) scene.remove(boss.m.g)
+  boss = null; $('bossBar').classList.add('hide')
+}
+function bossStart() {
+  if (boss) return
+  const H = clamp(BOSS.size[0] + hole.r * BOSS.size[1], BOSS.size[2], BOSS.size[3]), E = WORLD + 4
+  // up the street with its chest just under the top HUD (seen walking in, not hidden by the timer), or from the side near the city's edge
+  const hud = $('eaten').getBoundingClientRect().bottom / innerHeight + 0.03
+  // a little to one side (toward the middle of the city), so the android floating above its beam does not hide it
+  const side = (hole.x < 0 ? 1 : -1) * (innerWidth < innerHeight ? 0.3 : 0.55) // less on a narrow phone
+  let D = 46; while (D > 22 && (SEEN.set(hole.x + side * D, H * 0.55, hole.z - D).project(camera), (1 - SEEN.y) / 2 < hud)) D -= 2
+  let x = clamp(hole.x + side * D, -E, E), z = Math.max(-E, hole.z - D)
+  if (hole.z - z < 22) { x = clamp(hole.x + (hole.x < 0 ? 45 : -45), -E, E); z = hole.z - 12 }
+  const m = bossMesh(); m.g.scale.setScalar(H / 11); scene.add(m.g)
+  boss = { m, H, x, z, yaw: Math.atan2(hole.x - x, hole.z - z), foot: H * 0.17, hp: 1, secs: BOSS.secs[0] + BOSS.secs[1] * save.town, state: 'walk', w: 0, step: 0, guard: 0, guardT: 0, stomp: -1, next: rnd(...BOSS.every), hit: 0, die: -1, push: null, gold: Math.round((BOSS.gold[0] + BOSS.gold[1] * cityGold(save.town)) * goldUp()), age: 0 }
+  game.surp.log.push('boss')
+  banner(t('bossIn')); audio.play('deny', 1, 0.45); game.shake = Math.max(game.shake, 0.5)
+  const bar = $('bossBar'); bar.classList.remove('hide', 'shield', 'down'); bar.style.setProperty('--p', 1)
+}
+// where a foot lands (side -1 left, 1 right), in the world
+const bossFoot = (b, s) => [b.x + Math.cos(b.yaw) * s * b.H * 0.1, b.z - Math.sin(b.yaw) * s * b.H * 0.1]
+function updateBoss(dt) {
+  if (!boss && game.surp && !game.surp.boss && bossOn() && game.time <= BOSS.at && game.time > 12 && !army) { game.surp.boss = true; bossStart() }
+  const b = boss
+  if (!b || b.die >= 0 && b.die > BOSS.die + 0.5) return
+  b.age += dt; b.hit = Math.max(0, b.hit - dt * 4)
+  if (b.die >= 0) { // melting down: glows, sags, sparks; then one big blast and the prize
+    const was = b.die; b.die += dt
+    if (Math.random() < dt * 14) burst(b.x + rnd(-1, 1) * b.foot, b.z + rnd(-1, 1) * b.foot, 6, clamp(b.H / 14, 1, 3), pick([0xffb03a, 0xff5a1a, 0xffe08a]), rnd(0.3, 0.9) * b.H)
+    if (Math.random() < dt * 4) smoke(b.x, b.z, 4, clamp(b.H / 10, 1.4, 3.5), b.H * 0.5, b.foot)
+    if (was < BOSS.die && b.die >= BOSS.die) {
+      burst(b.x, b.z, 120, clamp(b.H / 10, 1.6, 4), 0xffb03a, b.H * 0.3); burst(b.x, b.z, 60, clamp(b.H / 12, 1.4, 3.4), 0xffffff, b.H * 0.4); burst(b.x, b.z, 50, clamp(b.H / 12, 1.2, 3), 0x9aa3b8, b.H * 0.2)
+      smoke(b.x, b.z, 16, clamp(b.H / 6, 2, 6), 1, b.foot * 2); dustRing(b.x, b.z, b.foot * 4); markScorch(b.x, b.z, b.foot * 2.2)
+      game.shake = Math.max(game.shake, 1.1); game.punch = Math.max(game.punch, 1); pulseAge = 0
+      audio.play('big', 1, 0.6); audio.play('levelup', 1, 0.9); audio.play('buy', 0.9)
+      game.surp.gold += b.gold; game.surp.log.push('bossWin')
+      popIcon(SURP_ICON.win, `+${b.gold}`, b.x, b.z, b.H * 0.4, 'win')
+      scene.remove(b.m.g); $('bossBar').classList.add('hide')
+    }
+    return
+  }
+  const R = hole.r * (hole.boost || 1), dx = hole.x - b.x, dz = hole.z - b.z, d = Math.hypot(dx, dz) || 1, stand = b.foot + R + 3
+  b.yaw = Math.atan2(dx, dz)
+  // walk in (and follow when the android goes far), each step a thump that breaks small things under the foot
+  const moving = b.stomp < 0 && d > (b.state === 'walk' ? stand : stand + 6)
+  if (moving) {
+    b.state = 'walk'; const sp = Math.min(d - stand, BOSS.walk * (b.age < 2 ? 0.6 : 1) * dt); b.x += dx / d * sp; b.z += dz / d * sp
+    const w0 = b.w; b.w += dt * 3.2
+    if (Math.floor(w0 / Math.PI) !== Math.floor(b.w / Math.PI)) {
+      const [fx, fz] = bossFoot(b, Math.floor(b.w / Math.PI) % 2 ? 1 : -1)
+      palSweep(fx, fz, b.foot * 0.8, 1.6, 0x8a8f9a); dustRing(fx, fz, b.foot * 1.3)
+      if (onScreen(b.x, b.z)) { game.shake = Math.max(game.shake, 0.14); audio.play('big', 0.45, 0.5) }
+    }
+  } else { if (b.state === 'walk') { b.state = 'fight'; b.next = Math.min(b.next, 2.5) } b.w = lerp(b.w, Math.round(b.w / Math.PI) * Math.PI, clamp(dt * 6, 0, 1)) }
+  // moves: shield up (the beam glances off) or a stamp (warning ring, then the ground shakes)
+  if (b.state === 'fight' && b.stomp < 0 && b.guardT <= 0) {
+    b.next -= dt
+    if (b.next <= 0) { b.next = rnd(...BOSS.every); if (Math.random() < (b.lastMove === 'shield' ? 0.75 : 0.35)) { b.stomp = 0; b.lastMove = 'stomp' } else { b.guardT = BOSS.shield; b.lastMove = 'shield' } }
+  }
+  if (b.guardT > 0) b.guardT -= dt
+  b.guard = clamp(b.guard + (b.guardT > 0 ? dt * 5 : -dt * 4), 0, 1)
+  $('bossBar').classList.toggle('shield', b.guard > 0.6)
+  if (b.stomp >= 0) {
+    const was = b.stomp; b.stomp += dt
+    if (was === 0) addFx({ kind: 'ring', m: ringFx(0xff4a3a), x: b.x, z: b.z, to: b.H * BOSS.stompR, age: 0, life: BOSS.stompWarn })
+    if (was < BOSS.stompWarn && b.stomp >= BOSS.stompWarn) {
+      const r = b.H * BOSS.stompR
+      palSweep(b.x, b.z, r, 1.6, 0x8a8f9a); dustRing(b.x, b.z, r); smoke(b.x, b.z, 10, clamp(b.H / 10, 1.4, 3.5), 0.6, r * 0.6)
+      game.shake = Math.max(game.shake, 0.7); game.punch = Math.max(game.punch, 0.4); audio.play('big', 1, 0.45)
+      if (d < r + R) b.push = { x: dx / d, z: dz / d, left: 0.35 } // the android is thrown back out of the ring
+    }
+    if (b.stomp >= BOSS.stompWarn + 0.4) b.stomp = -1
+  }
+  if (b.push) { const sp = BOSS.push / 0.35 * dt, edge = WORLD - 2; hole.x = clamp(hole.x + b.push.x * sp, -edge, edge); hole.z = clamp(hole.z + b.push.z * sp, -edge, edge); if ((b.push.left -= dt) <= 0) b.push = null }
+  // the beam on it: armour melts, unless the shield is up
+  if (d < R + b.foot * 1.1) {
+    if (b.guard > 0.6) {
+      if (Math.random() < dt * 7) { const a = rnd(0, 6.28), L = 10 + R * 2; addFx({ kind: 'line', m: fxBeam(0x7fd8ff, 0.9), from: { x: b.x + Math.sin(b.yaw) * b.H * 0.22, y: b.H * 0.55, z: b.z + Math.cos(b.yaw) * b.H * 0.22 }, life: 0.25, age: 0, tx: b.x + Math.cos(a) * L, tz: b.z + Math.sin(a) * L, r: 0.25 + R * 0.06 }) }
+      if (Math.random() < dt * 12) burst(b.x + Math.sin(b.yaw) * b.H * 0.22, b.z + Math.cos(b.yaw) * b.H * 0.22, 3, 0.6, pick([0xbfefff, 0xffffff, 0x7fd8ff]), b.H * 0.55)
+      if (Math.random() < dt * 3) audio.play('click', 0.4, rnd(1.4, 1.8))
+    } else {
+      b.hp -= dt * meltSpeed() * (game.meltK ?? 1) * (hole.boost || 1) / b.secs; b.hit = 1; game.heatT = 0.12
+      if (Math.random() < dt * 12) burst(b.x + rnd(-1, 1) * b.foot, b.z + rnd(-1, 1) * b.foot, 3, 0.7, pick([0xffb03a, 0xff5a1a, 0x9aa3b8]), rnd(0.2, 0.6) * b.H)
+      if (Math.random() < dt * 2.5) audio.play('crunch', 0.5, rnd(0.6, 0.8))
+      if (b.hp <= 0) { b.hp = 0; b.die = 0; b.guardT = 0; b.stomp = -1; banner(t('bossDown')); audio.play('big', 1, 0.7); $('bossBar').classList.add('down') }
+    }
+  }
+  $('bossBar').style.setProperty('--p', b.hp.toFixed(3))
+}
+function drawBoss(now) {
+  const b = boss
+  if (!b) return
+  const M = b.m, k = Math.min(1, b.age / 0.6), sw = Math.sin(b.w), dieK = b.die >= 0 ? clamp(b.die / BOSS.die, 0, 1) : 0
+  M.g.position.set(b.x, Math.abs(sw) * b.H * 0.02 - dieK * b.H * 0.12, b.z); M.g.rotation.set(dieK * 0.25, b.yaw, dieK * 0.35)
+  M.g.scale.set(b.H / 11, b.H / 11 * (1 - dieK * 0.55) * (0.6 + 0.4 * k), b.H / 11)
+  M.legs[0].rotation.x = sw * 0.5; M.legs[1].rotation.x = -sw * 0.5
+  const st = b.stomp >= 0 ? (b.stomp < BOSS.stompWarn ? b.stomp / BOSS.stompWarn : Math.max(0, 1 - (b.stomp - BOSS.stompWarn) / 0.12)) : 0
+  M.legs[1].rotation.x -= st * 0.9; M.legs[1].position.y = 5 + st * 1.4; M.body.position.y = st * 0.5
+  M.arms[1].rotation.x = sw * 0.35 - st * 0.6; M.arms[0].rotation.x = -sw * 0.35 - b.guard * 1.4
+  M.shield.position.set(lerp(-3.4, 0, b.guard), lerp(5.6, 7, b.guard), lerp(0.3, 2.3, b.guard)); M.shield.rotation.y = lerp(-Math.PI * 0.45, 0, b.guard)
+  const heat = Math.max((1 - b.hp) * 0.45, b.hit * (0.16 + Math.sin(now * 0.05) * 0.08), dieK * 1.1)
+  bossGeo.steel.emissiveIntensity = bossGeo.dark.emissiveIntensity = heat
+  bossGeo.rim.opacity = 0.3 + b.guard * 0.6; bossGeo.red.opacity = 0.6 + Math.sin(now * 0.012) * 0.35
 }
 // chips on the right while something lasts: icon, a bar running down, a count
 function fxChips() {
@@ -2985,8 +3360,8 @@ function eat(item, dt, src = hole) {
   const ratio = item.r / R, small = ratio < 0.98, chip = chipLimit(item)
   if (ratio < chip && (small ? d < R - item.r * 0.15 : d < item.r * 0.7)) {
     // the start house (clearStart) falls after about 0.3 s under the beam, so it goes even when the player moves off at once
-    // first run: the landmark melts at most 2x slower however big it is, so it can fall in the 60 s (2026-11-25)
-    const slow = item.first ? 2 : small ? 1 : Math.min(item.kind === 'castle' && save.runs === 0 ? 2 : 1e9, 1 + 25 * (ratio - 1) * (ratio - 1))
+    // first run: the landmark melts 2x faster than its size says (was at most 2x slower, 2026-11-25), so it falls around 20 s (2026-12-08)
+    const slow = item.first ? 2 : small ? 1 : Math.min(item.kind === 'castle' && save.runs === 0 ? 0.5 : 1e9, 1 + 25 * (ratio - 1) * (ratio - 1))
     item.heat = (item.heat || 0) + dt * meltSpeed() * (src.melt || 1) * (src === hole || src === strike ? game.meltK ?? 1 : 1) / (0.02 + item.r * item.r * 0.012) / slow
     if (!small && Math.random() < dt * 10) { burst(item.x + rnd(-1, 1) * item.r * 0.4, item.z + rnd(-1, 1) * item.r * 0.4, 2, 0.5, Math.random() < 0.5 ? 0xffb03a : world.kinds[item.kind].avg); if (Math.random() < 0.3) audio.play('crunch', 0.35, rnd(1.2, 1.5)) }
     if (item.heat >= 1 || item.r < 0.9) { swallow(item); return }
@@ -3165,13 +3540,13 @@ function tick(dt) {
   if (game.comboTime <= 0) game.combo = 0
   const shown = size()
   if (shown > game.sizeShown) {
-    if (game.sizeShown === 1) platform.track('first_growth', { secs: +game.clock.toFixed(1), moved: game.firstAction })
+    if (game.sizeShown === 1) { guide.tip('tipGrow'); platform.track('first_growth', { secs: +game.clock.toFixed(1), moved: game.firstAction }) }
     game.sizeShown = shown; banner(t('sizeUp')); audio.play('levelup', 0.8); pulseAge = 0; burst(hole.x, hole.z, 26, clamp(hole.r / 5, 0.8, 2.2))
   }
   const left = world.items.some((item) => item.alive)
   if (!left) endRun(true)
   else if (game.time <= 0) { if (canMore()) offerMore(); else endRun(false) }
-  droneOffer(dt)
+  droneOffer(dt); guide.tick(dt)
   updateHud(); updateGoals(); fxChips()
 }
 
@@ -3225,13 +3600,13 @@ function updateView(dt, now) {
   const height = Math.max((20 + hole.shown * 4.9) * (wide < 1 ? 1.3 : 1) * near, hole.blockShown ? hole.blockShown * 1.6 + 18 : 12) // stays above a roof that stops the beam
   game.punch = Math.max(0, game.punch - dt * 3)
   const back = height * 0.72 * (1 - game.punch * 0.05)
-  const shake = game.shake * (save.shake ? 1 : 0)
+  const shake = game.shake * (save.shake ? 1 : 0) * Math.sqrt(dt * 60) // the same at any frame rate (12-22), like the dip below
   game.shake = Math.max(0, game.shake - dt * 2.2)
   // near the city's edge the camera stops short so the frame stays on blocks (the spot can still reach the last row)
   const halfW = Math.hypot(height, back) * 0.384 * wide, tx = clamp(clamp(hole.x, -WORLD - 12 + halfW, WORLD + 12 - halfW), hole.x - halfW * 0.6, hole.x + halfW * 0.6)
   const tz = clamp(Math.max(hole.z, -WORLD + 6 + (game.state === 'run' ? height * 0.55 : 0)), hole.z, hole.z + height * 0.45)
   camera.position.x = lerp(camera.position.x, tx, clamp(dt * 6, 0, 1)) + rnd(-shake, shake)
-  camera.position.y = lerp(camera.position.y, height, clamp(dt * 3, 0, 1)) - game.punch * height * 0.05
+  camera.position.y = lerp(camera.position.y, height, clamp(dt * 3, 0, 1)) - game.punch * height * 3 * dt // 0.05 a frame at 60 Hz
   camera.position.z = lerp(camera.position.z, tz + back, clamp(dt * 6, 0, 1)) + rnd(-shake, shake)
   // look a little past the spot toward the android, more on wide screens, so the bot never sits under the timer
   const ahead = lift * (wide >= 1 ? 1.15 : 0.18)
@@ -3265,6 +3640,8 @@ function renderMap() {
   })
 }
 function sync() {
+  document.documentElement.lang = lang
+  for (const [id, key] of [['pauseBtn', 'pause'], ['setBtn', 'settings'], ['rankBtn', 'rank'], ['titleRank', 'rank'], ['prevTown', 'prevCity'], ['nextTown', 'nextCity'], ['lobbyMore', 'more']]) $(id)?.setAttribute('aria-label', t(key))
   renderMap()
   const town = save.town
   $('townName').textContent = TOWN_NAMES[lang][town]
@@ -3368,21 +3745,44 @@ function renderSettings(host) {
   host.appendChild(row)
   const head = document.createElement('div'); head.className = 'opt langHead'; head.innerHTML = `<span>${t('language')}</span>`
   host.appendChild(head)
+  host.appendChild(langGrid(() => { $('panelTitle').textContent = t('settings'); renderSettings(host) }))
+}
+// every language as a button; then() draws the screen around it again in the picked one
+function langGrid(then) {
   const grid = document.createElement('div'); grid.className = 'langs'
   for (const key of LANG_KEYS) {
     const b = document.createElement('button'); b.className = `lang${key === lang ? ' on' : ''}`; b.textContent = LANGUAGES[key]; b.lang = key
-    b.addEventListener('click', () => { audio.play('click'); if (key === lang) return; lang = key; save.lang = lang; writeSave(); sync(); $('panelTitle').textContent = t('settings'); renderSettings(host) })
+    b.addEventListener('click', () => { audio.play('click'); if (key !== lang) { lang = key; save.lang = lang; writeSave(); sync() } then() })
     grid.appendChild(b)
   }
-  host.appendChild(grid)
+  return grid
+}
+// The pause screen: sound, and the language behind one button, so the run never has to end to change it.
+function renderPause() {
+  const host = $('pauseOpts'); host.innerHTML = ''; host.className = ''
+  addSliders(host)
+  const row = document.createElement('div'); row.className = 'opt'
+  row.innerHTML = `<span>${t('language')}</span><button class="sub" id="pauseLang">${LANGUAGES[lang]}</button>`
+  row.querySelector('button').addEventListener('click', () => {
+    audio.play('click'); host.innerHTML = ''
+    host.appendChild(langGrid(() => { renderPause(); droneLabel(); updateHud(); if (guide.now) { const { now, age } = guide; guide.show(now); guide.age = age } }))
+  })
+  host.appendChild(row)
 }
 function goHome() {
   hide_('result'); hide_('pause'); hide_('hud'); hide_('panel'); show('title'); sync(); renderLobby()
-  game.state = 'title'; audio.music('menu')
+  game.state = 'title'; audio.music('menu'); bossReset() // a mecha left standing stays behind with its run (12-22)
   buildWorld(save.town); hole.x = world.plan.start[0]; hole.z = world.plan.start[1]; hole.r = 2.4
 }
 
 $('playBtn').addEventListener('click', startRun)
+// Puts the card away, then goes on: the next step may show the card again at once (a new city, then a new character), and then it stays.
+let cardTimer = 0
+function closeCard(then) {
+  const card = $('reveal'); clearTimeout(cardTimer); card.classList.add('out')
+  cardTimer = setTimeout(() => { card.classList.add('hide'); card.classList.remove('newchar') }, 450)
+  then()
+}
 // Opens the next city with a big card (city name, stars), then goes on: what the player sees the moment the ad closes.
 function revealCity(town, then) {
   save.town = town; writeSave(); sync()
@@ -3392,10 +3792,10 @@ function revealCity(town, then) {
   $('revealHq').textContent = told ? '' : lines[0]; $('revealBot').textContent = told ? '' : lines[1]
   $('revealTalk').classList.toggle('hide', told)
   if (!told) { save.told = [...(save.told || []), town]; writeSave() }
-  const card = $('reveal'); card.classList.remove('hide', 'out'); void card.offsetWidth; card.classList.add('on')
+  const card = $('reveal'); clearTimeout(cardTimer); card.classList.remove('hide', 'out', 'newchar'); void card.offsetWidth; card.classList.add('on')
   audio.unlock(); audio.play('levelup'); audio.play('huge', 0.6)
   let done = false
-  const go = () => { if (done) return; done = true; then(); card.classList.add('out'); setTimeout(() => card.classList.add('hide'), 450) }
+  const go = () => { if (done) return; done = true; closeCard(then) }
   card.onpointerdown = go; setTimeout(go, told ? 1900 : 2800)
 }
 const afterRun = (next) => () => {
@@ -3410,48 +3810,60 @@ function revealChar(c, then) {
   $('revealTag').textContent = t('newChar'); $('revealName').textContent = t(CHARS[c].name); $('revealPic').src = charIcon(c)
   $('revealTalk').classList.add('hide'); card.classList.add('newchar')
   requestAnimationFrame(() => fitText([$('revealName')]))
-  card.classList.remove('hide', 'out'); void card.offsetWidth; card.classList.add('on')
+  clearTimeout(cardTimer); card.classList.remove('hide', 'out'); void card.offsetWidth; card.classList.add('on')
   audio.unlock(); audio.play('levelup'); audio.play('huge', 0.6)
   let done = false
-  const go = () => { if (done) return; done = true; then(); card.classList.add('out'); setTimeout(() => { card.classList.add('hide'); card.classList.remove('newchar') }, 450) }
+  const go = () => { if (done) return; done = true; closeCard(then) }
   card.onpointerdown = go; setTimeout(go, 2600)
 }
+// An ad watched to the end after its run was already over: the next +15 s / drone comes without one.
+const owed = { more: false, drone: false }
 $('moreBtn').addEventListener('click', () => {
   if ($('moreBtn').disabled) return
   $('moreBtn').disabled = true; game.moreWait = true; audio.play('click') // the 5 s count stops while the ad comes
   if (!platform.ready) { moreDone(true); return } // &fakead: test without the portal
-  platform.rewardedAd((ok) => moreDone(ok))
+  if (owed.more) { owed.more = false; moreDone(true); return }
+  const run = game.runId
+  platform.rewardedAd((ok) => { if (ok && (game.runId !== run || game.state !== 'more')) owed.more = true; else if (game.runId === run) moreDone(ok) })
 })
 $('droneBtn').addEventListener('click', () => {
   const b = $('droneBtn'); if (b.disabled || game.state !== 'run' || game.droneUsed) return
   b.disabled = true; game.droneUsed = true; audio.play('click')
   if (!droneAd() || !platform.ready) { droneStart(true); return } // gauge full, or &fakead: test without the portal
+  if (owed.drone) { owed.drone = false; droneStart(true); return }
   // 11-15: the portal sends 'pause' when the ad opens; in 'run' that turned the run into the pause screen and the drone never came.
   // 'ad' freezes the run like a pause but nothing can pause it, and it goes back to 'run' when the ad is over.
   game.state = 'ad'; platform.message('gameplay_stopped')
-  platform.rewardedAd((ok) => { if (game.state === 'ad') { game.state = 'run'; last = performance.now() } platform.message('gameplay_started'); droneStart(ok) })
+  const run = game.runId
+  platform.rewardedAd((ok) => {
+    if (game.runId === run && game.state === 'ad') { game.state = 'run'; last = performance.now(); platform.message('gameplay_started'); droneStart(ok); if (document.hidden) pauseRun() }
+    else if (ok && game.runId === run && (game.state === 'pause' || game.state === 'run')) droneStart(true) // came late, over the run going on
+    else if (ok) owed.drone = true
+  })
 })
 $('moreNo').addEventListener('click', () => { audio.play('click'); moreDone(false) })
-// result countdown (11-18, Gulp Town 11-11 pattern): the big button starts itself after 3 s, for the 5:00 average play time.
+// result countdown (11-18, Gulp Town 11-11 pattern): the big button starts itself after COUNT_SECS, for the 5:00 average play time.
 // Any other press on the result screen stops it; the full-screen ad rule stays (it comes when the button fires).
+const COUNT_SECS = 5 // 3 until 2027-01-01: too short to read the result
 const countdown = { left: 0, timer: 0 }
 function startCount() {
   stopCount()
   if (BOT || RENDER || (Q.has('debug') && !Q.has('count')) || game.state !== 'over') return
-  countdown.left = 3; $('againBtn').classList.add('counting'); drawCount()
+  countdown.left = COUNT_SECS; $('againBtn').classList.add('counting'); drawCount()
   countdown.timer = setInterval(() => {
-    if (platform.adOpen || document.hidden || game.state !== 'over') return
+    if (platform.adBusy() || platform.paused || document.hidden || game.state !== 'over') return
     countdown.left -= 0.1; drawCount()
     if (countdown.left <= 0) { stopCount(); $('againBtn').click() }
   }, 100)
 }
-function drawCount() { const cd = $('againBtn').querySelector('.cd'); if (!cd) return; cd.style.setProperty('--p', Math.max(0, countdown.left / 3)); cd.firstChild.textContent = Math.max(1, Math.ceil(countdown.left - 0.001)) }
+function drawCount() { const cd = $('againBtn').querySelector('.cd'); if (!cd) return; cd.style.setProperty('--p', Math.max(0, countdown.left / COUNT_SECS)); cd.firstChild.textContent = Math.max(1, Math.ceil(countdown.left - 0.001)) }
 function stopCount() { clearInterval(countdown.timer); countdown.timer = 0; $('againBtn').classList.remove('counting') }
 $('result').addEventListener('pointerdown', (e) => { if (!e.target.closest('#againBtn')) stopCount() }, true)
-const leaveResult = (next) => { stopCount(); if ($('againBtn').disabled) return; $('againBtn').disabled = $('homeBtn').disabled = true; platform.interstitial(afterRun(next)) }
+$('result').addEventListener('click', () => { if ($('result').classList.contains('cmpOn')) resultMain() })
+const leaveResult = (next) => { stopCount(); if (platform.adBusy() || $('againBtn').disabled) return; $('againBtn').disabled = $('homeBtn').disabled = true; platform.interstitial(afterRun(next)) }
 $('againBtn').addEventListener('click', () => leaveResult(startRun))
 // CrazyGames: no full-screen ad on a button that goes to the main menu (ads rules, 11-18), only on Again
-$('homeBtn').addEventListener('click', () => { audio.play('click'); if (window.bridge?.platform?.id === 'crazygames') { stopCount(); if (!$('homeBtn').disabled) { $('againBtn').disabled = $('homeBtn').disabled = true; afterRun(goHome)() } } else leaveResult(goHome) })
+$('homeBtn').addEventListener('click', () => { audio.play('click'); if (window.bridge?.platform?.id === 'crazygames') { stopCount(); if (!platform.adBusy() && !$('homeBtn').disabled) { $('againBtn').disabled = $('homeBtn').disabled = true; afterRun(goHome)() } } else leaveResult(goHome) })
 $('upBtn').addEventListener('click', () => openPanel('up'))
 $('skinBtn').addEventListener('click', () => openPanel('skin'))
 $('setBtn').addEventListener('click', () => openPanel('set'))
@@ -3462,9 +3874,12 @@ $('quitBtn').addEventListener('click', () => { hide_('pause'); game.time = 0; ga
 $('prevTown').addEventListener('click', () => { audio.unlock(); audio.play('click'); save.town = Math.max(0, save.town - 1); writeSave(); sync(); goHome() })
 $('nextTown').addEventListener('click', () => { audio.unlock(); audio.play('click'); save.town = Math.min(THEMES.length - 1, save.town + 1); writeSave(); sync(); goHome() })
 $('doubleBtn').addEventListener('click', () => {
-  $('doubleBtn').disabled = true
+  const b = $('doubleBtn'), run = game.runId, gold = game.gold; if (b.disabled) return // the gold and the run of this press: the ad may answer later
+  stopCount(); b.disabled = true
   platform.rewardedAd((ok) => {
-    if (ok && !game.doubled) { game.doubled = true; save.gold += game.gold; $('resGold').textContent = `+${game.gold * 2}`; audio.play('buy'); writeSave(); renderUpgrades($('resUp')) } else if (!ok) $('doubleBtn').classList.add('hide') // no ad came: never leave an ad button that does nothing (CrazyGames ads rules)
+    if (ok) { save.gold += gold; writeSave(); audio.play('buy') }
+    if (game.runId !== run || game.state !== 'over') { sync(); return }
+    if (ok) { game.doubled = true; $('resGold').textContent = `+${gold * 2}`; renderUpgrades($('resUp')) } else b.classList.add('hide') // no ad came: never leave an ad button that does nothing (CrazyGames ads rules)
   })
 })
 
@@ -3472,7 +3887,8 @@ $('doubleBtn').addEventListener('click', () => {
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock()
   if (e.pointerType === 'mouse') return
-  input.id = e.pointerId; input.ox = e.clientX; input.oy = e.clientY; input.active = true; input.x = input.z = 0
+  if (input.id !== null && !e.isPrimary) return // a second finger never takes over the one that steers (12-22)
+  input.mouse = false; input.id = e.pointerId; input.ox = e.clientX; input.oy = e.clientY; input.active = true; input.x = input.z = 0
   canvas.setPointerCapture?.(e.pointerId)
 })
 addEventListener('pointermove', (e) => {
@@ -3488,6 +3904,8 @@ addEventListener('pointermove', (e) => {
 })
 const lift = (e) => { if (e.pointerId === input.id) { input.id = null; input.active = false; input.x = input.z = 0 } }
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift)
+// the cursor left the page (a portal's iframe): the last spot must not pull the robot on to the city's edge
+document.documentElement.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && input.mouse) { input.active = false; input.x = input.z = 0 } })
 addEventListener('keydown', (e) => {
   input.keys.add(e.code)
   if (e.code === 'KeyP' || e.code === 'Escape') { if (game.state === 'run') pauseRun(); else if (game.state === 'pause') resumeRun() }
@@ -3546,6 +3964,7 @@ addEventListener('error', () => { perf.errors++ })
 addEventListener('unhandledrejection', () => { perf.rejects++ })
 function resize() {
   const w = innerWidth, h = innerHeight
+  if (!w || !h) return
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [w < 800 ? 2 : 1.5, 1.25, 1, 1][quality.level]))
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 46 : 42; camera.updateProjectionMatrix()
 }
@@ -3556,7 +3975,8 @@ let last = performance.now()
 function frame(now) {
   if (RENDER) return
   requestAnimationFrame(frame)
-  const raw = now - last, real = Math.min(0.25, raw / 1000), dt = Math.min(0.05, real); last = now
+  const raw = now - last, real = clamp(raw / 1000, 0, 0.25), dt = Math.min(0.05, real); last = now
+  if (!innerWidth || !innerHeight) { audio.hum(false, hole.shown, false); return } // folded away by the portal (12-22): the run waits, a size of 0 would leave the camera at NaN for good
   const playing = game.state === 'run' && !platform.adOpen && !platform.paused && !TURBO
   perf.frame(now, raw, playing); quality.frame(raw, playing) // real: the +15 s offer counts wall time even on a slow phone
   platform.banner(game.state === 'title' || (game.state === 'over' && !$('result').classList.contains('hide')))
@@ -3600,13 +4020,15 @@ function boardResend(tab, value, again) {
   ask.then(() => { delete boardCache[tab]; again() }).catch(() => {})
 }
 function fillBoard(list, mine, tab, top, shown = () => top) {
+  const turn = list.turn = {} // only the last tab asked for draws here: a slow answer for another tab comes too late (12-22)
   list.replaceChildren(boardLine('', '...', '')); mine.replaceChildren()
   const local = tab ? save.fast || 0 : Math.max(0, ...save.best), id = myId()
   const draw = (all) => {
+    if (list.turn !== turn) return
     all = all || []
     const isMe = (r) => !!id && String(r.id) === id, row = all.find(isMe), server = row ? +row.score || 0 : 0
     const named = (n) => (n ? `${n} (${t('me')})` : t('me')), mineBetter = local > 0 && boardBetter(tab, local, server)
-    if (mineBetter && id && platform.boardType() !== 'not_available' && !BOT && !RENDER) boardResend(tab, local, () => { if (list.isConnected) fillBoard(list, mine, tab, top, shown) })
+    if (mineBetter && id && platform.boardType() !== 'not_available' && !BOT && !RENDER) boardResend(tab, local, () => { if (list.isConnected && list.turn === turn) fillBoard(list, mine, tab, top, shown) })
     let rows, at = -1, outRank = 0, mineV = 0
     if (row && !mineBetter) {
       rows = all.slice(0, top).map((r, i) => ({ rank: r.rank ?? i + 1, name: isMe(r) ? named(r.name) : r.name || '?', v: +r.score || 0, me: isMe(r) }))
@@ -3706,7 +4128,8 @@ async function boot() {
   requestAnimationFrame(frame)
   requestAnimationFrame(() => {
     hide_('loading'); loadedAt = performance.now(); platform.message('game_ready')
-    if (direct) { save.told = [...new Set([...(save.told || []), 0])]; writeSave(); startRun() }
+    if (cloud.late) cloud.later()
+    if (direct) { save.told = [...new Set([...(save.told || []), 0])]; writeSave(); const held = platform.paused; startRun(); if (held && !platform.adOpen) { platform.paused = true; applyVolume(); pauseRun() } } // nobody pressed here: the portal's pause stays
   })
   if (BOT && !RENDER) setTimeout(startRun, 200)
   // &shot=x,z,r: park the camera there with no menus, for before/after pictures
@@ -3722,6 +4145,11 @@ if (RENDER) window.__render = {
   },
   caption(text) { if (Q.has("nocap")) return; let c = document.getElementById('cap'); if (!c) { c = document.createElement('div'); c.id = 'cap'; c.style.cssText = 'position:fixed;left:0;right:0;top:19%;z-index:9;text-align:center;font-size:42px;line-height:1.15;color:#fff;-webkit-text-stroke:8px #24183f;paint-order:stroke fill;padding:0 16px'; document.body.appendChild(c) } c.textContent = text },
 }
-if (BOT || RENDER || Q.has('debug')) window.__gt = { fx: { trySurprise, tanks, get army() { return army }, drops, dropStart: (k) => { const w = DROP.odds; DROP.odds = [[k, 1]]; dropStart(); DROP.odds = w } }, pals, palsStart, PAL_MOVES, setLevelLook, lvOf, quality, pauseRun, renderer, renderLobby, revealChar, launchMeteor, updateMeteors, CHARS, evoStage, applyChar, strike, charIcon, openPanel, lobby, game, hole, drone, world, save, THEMES, UPGRADES, upCost, camera, startRun, audio, platform, scene, front, renderer, get size() { return size() } }
+if (BOT || RENDER || Q.has('debug')) window.__gt = { fx: { trySurprise, tanks, get army() { return army }, get boss() { return boss }, bossStart, BOSS, cmpShots, CMP, drops, dropStart: (k) => { const w = DROP.odds; DROP.odds = [[k, 1]]; dropStart(); DROP.odds = w } }, pals, palsStart, PAL_MOVES, THREE, setLevelLook, lvOf, quality, pauseRun, renderer, renderLobby, revealChar, launchMeteor, updateMeteors, CHARS, evoStage, applyChar, strike, charIcon, openPanel, lobby, game, hole, drone, world, save, THEMES, UPGRADES, upCost, camera, startRun, audio, platform, scene, front, renderer, get size() { return size() } }
 window.addEventListener('error', (e) => console.error('page error', e.message))
+// 12-11 first-input check (gamedev-kit/web/play_check): where the beam stands, which only the player's keys or stick move; null outside a run
+window.__playType = 'move'
+window.__play = () => game.state === 'run' ? [Math.round(hole.x * 2), Math.round(hole.z * 2)] : null
+// on a PC the beam heads for the cursor, so "hands off" means the cursor resting on the beam's spot: the check parks it here
+window.__playRest = () => { SPOT_ON_SCREEN.set(hole.x, 0, hole.z).project(camera); return [(SPOT_ON_SCREEN.x + 1) / 2 * innerWidth, (1 - SPOT_ON_SCREEN.y) / 2 * innerHeight] }
 boot()
